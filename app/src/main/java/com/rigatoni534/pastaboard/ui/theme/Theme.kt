@@ -1,0 +1,90 @@
+package com.rigatoni534.pastaboard.ui.theme
+
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.googlefonts.Font
+import androidx.compose.ui.text.googlefonts.GoogleFont
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
+import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.settings.ColorStyle
+import com.rigatoni534.pastaboard.settings.KeyboardSettings
+import com.rigatoni534.pastaboard.settings.ThemeMode
+
+val GoogleFontsProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs,
+)
+
+/** Downloads the family from Google Fonts on demand (system font is used until it arrives). */
+fun googleFontFamily(name: String): FontFamily {
+    val font = GoogleFont(name)
+    return FontFamily(
+        Font(font, GoogleFontsProvider, FontWeight.Normal),
+        Font(font, GoogleFontsProvider, FontWeight.Medium),
+        Font(font, GoogleFontsProvider, FontWeight.SemiBold),
+        Font(font, GoogleFontsProvider, FontWeight.Bold),
+    )
+}
+
+/**
+ * Material 3 Expressive theme driven by the user's settings: Material You wallpaper colors or a
+ * picked seed color (generated with the 2025 color spec), light/dark mode, and font family.
+ */
+@Composable
+fun PastaboardTheme(
+    settings: KeyboardSettings = KeyboardSettings(),
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val dark = when (settings.themeMode) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+    val useDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorScheme: ColorScheme = remember(useDynamic, dark, settings.seedColor, settings.colorStyle) {
+        if (useDynamic) {
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else {
+            dynamicColorScheme(
+                seedColor = Color(settings.seedColor),
+                isDark = dark,
+                style = settings.colorStyle.toPaletteStyle(),
+                specVersion = ColorSpec.SpecVersion.SPEC_2025,
+            )
+        }
+    }
+    val typography = remember(settings.fontName) {
+        settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
+    }
+
+    MaterialExpressiveTheme(
+        colorScheme = colorScheme,
+        motionScheme = MotionScheme.expressive(),
+        typography = typography,
+        content = content,
+    )
+}
+
+private fun ColorStyle.toPaletteStyle(): PaletteStyle = when (this) {
+    ColorStyle.Expressive -> PaletteStyle.Expressive
+    ColorStyle.TonalSpot -> PaletteStyle.TonalSpot
+    ColorStyle.Vibrant -> PaletteStyle.Vibrant
+    ColorStyle.Fidelity -> PaletteStyle.Fidelity
+    ColorStyle.Neutral -> PaletteStyle.Neutral
+}
