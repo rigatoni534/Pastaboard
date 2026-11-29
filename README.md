@@ -11,20 +11,19 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 
 ## Features
 
-### In the beta (0.1.0)
+Latest: **beta 0.2.0**
+
+### Keyboard
 
 - **Familiar, full-size layout.** QWERTY plus number and symbol pages. Key sizes and gaps are measured from Gboard, and every row lines up on one grid.
 - **Hold for symbols.** Each key shows its alternate in the corner. Holding a key pops a preview bubble showing what will be typed, and it's typed when you let go.
 - **Key previews, hold-to-repeat backspace, and shift / caps lock** (double-tap shift).
 - **A smarter enter key** that becomes search, send, next or done depending on the text field.
-- **Emoji picker** with category tabs, recently used emoji, and skin-tone / gender variants on long-press.
+- **Dialer numpad** for number and phone-number fields.
+- **Emoji picker** with recently used emoji and skin-tone / gender variants on long-press. Its category tabs sit in the toolbar.
 - **Expressive motion.** Keys change shape when pressed, icons go from outlined to filled when active, and panels spring in.
-- **Your colors.** Material You wallpaper colors, or a custom color with five palette styles. Light, dark or system theme.
-- **Any Google Font,** or the system font.
-- **Adjustable vibration** from off to strong.
-- **Guided setup** on first launch.
 
-### Coming in the next beta: Smart touch
+### Smart touch
 
 - **Dynamic hitboxes.** Each key has an oval-shaped touch area learned from where you actually tap. Taps in the gaps between keys go to the most likely key.
 - **Built-in letter model.** A small model of English letter patterns settles close calls at key edges (after "q", an edge tap between u and i becomes "u"). A tap in the middle of a key is never overridden.
@@ -32,13 +31,28 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 - **Touch trainer** that labels each tap with the letter you were meant to type and draws your hitboxes live.
 - **Export, import and reset** your touch data.
 
-### In development
+### Toolbar
 
-- Customizable toolbar above the keys (add, remove and reorder tools)
-- Clipboard with your last five copies plus pinned items
-- Voice typing, translate and undo
-- Floating keyboard and drag-to-resize height
-- New app home screen with quick settings and opt-in typing stats, plus Home / Settings / Train / More navigation
+- **Customizable.** Open the menu to add, remove and drag-reorder tools (up to six), and pick one for the **right slot**, which stays visible even when the emoji tabs or the translate or resize bar take over the toolbar.
+- **Clipboard:** your last five copies plus pinned items. Copies apps mark as sensitive (like passwords) are skipped.
+- **Voice typing:** words appear as you speak, and it keeps listening until you tap stop.
+- **Translate:** on-device translation between English and the language you download. Without the download, it hands your text to Google Translate.
+- **Floating keyboard:** drag it anywhere on screen.
+- **Resize:** drag to set the keyboard height (70–140%).
+- **Undo**, **quick themes** and a shortcut to **settings**.
+
+### Look and feel
+
+- **Your colors.** Material You wallpaper colors, ten preset themes, or a custom color with eight palette styles and three contrast levels.
+- **Pure black** option for AMOLED screens; light, dark or system theme.
+- **Any Google Font,** or the system font.
+- **Vibration** with separate strength and duration.
+
+### App
+
+- **Home:** keyboard status, quick settings, and opt-in typing stats (words, letters, typing time).
+- **Settings**, **Train** (the touch trainer) and **More** (about, send feedback, change keyboard).
+- **Guided setup**, including a step to choose optional downloads like translation.
 
 ## Install
 
@@ -49,9 +63,12 @@ Requires Android 8.0 (API 26) or newer.
 
 ## Privacy
 
+- **Your typing never leaves your phone.** Pastaboard only goes online to download extras you choose, like translation models; translating itself runs on the device.
 - Learning from your typing is **opt-in** and stores only tap offsets for each key, never what you type.
-- In password and incognito fields, learning is off and the letter model isn't used.
-- Typing stats (in development) are opt-in counts only.
+- In password and incognito fields, learning and typing stats are off and the letter model isn't used.
+- Typing stats are opt-in and store counts only.
+- Clipboard history stays on the device and skips copies marked sensitive.
+- The microphone is only used while the voice typing panel is open.
 - Touch data can be exported, imported or reset from settings.
 
 ## Building from source
@@ -80,21 +97,26 @@ Then open Pastaboard on the device and run the setup.
 
 **Tech stack:** Kotlin 2.4, Jetpack Compose (BOM 2026.11.01), Material 3 Expressive (`material3` 1.5.0),
 AGP 9.5, DataStore, [MaterialKolor](https://github.com/jordond/MaterialKolor) for seed-color schemes,
+[ML Kit Translation](https://developers.google.com/ml-kit/language/translation) for on-device translation,
 Compose downloadable Google Fonts, and emoji data from `androidx.emoji2`.
+
+The APK includes ARM builds only (`arm64-v8a`, `armeabi-v7a`), since ML Kit's translation engine is
+about 16 MB per CPU type. Remove the `abiFilters` line in `app/build.gradle.kts` to run on an x86 emulator.
 
 ## Project layout
 
 ```
 app/src/main/java/com/rigatoni534/pastaboard/
-  ime/          Keyboard service, layout, touch handling, key previews, vibration
+  ime/          Keyboard service, layout, numpad, touch handling, key previews, vibration
   ime/emoji/    Emoji picker and emoji data
-  ime/tools/    Toolbar and its tools (in development)
+  ime/tools/    Toolbar, menu, clipboard, voice, translate and theme panels
   touch/        Smart touch: hitbox model, letter model, opt-in learner
   trainer/      Touch trainer screen
   settings/     Settings storage and screen
   setup/        First-run setup wizard
-  home/, more/, stats/   App home screen, More tab, typing stats (in development)
-  ui/           Theme (colors, fonts) and shape helpers
+  home/, more/, stats/   Home tab, More tab, opt-in typing stats
+  extras/       Optional downloads (translation)
+  ui/           Theme (colors, fonts, presets) and shape helpers
 app/src/main/assets/char_lm.bin    Built-in letter model (19 KB)
 tools/build_char_lm.py             Rebuilds the letter model
 index.html                         Project website (GitHub Pages, built with MDUI)
@@ -123,5 +145,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/rigatoni534/Past
 
 - Icons: [Material Symbols](https://fonts.google.com/icons) (Rounded)
 - Emoji data: [androidx.emoji2](https://developer.android.com/jetpack/androidx/releases/emoji2)
+- Color schemes: [MaterialKolor](https://github.com/jordond/MaterialKolor)
+- On-device translation: [Google ML Kit](https://developers.google.com/ml-kit)
 - Letter statistics: public-domain texts from [Project Gutenberg](https://www.gutenberg.org)
 - Website: [MDUI](https://www.mdui.org) Material 3 web components
