@@ -16,8 +16,9 @@ import kotlin.concurrent.thread
 data class ClipItem(val text: String, val time: Long)
 
 /**
- * Clipboard history: the 5 most recent copies plus anything the user pins.
- * Stored only on this device. Clips that apps mark as sensitive (passwords) are never kept.
+ * Clipboard history: the most recent copies (how many and for how long is up to the user) plus
+ * anything they pin. Stored only on this device. Clips that apps mark as sensitive (passwords)
+ * are never kept.
  */
 class ClipboardStore(private val context: Context) {
     val recent = mutableStateListOf<ClipItem>()
@@ -30,6 +31,30 @@ class ClipboardStore(private val context: Context) {
     private val manager = context.getSystemService(ClipboardManager::class.java)
     private val listener = ClipboardManager.OnPrimaryClipChangedListener { capture() }
     private var lastSeenTimestamp = 0L
+
+    /** Off: nothing new is recorded and recent copies are forgotten (pinned items stay). */
+    var enabled = true
+        private set
+    private var maxRecent = 5
+    private var maxAgeMs = 60 * 60_000L
+
+    fun configure(enabled: Boolean, count: Int, minutes: Int) {
+        this.enabled = enabled
+        maxRecent = count.coerceIn(1, 10)
+        maxAgeMs = minutes.coerceIn(1, 120) * 60_000L
+        if (!enabled) fresh = null
+        prune()
+    }
+
+    /** Drops recent copies that are too old or over the limit. */
+    fun prune() {
+        val before = recent.size
+        val now = System.currentTimeMillis()
+        if (!enabled) recent.clear()
+        recent.removeAll { now - it.time > maxAgeMs }
+        while (recent.size > maxRecent) recent.removeAt(recent.lastIndex)
+        if (recent.size != before) save()
+    }
 
     init {
         runCatching {
@@ -55,13 +80,15 @@ class ClipboardStore(private val context: Context) {
         val stamp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else 0L
         if (stamp != 0L && stamp == lastSeenTimestamp) return
         lastSeenTimestamp = stamp
-        if (isSensitive(desc)) return
+        if (!enabled || isSensitive(desc)) return
+        // Images (like auto-copied screenshots) aren't text history.
+        if ((0 until desc.mimeTypeCount).none { desc.getMimeType(it).startsWith("text/") }) return
         val text = clip.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() } ?: return
         if (pinned.any { it.text == text }) return
         recent.removeAll { it.text == text }
         val item = ClipItem(text, System.currentTimeMillis())
         recent.add(0, item)
-        while (recent.size > MaxRecent) recent.removeAt(recent.lastIndex)
+        prune()
         // Only offer it if it was really just copied (not an old clip seen on startup).
         if (stamp == 0L || System.currentTimeMillis() - stamp < 60_000) fresh = item
         save()
@@ -79,6 +106,11 @@ class ClipboardStore(private val context: Context) {
         manager?.setPrimaryClip(android.content.ClipData.newPlainText("Pastaboard", text))
     }
 
+    /** Puts an image (by content URI) on the clipboard, e.g. a screenshot. */
+    fun setImage(uri: android.net.Uri, label: String) {
+        runCatching { manager?.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, label, uri)) }
+    }
+
     fun pin(item: ClipItem) {
         recent.remove(item)
         if (pinned.none { it.text == item.text }) pinned.add(0, item)
@@ -87,8 +119,8 @@ class ClipboardStore(private val context: Context) {
 
     fun unpin(item: ClipItem) {
         pinned.remove(item)
-        recent.add(0, item)
-        while (recent.size > MaxRecent) recent.removeAt(recent.lastIndex)
+        recent.add(0, item.copy(time = System.currentTimeMillis()))
+        prune()
         save()
     }
 
@@ -124,9 +156,5 @@ class ClipboardStore(private val context: Context) {
         return (0 until length()).mapNotNull { i ->
             optJSONObject(i)?.let { ClipItem(it.optString("text"), it.optLong("time")) }
         }.filter { it.text.isNotEmpty() }
-    }
-
-    companion object {
-        const val MaxRecent = 5
     }
 }

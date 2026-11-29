@@ -76,16 +76,52 @@ import java.util.Locale
 
 // ---- Clipboard ---------------------------------------------------------------------------------
 
-/** Recent copies (last 5) and pinned items. Tap to paste; long-press for pin / delete. */
+/** How clipboard items react to taps and swipes (Settings → Clipboard). */
+data class QuickPasteOptions(
+    /** Swipe right to paste and send. */
+    val swipe: Boolean = false,
+    /** Taps paste and send too. */
+    val onTap: Boolean = false,
+    /** The text field has a Send button. */
+    val canSend: Boolean = false,
+)
+
+/** Recent copies and pinned items. Tap to paste; long-press for pin / delete; swipe to quick paste. */
 @Composable
-fun ClipboardPanel(store: ClipboardStore, onPaste: (String) -> Unit) {
+fun ClipboardPanel(
+    store: ClipboardStore,
+    quick: QuickPasteOptions,
+    onPaste: (String) -> Unit,
+    onQuickPaste: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     var actionsFor by remember { mutableStateOf<ClipItem?>(null) }
     val colors = MaterialTheme.colorScheme
+    // Forget copies that got too old while the panel was closed.
+    LaunchedEffect(Unit) { store.prune() }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Clipboard", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("Clipboard", style = MaterialTheme.typography.titleMedium)
+                if (quick.swipe && (store.recent.isNotEmpty() || store.pinned.isNotEmpty())) {
+                    Text(
+                        if (quick.canSend) "Swipe right to paste and send" else "Swipe right to paste",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
             if (store.recent.isNotEmpty()) TextButton(onClick = store::clearRecent) { Text("Clear recent") }
+        }
+        if (!store.enabled && store.pinned.isEmpty()) {
+            CenteredMessage(
+                title = "Clipboard history is off",
+                body = "Turn it on in Settings → Clipboard to keep things you copy.",
+                action = "Open settings",
+                onAction = onOpenSettings,
+            )
+            return@Column
         }
         if (store.recent.isEmpty() && store.pinned.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -98,6 +134,7 @@ fun ClipboardPanel(store: ClipboardStore, onPaste: (String) -> Unit) {
             }
             return@Column
         }
+        val tap: (String) -> Unit = if (quick.onTap) onQuickPaste else onPaste
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(2),
             verticalItemSpacing = 6.dp,
@@ -107,13 +144,17 @@ fun ClipboardPanel(store: ClipboardStore, onPaste: (String) -> Unit) {
             if (store.pinned.isNotEmpty()) {
                 item(span = StaggeredGridItemSpan.FullLine) { SectionLabel("Pinned") }
                 items(store.pinned, key = { "p" + it.time + it.text.hashCode() }) { item ->
-                    ClipCard(item, pinned = true, showActions = actionsFor == item, store, onPaste) { actionsFor = it }
+                    QuickPasteSwipe(quick.swipe, quick.canSend, RoundedCornerShape(16.dp), onQuickPaste = { onQuickPaste(item.text) }) {
+                        ClipCard(item, pinned = true, showActions = actionsFor == item, store, tap) { actionsFor = it }
+                    }
                 }
             }
             if (store.recent.isNotEmpty()) {
                 item(span = StaggeredGridItemSpan.FullLine) { SectionLabel("Recent") }
                 items(store.recent, key = { "r" + it.time + it.text.hashCode() }) { item ->
-                    ClipCard(item, pinned = false, showActions = actionsFor == item, store, onPaste) { actionsFor = it }
+                    QuickPasteSwipe(quick.swipe, quick.canSend, RoundedCornerShape(16.dp), onQuickPaste = { onQuickPaste(item.text) }) {
+                        ClipCard(item, pinned = false, showActions = actionsFor == item, store, tap) { actionsFor = it }
+                    }
                 }
             }
         }

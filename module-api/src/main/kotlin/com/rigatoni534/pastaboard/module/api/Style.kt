@@ -57,6 +57,10 @@ object StyleKeys {
     const val TOOLBAR_BACKGROUND = "toolbar.background"
     const val TOOLBAR_ICON = "toolbar.icon"
     const val TOOLBAR_ACTIVE = "toolbar.active"
+    /** The Omni slot's scallop, its color while open, and its icon. */
+    const val TOOLBAR_OMNI = "toolbar.omni"
+    const val TOOLBAR_OMNI_ACTIVE = "toolbar.omniActive"
+    const val TOOLBAR_OMNI_ICON = "toolbar.omniIcon"
     const val PREVIEW_BACKGROUND = "preview.background"
     const val PREVIEW_FOREGROUND = "preview.foreground"
 

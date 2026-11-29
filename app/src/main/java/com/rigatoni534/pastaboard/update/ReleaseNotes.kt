@@ -5,6 +5,18 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.0",
+        "Clipboard and backgrounds",
+        listOf(
+            "New Clipboard settings: turn history on or off, and choose how many copies to keep and for how long",
+            "Quick paste: swipe a clipboard item right to paste it and send it in one go (or turn it on for taps too)",
+            "Screenshots can be copied to your clipboard automatically",
+            "Put one of your photos behind the keys, with tone and key opacity controls",
+            "14 new themes, from Mint and Sakura to Neon and Aurora",
+            "The Omni slot on the right of the toolbar now sits on a scallop",
+        ),
+    ),
+    ReleaseNote(
         "0.5.0",
         "Modules grow up",
         listOf(

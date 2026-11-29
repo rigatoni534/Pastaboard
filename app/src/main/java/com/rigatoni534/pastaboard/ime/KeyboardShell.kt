@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime
 
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.ime.tools.ClipboardPanel
+import com.rigatoni534.pastaboard.ime.tools.QuickPasteOptions
 import com.rigatoni534.pastaboard.ime.tools.ClipboardStore
 import com.rigatoni534.pastaboard.ime.tools.MenuPanel
 import com.rigatoni534.pastaboard.ime.tools.SuggestionStrip
@@ -88,6 +90,8 @@ interface KeyboardActions {
     fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings)
     /** Insert (or copy) the screenshot offered in the toolbar. */
     fun insertScreenshot(screenshot: FreshScreenshot)
+    /** Paste [text], then press Send if the text field has one. */
+    fun quickPaste(text: String)
     fun dismissScreenshot()
     /** Runs a toolbar action added by a module. */
     fun runModuleAction(id: String)
@@ -149,7 +153,12 @@ fun KeyboardRoot(
         }
     }
 
-    val freshClip = clipboard.fresh?.takeIf { settings.clipboardChip }
+    val freshClip = clipboard.fresh?.takeIf { settings.clipboardChip && settings.clipboardEnabled }
+    val quick = QuickPasteOptions(
+        swipe = settings.quickPaste,
+        onTap = settings.quickPaste && settings.quickPasteOnTap,
+        canSend = enterAction == EditorInfo.IME_ACTION_SEND,
+    )
     // Fresh items only stay offered for a minute.
     LaunchedEffect(clipboard.fresh) {
         if (clipboard.fresh != null) {
@@ -225,8 +234,13 @@ fun KeyboardRoot(
                             ToolbarChips(
                                 clip = freshClip,
                                 screenshot = screenshot,
+                                quick = quick,
                                 onPasteClip = {
                                     freshClip?.let { actions.commitText(it.text) }
+                                    clipboard.dismissFresh()
+                                },
+                                onQuickPasteClip = {
+                                    freshClip?.let { actions.quickPaste(it.text) }
                                     clipboard.dismissFresh()
                                 },
                                 onDismissClip = clipboard::dismissFresh,
@@ -263,7 +277,18 @@ fun KeyboardRoot(
                     )
                 }
                 is Panel.Open -> when (p.tool) {
-                    Tool.Clipboard -> { _ -> ClipboardPanel(clipboard) { actions.commitText(it) } }
+                    Tool.Clipboard -> { _ ->
+                        ClipboardPanel(
+                            store = clipboard,
+                            quick = quick,
+                            onPaste = actions::commitText,
+                            onQuickPaste = {
+                                actions.quickPaste(it)
+                                panel = Panel.None
+                            },
+                            onOpenSettings = actions::openSettings,
+                        )
+                    }
                     Tool.Voice -> { _ ->
                         VoicePanel(
                             onPartial = { actions.dictate(it, final = false) },
@@ -287,6 +312,7 @@ fun KeyboardRoot(
         LocalShowPressPreview provides settings.keyPopup,
         LocalKeyScale provides scale,
         LocalStyleSheet provides style,
+        LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
         LocalKeyAppearance provides KeyAppearance(
             shape = settings.keyShape,
             hints = settings.keyHints,

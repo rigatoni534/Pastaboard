@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package com.rigatoni534.pastaboard.ime.tools
 
@@ -30,7 +30,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -117,6 +120,7 @@ fun Toolbar(
                 description = omni.label,
                 active = isActive(omni),
                 modifier = Modifier.width(52.dp).height(ToolbarHeight),
+                scallop = true,
             ) { onTool(omni) }
         }
     }
@@ -128,8 +132,14 @@ private fun ToolbarButton(
     description: String,
     active: Boolean,
     modifier: Modifier,
+    /** The Omni slot: always sits on a scallop that turns and fills in when active. */
+    scallop: Boolean = false,
     onClick: () -> Unit,
 ) {
+    if (scallop) {
+        ScallopButton(painter, description, active, modifier, onClick)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     val haptics = LocalKeyHaptics.current
     val sheet = LocalStyleSheet.current
@@ -170,6 +180,62 @@ private fun ToolbarButton(
                 tint = sheet.color("toolbar.icon") ?: if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
+        }
+    }
+}
+
+private val OmniScallop by lazy { MaterialShapes.Cookie12Sided }
+
+@Composable
+private fun ScallopButton(
+    painter: Painter,
+    description: String,
+    active: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val haptics = LocalKeyHaptics.current
+    val sheet = LocalStyleSheet.current
+    val ultra = LocalUltraExpressive.current
+    val motion = MaterialTheme.motionScheme
+    val shape = OmniScallop.toShape()
+    val bg by animateColorAsState(
+        if (active) sheet.color("toolbar.omniActive") ?: colors.primary
+        else sheet.color("toolbar.omni") ?: colors.primaryContainer,
+        motion.fastEffectsSpec(),
+        label = "omniBg",
+    )
+    val tint = sheet.color("toolbar.omniIcon") ?: if (active) colors.onPrimary else colors.onPrimaryContainer
+    // The scallop turns a notch when its tool opens (further with Ultra Expressive).
+    val spin by animateFloatAsState(if (active) (if (ultra) 90f else 30f) else 0f, motion.defaultSpatialSpec(), label = "omniSpin")
+    val scale by animateFloatAsState(if (active) 1.08f else 1f, motion.fastSpatialSpec(), label = "omniScale")
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(42.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .combinedClickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClick = {
+                        haptics?.tap()
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { rotationZ = spin }
+                    .clip(shape)
+                    .background(bg),
+            )
+            Icon(painter, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
         }
     }
 }

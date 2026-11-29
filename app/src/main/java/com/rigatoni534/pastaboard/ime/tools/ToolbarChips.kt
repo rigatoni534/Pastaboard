@@ -30,13 +30,15 @@ import com.rigatoni534.pastaboard.ime.LocalKeyHaptics
 
 /**
  * Fresh items offered in the toolbar: something you just copied, or a screenshot you just took.
- * Tap to paste / insert, × to dismiss.
+ * Tap to paste / insert, × to dismiss, swipe a copy right to quick paste.
  */
 @Composable
 fun ToolbarChips(
     clip: ClipItem?,
     screenshot: FreshScreenshot?,
+    quick: QuickPasteOptions,
     onPasteClip: () -> Unit,
+    onQuickPasteClip: () -> Unit,
     onDismissClip: () -> Unit,
     onInsertScreenshot: () -> Unit,
     onDismissScreenshot: () -> Unit,
@@ -59,10 +61,12 @@ fun ToolbarChips(
             }
         }
         if (clip != null) {
-            Chip(Modifier.weight(1f), onClick = onPasteClip, onDismiss = onDismissClip) {
-                Icon(painterResource(R.drawable.ms_content_paste), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(clip.text.replace('\n', ' '), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            QuickPasteSwipe(quick.swipe, quick.canSend, RoundedCornerShape(19.dp), onQuickPasteClip, Modifier.weight(1f)) {
+                Chip(Modifier.fillMaxWidth(), onClick = if (quick.onTap) onQuickPasteClip else onPasteClip, onDismiss = onDismissClip) {
+                    Icon(painterResource(R.drawable.ms_content_paste), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(clip.text.replace('\n', ' '), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

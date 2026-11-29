@@ -1,8 +1,6 @@
 package com.rigatoni534.pastaboard.ime
 
-import android.content.ClipData
 import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
@@ -130,7 +128,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             }
         })
         assist.wordHook = modules::transformWord
-        screenshots = ScreenshotWatcher(this)
+        // "Automatically copy screenshots": each new one goes straight onto the clipboard.
+        screenshots = ScreenshotWatcher(this) { shot -> clipboard.setImage(shot.uri, "Screenshot") }
         // (Re)load modules whenever they're installed, toggled or changed in the app.
         lifecycleScope.launch {
             snapshotFlow { ModuleStore.version }.collect { modules.reload(ModuleStore.appVersion) }
@@ -141,6 +140,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         haptics.intensity = settings.vibration
         haptics.durationMs = settings.vibrationMs
         haptics.soundVolume = settings.keySound
+        clipboard.configure(settings.clipboardEnabled, settings.clipRecentCount, settings.clipRecentMinutes)
         lifecycleScope.launch {
             SettingsRepository.flow(applicationContext).collect {
                 val floatingChanged = it.floating != settings.floating
@@ -152,6 +152,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 stats.enabled = it.statsEnabled && !sensitive
                 assist.settings = it
                 screenshots.setEnabled(it.screenshotChip)
+                clipboard.configure(it.clipboardEnabled, it.clipRecentCount, it.clipRecentMinutes)
                 if (floatingChanged) refreshInsets()
             }
         }
@@ -245,6 +246,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         learner.clear()
         learner.enabled = settings.learnFromTyping && !sensitive
         stats.enabled = settings.statsEnabled && !sensitive
+        clipboard.prune()
         clipboard.capture()
         moveTo(Lifecycle.State.RESUMED)
     }
@@ -397,13 +399,18 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 InputConnectionCompat.commitContent(ic, info, content, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
             } else {
                 // This app can't take images from keyboards: copy it so it can be pasted instead.
-                getSystemService(ClipboardManager::class.java)
-                    ?.setPrimaryClip(ClipData.newUri(contentResolver, "Screenshot", screenshot.uri))
+                clipboard.setImage(screenshot.uri, "Screenshot")
                 Toast.makeText(this@PastaboardIME, "Screenshot copied. Paste it where you need it.", Toast.LENGTH_SHORT).show()
             }
         }
 
         override fun dismissScreenshot() = screenshots.dismiss()
+
+        override fun quickPaste(text: String) {
+            commitText(text)
+            // Only fields with a real Send button get sent; anything else just pastes.
+            if (enterAction == EditorInfo.IME_ACTION_SEND) currentInputConnection?.performEditorAction(EditorInfo.IME_ACTION_SEND)
+        }
 
         override fun runModuleAction(id: String) {
             modules.run(id)

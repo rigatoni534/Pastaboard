@@ -228,8 +228,14 @@ internal fun KeyboardLayout(
     val emojiState = if (page == Page.Emoji && panel == null && numpad == null) rememberEmojiPanelState() else null
     val emojiTabs: (@Composable () -> Unit)? = if (emojiState != null) ({ EmojiCategoryBar(emojiState) }) else null
 
-    Surface(color = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier)) {
+    val keyboardBg = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer
+    Surface(color = keyboardBg) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .keyboardBackdrop(LocalKeyboardBackdrop.current, keyboardBg)
+                .then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier),
+        ) {
         topBar?.invoke(emojiTabs)
         BoxWithConstraints(
             Modifier
@@ -665,6 +671,9 @@ private fun KeyVisual(
             else -> lerp(restBackground, content2, 0.12f)
         }
     }
+    // Over a background image, keys let some of it show through.
+    val keyOpacity = LocalKeyboardBackdrop.current?.keyOpacity ?: 1f
+    val shownBackground = if (keyOpacity < 1f) background.copy(alpha = background.alpha * keyOpacity) else background
     val borderWidth = sheet.keyDp(id, style, "border.width")
     val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
     val shadow = sheet.keyDp(id, style, "shadow")
@@ -681,7 +690,7 @@ private fun KeyVisual(
             }
             .then(if (shadow != null && shadow > 0.dp) Modifier.shadow(shadow, shape) else Modifier)
             .clip(shape)
-            .background(background)
+            .background(shownBackground)
             .then(if (borderWidth != null && borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

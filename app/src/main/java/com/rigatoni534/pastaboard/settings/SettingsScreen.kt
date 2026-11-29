@@ -9,6 +9,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -49,7 +50,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -74,6 +77,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,7 +91,10 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.extras.TranslationExtra
+import com.rigatoni534.pastaboard.ime.BackgroundImage
 import com.rigatoni534.pastaboard.ime.KeyAppearance
+import com.rigatoni534.pastaboard.ime.LocalKeyboardBackdrop
+import com.rigatoni534.pastaboard.ime.rememberKeyboardBackdrop
 import com.rigatoni534.pastaboard.ime.KeyHaptics
 import com.rigatoni534.pastaboard.ime.KeyPreviewState
 import com.rigatoni534.pastaboard.ime.KeyboardLayout
@@ -108,6 +115,7 @@ import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private enum class SettingsPage(
     val title: String,
@@ -119,6 +127,7 @@ private enum class SettingsPage(
     Text("Text correction", "Autocorrect, suggestions, autopunctuation", R.drawable.ms_spellcheck),
     Touch("Smart touch", "Hitboxes that learn how you type", R.drawable.ms_touch_app),
     Toolbar("Toolbar", "Tools above the keys", R.drawable.ms_apps),
+    Clipboard("Clipboard", "History, screenshots, quick paste", R.drawable.ms_content_paste),
     Extras("Extras", "Translation and Ultra Expressive", R.drawable.ms_download),
     Privacy("Privacy & data", "Stats, learned words, resets", R.drawable.ms_lock),
 }
@@ -131,6 +140,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Text -> MaterialShapes.Sunny
     SettingsPage.Touch -> MaterialShapes.SoftBurst
     SettingsPage.Toolbar -> MaterialShapes.Cookie6Sided
+    SettingsPage.Clipboard -> MaterialShapes.Clover8Leaf
     SettingsPage.Extras -> MaterialShapes.Flower
     SettingsPage.Privacy -> MaterialShapes.Pentagon
 }
@@ -178,6 +188,7 @@ fun SettingsScreen(
                     SettingsPage.Text -> textPage(settings, onChange)
                     SettingsPage.Touch -> touchPage(settings, onChange, onOpenTrainer)
                     SettingsPage.Toolbar -> toolbarPage(settings, onChange)
+                    SettingsPage.Clipboard -> clipboardPage(settings, onChange)
                     SettingsPage.Extras -> extrasPage(settings, onChange)
                     SettingsPage.Privacy -> privacyPage(settings, onChange)
                 }
@@ -387,6 +398,9 @@ private fun LazyListScope.lookPage(settings: KeyboardSettings, onChange: ((Keybo
             settings.amoled) { v -> onChange { it.copy(amoled = v) } }
     }
 
+    item { SectionHeader("Background") }
+    item { BackgroundImageItem(settings, onChange) }
+
     item { SectionHeader("Keys") }
     item {
         Group(position = GroupPosition.First) {
@@ -529,7 +543,6 @@ private fun LazyListScope.touchPage(
 }
 
 private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
-    toolbarChips(settings, onChange)
     val allItems: () -> List<ToolbarItem> = {
         Tool.entries.map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
             m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
@@ -575,11 +588,44 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
     }
 }
 
-/** Toolbar chips: offer what you just copied / a screenshot you just took. */
-private fun LazyListScope.toolbarChips(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
-    item { SectionHeader("Pop-ups in the toolbar") }
+/** Clipboard history, what pops up in the toolbar, and quick paste. */
+private fun LazyListScope.clipboardPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { SectionHeader("History") }
     item {
-        SwitchRow(GroupPosition.First, R.drawable.ms_content_paste, "Copied text",
+        SwitchRow(GroupPosition.First, R.drawable.ms_content_paste, "Clipboard history",
+            "Keep things you copy so you can paste them later. Turning it off forgets recent copies (pinned ones stay).",
+            settings.clipboardEnabled) { v -> onChange { it.copy(clipboardEnabled = v) } }
+    }
+    item {
+        val count = rememberSliderState(value = settings.clipRecentCount.toFloat(), steps = 8, trackRange = 1f..10f)
+        Group(position = GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_history, "Recent items to keep")
+            LabeledValue("Items", "${count.value.roundToInt()}")
+            Slider(
+                state = count,
+                enabled = settings.clipboardEnabled,
+                onValueChange = { count.value = it },
+                onValueChangeFinished = { onChange { s -> s.copy(clipRecentCount = count.value.roundToInt()) } },
+            )
+        }
+    }
+    item {
+        val minutes = rememberSliderState(value = settings.clipRecentMinutes.toFloat(), trackRange = 1f..120f)
+        Group(position = GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_schedule, "Keep recent items for")
+            LabeledValue("Time", formatMinutes(minutes.value.roundToInt()))
+            Slider(
+                state = minutes,
+                enabled = settings.clipboardEnabled,
+                onValueChange = { minutes.value = it },
+                onValueChangeFinished = { onChange { s -> s.copy(clipRecentMinutes = minutes.value.roundToInt()) } },
+            )
+        }
+    }
+
+    item { SectionHeader("In the toolbar") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_content_paste, "New copies",
             "Show something you just copied in the toolbar, ready to paste",
             settings.clipboardChip) { v -> onChange { it.copy(clipboardChip = v) } }
     }
@@ -588,10 +634,10 @@ private fun LazyListScope.toolbarChips(settings: KeyboardSettings, onChange: ((K
         val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) onChange { it.copy(screenshotChip = true) }
-            else Toast.makeText(context, "Pastaboard needs photo access to show new screenshots", Toast.LENGTH_SHORT).show()
+            else Toast.makeText(context, "Pastaboard needs photo access to copy new screenshots", Toast.LENGTH_SHORT).show()
         }
-        SwitchRow(GroupPosition.Last, R.drawable.ms_add, "Screenshots",
-            "Show a screenshot you just took in the toolbar, ready to send. Needs photo access.",
+        SwitchRow(GroupPosition.Last, R.drawable.ms_image, "Automatically copy screenshots",
+            "Each screenshot you take goes straight to your clipboard and pops up in the toolbar, ready to send. Needs photo access.",
             settings.screenshotChip) { v ->
             when {
                 !v -> onChange { it.copy(screenshotChip = false) }
@@ -600,6 +646,30 @@ private fun LazyListScope.toolbarChips(settings: KeyboardSettings, onChange: ((K
             }
         }
     }
+
+    item { SectionHeader("Quick paste") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_send, "Quick paste",
+            "Swipe a clipboard item right to paste it, then send it right away if the app has a Send button",
+            settings.quickPaste) { v -> onChange { it.copy(quickPaste = v, quickPasteOnTap = v && it.quickPasteOnTap) } }
+    }
+    item {
+        AnimatedVisibility(
+            visible = settings.quickPaste,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            SwitchRow(GroupPosition.Last, R.drawable.ms_touch_app, "Tap to quick paste",
+                "Plain taps paste and send too, not just swipes",
+                settings.quickPasteOnTap) { v -> onChange { it.copy(quickPasteOnTap = v) } }
+        }
+    }
+}
+
+private fun formatMinutes(m: Int): String = when {
+    m < 60 -> "$m min"
+    m % 60 == 0 -> "${m / 60} h"
+    else -> "${m / 60} h ${m % 60} min"
 }
 
 private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
@@ -666,6 +736,56 @@ private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((Ke
 
 // ---- Pieces ----------------------------------------------------------------------------------------
 
+/** Pick a photo for behind the keys, then tune how much it's toned down and how see-through keys are. */
+@Composable
+private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val hasImage = settings.backgroundImage != 0L
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                if (BackgroundImage.save(context, uri)) onChange { it.copy(backgroundImage = System.currentTimeMillis()) }
+                else Toast.makeText(context, "Couldn't open that image", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Group(position = if (hasImage) GroupPosition.First else GroupPosition.Single) {
+            SettingTitle(R.drawable.ms_wallpaper, "Background image")
+            SettingSubtitle(if (hasImage) "Your picture shows behind the keys" else "Put one of your photos behind the keys")
+            Row(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Text(if (hasImage) "Change" else "Choose image")
+                }
+                if (hasImage) {
+                    OutlinedButton(onClick = {
+                        BackgroundImage.clear(context)
+                        onChange { it.copy(backgroundImage = 0L) }
+                    }) { Text("Remove") }
+                }
+            }
+        }
+        AnimatedVisibility(visible = hasImage, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val dim = rememberSliderState(value = settings.backgroundDim, trackRange = 0f..0.9f)
+                Group(position = GroupPosition.Middle) {
+                    SettingTitle(R.drawable.ms_dark_mode, "Tone down")
+                    LabeledValue("Amount", "${(dim.value * 100).roundToInt()}%")
+                    Slider(state = dim, onValueChange = { dim.value = it }, onValueChangeFinished = { onChange { s -> s.copy(backgroundDim = dim.value) } })
+                }
+                val opacity = rememberSliderState(value = settings.keyOpacity, trackRange = 0.3f..1f)
+                Group(position = GroupPosition.Last) {
+                    SettingTitle(R.drawable.ms_keyboard, "Key opacity")
+                    LabeledValue("Opacity", "${(opacity.value * 100).roundToInt()}%")
+                    Slider(state = opacity, onValueChange = { opacity.value = it }, onValueChangeFinished = { onChange { s -> s.copy(keyOpacity = opacity.value) } })
+                }
+            }
+        }
+    }
+}
+
+
 /** A live, tappable keyboard in the current theme, font, shape and height. */
 @Composable
 private fun KeyboardPreview(settings: KeyboardSettings) {
@@ -679,6 +799,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
             LocalKeyPreview provides previews,
             LocalShowPressPreview provides false,
             LocalKeyScale provides settings.heightScale,
+            LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
             LocalKeyAppearance provides KeyAppearance(settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong()),
         ) {
             Column {

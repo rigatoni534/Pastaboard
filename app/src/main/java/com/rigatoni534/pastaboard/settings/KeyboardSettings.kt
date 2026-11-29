@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,20 @@ val ThemePresets = listOf(
     ThemePreset("Graphite", 0xFF607D8B.toInt(), ColorStyle.Monochrome),
     ThemePreset("Midnight", 0xFF3949AB.toInt(), ColorStyle.TonalSpot, amoled = true),
     ThemePreset("Pure black", 0xFF9E9E9E.toInt(), ColorStyle.Monochrome, amoled = true),
+    ThemePreset("Mint", 0xFF26A69A.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Lemon", 0xFFFDD835.toInt(), ColorStyle.Vibrant),
+    ThemePreset("Coral", 0xFFFF6F61.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Grape", 0xFF8E24AA.toInt(), ColorStyle.Vibrant),
+    ThemePreset("Sky", 0xFF64B5F6.toInt(), ColorStyle.TonalSpot),
+    ThemePreset("Sakura", 0xFFF48FB1.toInt(), ColorStyle.Expressive),
+    ThemePreset("Mocha", 0xFF795548.toInt(), ColorStyle.Fidelity),
+    ThemePreset("Sand", 0xFFD7B98E.toInt(), ColorStyle.Neutral),
+    ThemePreset("Ruby", 0xFFB71C1C.toInt(), ColorStyle.Fidelity),
+    ThemePreset("Lime", 0xFF9CCC65.toInt(), ColorStyle.FruitSalad),
+    ThemePreset("Deep sea", 0xFF006064.toInt(), ColorStyle.Expressive, amoled = true),
+    ThemePreset("Neon", 0xFF00E676.toInt(), ColorStyle.Vibrant, amoled = true),
+    ThemePreset("Ember", 0xFFFF3D00.toInt(), ColorStyle.Fidelity, amoled = true),
+    ThemePreset("Aurora", 0xFF7C4DFF.toInt(), ColorStyle.Rainbow, amoled = true),
 )
 
 data class KeyboardSettings(
@@ -104,6 +119,22 @@ data class KeyboardSettings(
     val ultraExpressive: Boolean = false,
     /** Secret: toggle Ultra Expressive 5 times quickly. Everything becomes far too expressive. */
     val ultraMax: Boolean = false,
+    /** Keep a history of copied text (recent items plus pinned ones). */
+    val clipboardEnabled: Boolean = true,
+    /** How many recent copies to keep (1-10). */
+    val clipRecentCount: Int = 5,
+    /** Recent copies older than this many minutes are forgotten (1-120). Pinned items stay. */
+    val clipRecentMinutes: Int = 60,
+    /** Swipe a clipboard item right to paste it, then send if the app has a Send button. */
+    val quickPaste: Boolean = false,
+    /** Plain taps on clipboard items quick paste too. */
+    val quickPasteOnTap: Boolean = false,
+    /** Changes whenever a new background image is picked; 0 = no image. */
+    val backgroundImage: Long = 0L,
+    /** How much the background image is darkened / lightened toward the theme (0..1). */
+    val backgroundDim: Float = 0.35f,
+    /** Key opacity over a background image (0.3..1). */
+    val keyOpacity: Float = 0.8f,
     val onboarded: Boolean = false,
 )
 
@@ -171,6 +202,14 @@ object SettingsRepository {
     private val KEY_SOUND = floatPreferencesKey("key_sound")
     private val ULTRA = booleanPreferencesKey("ultra_expressive")
     private val ULTRA_MAX = booleanPreferencesKey("ultra_max")
+    private val CLIP_ON = booleanPreferencesKey("clipboard_enabled")
+    private val CLIP_COUNT = intPreferencesKey("clip_recent_count")
+    private val CLIP_MINUTES = intPreferencesKey("clip_recent_minutes")
+    private val QUICK_PASTE = booleanPreferencesKey("quick_paste")
+    private val QUICK_PASTE_TAP = booleanPreferencesKey("quick_paste_tap")
+    private val BG_IMAGE = longPreferencesKey("background_image")
+    private val BG_DIM = floatPreferencesKey("background_dim")
+    private val KEY_OPACITY = floatPreferencesKey("key_opacity")
 
     private fun read(p: Preferences): KeyboardSettings {
         val d = KeyboardSettings()
@@ -211,6 +250,14 @@ object SettingsRepository {
             keySound = p[KEY_SOUND] ?: d.keySound,
             ultraExpressive = p[ULTRA] ?: d.ultraExpressive,
             ultraMax = p[ULTRA_MAX] ?: d.ultraMax,
+            clipboardEnabled = p[CLIP_ON] ?: d.clipboardEnabled,
+            clipRecentCount = (p[CLIP_COUNT] ?: d.clipRecentCount).coerceIn(1, 10),
+            clipRecentMinutes = (p[CLIP_MINUTES] ?: d.clipRecentMinutes).coerceIn(1, 120),
+            quickPaste = p[QUICK_PASTE] ?: d.quickPaste,
+            quickPasteOnTap = p[QUICK_PASTE_TAP] ?: d.quickPasteOnTap,
+            backgroundImage = p[BG_IMAGE] ?: d.backgroundImage,
+            backgroundDim = p[BG_DIM] ?: d.backgroundDim,
+            keyOpacity = p[KEY_OPACITY] ?: d.keyOpacity,
             onboarded = p[ONBOARDED] ?: d.onboarded,
         )
     }
@@ -259,6 +306,14 @@ object SettingsRepository {
             p[KEY_SOUND] = new.keySound
             p[ULTRA] = new.ultraExpressive
             p[ULTRA_MAX] = new.ultraMax
+            p[CLIP_ON] = new.clipboardEnabled
+            p[CLIP_COUNT] = new.clipRecentCount
+            p[CLIP_MINUTES] = new.clipRecentMinutes
+            p[QUICK_PASTE] = new.quickPaste
+            p[QUICK_PASTE_TAP] = new.quickPasteOnTap
+            p[BG_IMAGE] = new.backgroundImage
+            p[BG_DIM] = new.backgroundDim
+            p[KEY_OPACITY] = new.keyOpacity
             p[ONBOARDED] = new.onboarded
         }
     }

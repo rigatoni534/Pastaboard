@@ -22,10 +22,10 @@ import kotlin.concurrent.thread
 data class FreshScreenshot(val uri: Uri, val thumbnail: ImageBitmap?, val time: Long)
 
 /**
- * Watches for new screenshots (opt-in, needs photo access) so the keyboard can offer them in the
- * toolbar. Only looks at the newest image, and only when it was taken moments ago.
+ * Watches for new screenshots (opt-in, needs photo access) so the keyboard can copy them and offer
+ * them in the toolbar. Only looks at the newest image, and only when it was taken moments ago.
  */
-class ScreenshotWatcher(private val context: Context) {
+class ScreenshotWatcher(private val context: Context, private val onNew: (FreshScreenshot) -> Unit = {}) {
     var fresh by mutableStateOf<FreshScreenshot?>(null)
         private set
 
@@ -63,7 +63,10 @@ class ScreenshotWatcher(private val context: Context) {
             val shot = runCatching { newestScreenshot() }.getOrNull() ?: return@thread
             if (shot.uri == lastSeen) return@thread
             lastSeen = shot.uri
-            main.post { fresh = shot }
+            main.post {
+                fresh = shot
+                onNew(shot)
+            }
         }
     }
 
