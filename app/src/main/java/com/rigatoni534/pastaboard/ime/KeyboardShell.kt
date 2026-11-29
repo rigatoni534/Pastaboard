@@ -1,0 +1,378 @@
+package com.rigatoni534.pastaboard.ime
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.ime.tools.ClipboardPanel
+import com.rigatoni534.pastaboard.ime.tools.ClipboardStore
+import com.rigatoni534.pastaboard.ime.tools.MenuPanel
+import com.rigatoni534.pastaboard.ime.tools.ThemePanel
+import com.rigatoni534.pastaboard.ime.tools.TranslateBar
+import com.rigatoni534.pastaboard.ime.tools.Tool
+import com.rigatoni534.pastaboard.ime.tools.Toolbar
+import com.rigatoni534.pastaboard.ime.tools.ToolbarHeight
+import com.rigatoni534.pastaboard.ime.tools.VoicePanel
+import com.rigatoni534.pastaboard.settings.KeyboardSettings
+import com.rigatoni534.pastaboard.settings.MaxHeightScale
+import com.rigatoni534.pastaboard.settings.MinHeightScale
+import kotlin.math.roundToInt
+
+/** What the keyboard asks its host (the IME service) to do. */
+interface KeyboardActions {
+    fun onKey(key: Key)
+    fun commitText(text: String)
+    /** Live dictation: shows [text] as composing text; [final] commits it. */
+    fun dictate(text: String, final: Boolean)
+    /** Keeps whatever was dictated so far. */
+    fun finishDictation()
+    fun undo()
+    /** Fallback: hand the text to the Google Translate app. */
+    fun translate()
+    /** Selected text, or everything before the cursor (what the translate bar translates). */
+    fun textForTranslation(): String
+    /** Swap [original] (just read by [textForTranslation]) for [translated]. */
+    fun replaceText(original: String, translated: String)
+    fun openSettings()
+    fun requestMicPermission()
+    fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings)
+    /** Window-space bounds of the floating keyboard, or null when docked. */
+    fun onFloatingBounds(bounds: Rect?)
+}
+
+private sealed interface Panel {
+    data object None : Panel
+    data object Menu : Panel
+    data class Open(val tool: Tool) : Panel
+}
+
+/**
+ * Root of the keyboard window. Docked: transparent preview strip + keyboard at the bottom.
+ * Floating: the keyboard is a draggable card anywhere on screen. Key previews draw on top.
+ */
+@Composable
+fun KeyboardRoot(
+    settings: KeyboardSettings,
+    enterAction: Int,
+    haptics: KeyHaptics,
+    useLetterModel: Boolean,
+    wordSoFar: () -> String,
+    observer: TouchObserver?,
+    clipboard: ClipboardStore,
+    /** Bumped by the service whenever the text field changes. */
+    textVersion: Int,
+    /** Number-only field: dialer numpad instead of letters. */
+    numpad: NumpadMode?,
+    actions: KeyboardActions,
+) {
+    val previewState = remember { KeyPreviewState() }
+    var panel by remember { mutableStateOf<Panel>(Panel.None) }
+    // Live height while dragging the resize handle; saved on release.
+    var liveScale by remember { mutableStateOf<Float?>(null) }
+    val scale = liveScale ?: settings.heightScale
+
+    fun runTool(tool: Tool) {
+        when (tool) {
+            Tool.Undo -> actions.undo()
+            Tool.Settings -> actions.openSettings()
+            Tool.Floating -> {
+                panel = Panel.None
+                actions.updateSettings { it.copy(floating = !it.floating) }
+            }
+            else -> panel = if (panel == Panel.Open(tool)) Panel.None else Panel.Open(tool)
+        }
+    }
+
+    val keyboard: @Composable (floating: Boolean) -> Unit = { floating ->
+        val resizing = panel == Panel.Open(Tool.Resize)
+        val translating = panel == Panel.Open(Tool.Translate)
+        KeyboardLayout(
+            enterAction = enterAction,
+            useLetterModel = useLetterModel,
+            wordSoFar = wordSoFar,
+            observer = observer,
+            bottomInsets = !floating,
+            numpad = numpad,
+            topBar = { emojiTabs ->
+                Column {
+                    if (floating) FloatingHandle(onDock = { actions.updateSettings { it.copy(floating = false) } })
+                    val center: (@Composable () -> Unit)? = when {
+                        translating -> ({
+                            TranslateBar(
+                                settings = settings,
+                                textVersion = textVersion,
+                                readText = actions::textForTranslation,
+                                onReplace = actions::replaceText,
+                                onOpenGoogleTranslate = {
+                                    panel = Panel.None
+                                    actions.translate()
+                                },
+                                onClose = { panel = Panel.None },
+                            )
+                        })
+                        resizing -> ({
+                            ResizeBar(
+                                scale = scale,
+                                onScale = { liveScale = it },
+                                onCommit = {
+                                    liveScale?.let { s -> actions.updateSettings { it.copy(heightScale = s) } }
+                                    liveScale = null
+                                },
+                                onReset = { actions.updateSettings { it.copy(heightScale = 1f) } },
+                                onDone = { panel = Panel.None },
+                            )
+                        })
+                        panel == Panel.None -> emojiTabs
+                        else -> null
+                    }
+                    Toolbar(
+                        tools = settings.toolbar.mapNotNull(Tool::byId),
+                        omni = Tool.byId(settings.omniTool),
+                        menuOpen = panel == Panel.Menu,
+                        isActive = { t -> panel == Panel.Open(t) || (t == Tool.Floating && settings.floating) },
+                        onMenu = { panel = if (panel == Panel.Menu) Panel.None else Panel.Menu },
+                        onTool = ::runTool,
+                        center = center,
+                    )
+                }
+            },
+            panel = when (val p = panel) {
+                Panel.None -> null
+                Panel.Menu -> { _ ->
+                    MenuPanel(
+                        pinned = settings.toolbar,
+                        omni = settings.omniTool,
+                        onRun = ::runTool,
+                        onToolbarChange = { list -> actions.updateSettings { it.copy(toolbar = list) } },
+                        onOmniChange = { id -> actions.updateSettings { it.copy(omniTool = id) } },
+                    )
+                }
+                is Panel.Open -> when (p.tool) {
+                    Tool.Clipboard -> { _ -> ClipboardPanel(clipboard) { actions.commitText(it) } }
+                    Tool.Voice -> { _ ->
+                        VoicePanel(
+                            onPartial = { actions.dictate(it, final = false) },
+                            onFinal = { actions.dictate(it, final = true) },
+                            onStop = actions::finishDictation,
+                            onDone = { panel = Panel.None },
+                            onRequestPermission = actions::requestMicPermission,
+                        )
+                    }
+                    Tool.Theme -> { _ -> ThemePanel(settings, actions::updateSettings) }
+                    else -> null // Resize and Translate keep the keys visible
+                }
+            },
+            onKey = actions::onKey,
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalKeyPreview provides previewState,
+        LocalKeyHaptics provides haptics,
+        LocalShowPressPreview provides settings.keyPopup,
+        LocalKeyScale provides scale,
+    ) {
+        if (settings.floating) {
+            FloatingKeyboard(settings, actions) { keyboard(true) }
+        } else {
+            LaunchedEffect(Unit) { actions.onFloatingBounds(null) }
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(PreviewHeadroom))
+                    keyboard(false)
+                }
+                KeyPreviewBubble(previewState)
+            }
+        }
+    }
+}
+
+/** Drag up/down to change the keyboard height. */
+@Composable
+private fun ResizeBar(
+    scale: Float,
+    onScale: (Float) -> Unit,
+    onCommit: () -> Unit,
+    onReset: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val baseAreaPx = with(density) { (51.dp * 4 + 11.dp * 3).toPx() }
+    var start by remember { mutableFloatStateOf(scale) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    val colors = MaterialTheme.colorScheme
+    // The drag handler outlives recompositions, so read the latest values through these.
+    val currentScale by rememberUpdatedState(scale)
+    val currentOnScale by rememberUpdatedState(onScale)
+    val currentOnCommit by rememberUpdatedState(onCommit)
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(ToolbarHeight)
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        start = currentScale
+                        dragged = 0f
+                    },
+                    onVerticalDrag = { change, dy ->
+                        change.consume()
+                        dragged += dy
+                        // Dragging up (negative dy) makes the keyboard taller.
+                        currentOnScale((start - dragged / baseAreaPx).coerceIn(MinHeightScale, MaxHeightScale))
+                    },
+                    onDragEnd = { currentOnCommit() },
+                    onDragCancel = { currentOnCommit() },
+                )
+            }
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onReset) { Text("Reset") }
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.width(48.dp).height(5.dp).clip(CircleShape).background(colors.primary))
+            Text(
+                "Drag to resize · ${(scale * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        TextButton(onClick = onDone) { Text("Done") }
+    }
+}
+
+/** Grab bar on top of the floating keyboard (drag it anywhere; tap the icon to dock). */
+@Composable
+private fun FloatingHandle(onDock: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Spacer(Modifier.size(28.dp))
+        Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(colors.onSurfaceVariant.copy(alpha = 0.6f)))
+        IconButton(onClick = onDock, modifier = Modifier.size(28.dp)) {
+            Icon(painterResource(R.drawable.ms_keyboard_hide), "Dock keyboard", Modifier.size(18.dp))
+        }
+    }
+}
+
+/**
+ * Floating mode: the whole screen is the keyboard window, but only the card itself takes touches
+ * (the service reports [KeyboardActions.onFloatingBounds] as the touchable region).
+ */
+@Composable
+private fun FloatingKeyboard(
+    settings: KeyboardSettings,
+    actions: KeyboardActions,
+    content: @Composable () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        // The keyboard window normally gives us the screen height to fill; fall back to the window
+        // size if it ever measures us without a limit.
+        val maxH = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat()
+        else LocalWindowInfo.current.containerSize.height.toFloat()
+        val maxW = constraints.maxWidth.toFloat()
+        val cardWidth = maxWidth * 0.86f
+        var cardHeightPx by remember { mutableFloatStateOf(0f) }
+        var x by remember { mutableFloatStateOf(-1f) }
+        var y by remember { mutableFloatStateOf(-1f) }
+        val cardWidthPx = with(density) { cardWidth.toPx() }
+
+        // Place from the saved fractions once we know the card's size.
+        LaunchedEffect(cardHeightPx, maxW, maxH) {
+            if (cardHeightPx > 0f && x < 0f) {
+                x = settings.floatX * (maxW - cardWidthPx)
+                y = settings.floatY * (maxH - cardHeightPx)
+            }
+        }
+
+        val bounds by rememberUpdatedState(Triple(maxW, maxH, cardWidthPx))
+        Box(Modifier.fillMaxWidth().height(with(density) { maxH.toDp() })) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .offset { IntOffset(x.coerceAtLeast(0f).roundToInt(), y.coerceAtLeast(0f).roundToInt()) }
+                    // Hidden for the one frame before we know where it goes.
+                    .graphicsLayer { alpha = if (x < 0f) 0f else 1f }
+                    .width(cardWidth)
+                    .onGloballyPositioned {
+                        cardHeightPx = it.size.height.toFloat()
+                        actions.onFloatingBounds(it.boundsInWindow())
+                    }
+                    .pointerInput(Unit) {
+                        // Keys and buttons consume their own touches, so this only moves the card when
+                        // you drag the handle strip or empty toolbar space.
+                        detectDragGestures(
+                            onDragEnd = {
+                                val (w, h, cw) = bounds
+                                actions.updateSettings {
+                                    it.copy(
+                                        floatX = (x / (w - cw).coerceAtLeast(1f)).coerceIn(0f, 1f),
+                                        floatY = (y / (h - cardHeightPx).coerceAtLeast(1f)).coerceIn(0f, 1f),
+                                    )
+                                }
+                            },
+                        ) { change, amount ->
+                            change.consume()
+                            val (w, h, cw) = bounds
+                            x = (x + amount.x).coerceIn(0f, (w - cw).coerceAtLeast(0f))
+                            y = (y + amount.y).coerceIn(0f, (h - cardHeightPx).coerceAtLeast(0f))
+                        }
+                    },
+            ) {
+                content()
+            }
+            KeyPreviewBubble(LocalKeyPreview.current ?: return@Box)
+        }
+    }
+}

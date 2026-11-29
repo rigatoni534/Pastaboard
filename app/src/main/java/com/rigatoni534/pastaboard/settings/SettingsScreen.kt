@@ -3,6 +3,9 @@
 package com.rigatoni534.pastaboard.settings
 
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -26,11 +29,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -69,8 +78,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.extras.TranslationExtra
 import com.rigatoni534.pastaboard.ime.KeyHaptics
+import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
+import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import com.rigatoni534.pastaboard.ui.theme.googleFontFamily
 import kotlin.math.roundToInt
 
@@ -78,17 +90,32 @@ import kotlin.math.roundToInt
 fun SettingsScreen(
     settings: KeyboardSettings,
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
-    onRunSetup: () -> Unit,
+    onOpenTrainer: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val ok = runCatching {
+            context.contentResolver.openOutputStream(uri)!!.use { it.write(TouchModel.exportJson().toByteArray()) }
+        }.isSuccess
+        Toast.makeText(context, if (ok) "Touch data exported" else "Couldn't export", Toast.LENGTH_SHORT).show()
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val json = runCatching { context.contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readText() } }.getOrNull()
+        val ok = json != null && TouchModel.importJson(json)
+        Toast.makeText(context, if (ok) "Touch data imported" else "That isn't a Pastaboard touch file", Toast.LENGTH_SHORT).show()
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showFonts by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("Pastaboard") },
-                subtitle = { Text("Keyboard settings") },
+                title = { Text("Settings") },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -119,6 +146,13 @@ fun SettingsScreen(
                     SettingTitle(R.drawable.ms_dark_mode, "Theme")
                     Spacer(Modifier.height(12.dp))
                     ThemeModeButtons(settings.themeMode) { mode -> onChange { it.copy(themeMode = mode) } }
+                }
+            }
+            item {
+                Group(position = GroupPosition.Middle) {
+                    SettingTitle(R.drawable.ms_palette, "Themes")
+                    Spacer(Modifier.height(8.dp))
+                    ThemePresetRow(settings, onChange)
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -163,6 +197,29 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        Spacer(Modifier.height(12.dp))
+                        SettingSubtitle("Contrast")
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0f to "Standard", 0.5f to "Medium", 1f to "High").forEach { (level, label) ->
+                                FilterChip(
+                                    selected = settings.contrast == level,
+                                    onClick = { onChange { it.copy(contrast = level) } },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Group(position = GroupPosition.Middle, onClick = { onChange { it.copy(amoled = !it.amoled) } }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SettingTitle(R.drawable.ms_dark_mode, "Pure black")
+                            SettingSubtitle("Black background in dark mode, easier on OLED batteries")
+                        }
+                        Switch(checked = settings.amoled, onCheckedChange = { v -> onChange { it.copy(amoled = v) } })
                     }
                 }
             }
@@ -177,30 +234,35 @@ fun SettingsScreen(
             item {
                 val context = LocalContext.current
                 val haptics = remember { KeyHaptics(context) }
-                // 5% steps; each step plays a sample vibration at that strength.
-                val slider = rememberSliderState(value = settings.vibration, steps = 19)
+                // Each step plays a sample with the current strength and length.
+                val strength = rememberSliderState(value = settings.vibration, steps = 19)
+                val length = rememberSliderState(value = settings.vibrationMs.toFloat(), steps = 8, trackRange = 5f..50f)
                 Group(position = GroupPosition.First) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SettingTitle(R.drawable.ms_vibration, "Vibration", Modifier.weight(1f))
-                        Text(
-                            if (slider.value <= 0f) "Off" else "${(slider.value * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    SettingTitle(R.drawable.ms_vibration, "Vibration")
+                    Spacer(Modifier.height(8.dp))
+                    LabeledValue("Strength", if (strength.value <= 0f) "Off" else "${(strength.value * 100).roundToInt()}%")
                     Slider(
-                        state = slider,
+                        state = strength,
                         onValueChange = {
-                            if (it != slider.value) haptics.preview(it)
-                            slider.value = it
+                            if (it != strength.value) haptics.preview(it, length.value.roundToInt())
+                            strength.value = it
                         },
-                        onValueChangeFinished = { onChange { s -> s.copy(vibration = slider.value) } },
+                        onValueChangeFinished = { onChange { s -> s.copy(vibration = strength.value) } },
+                    )
+                    LabeledValue("Duration", "${length.value.roundToInt()} ms")
+                    Slider(
+                        state = length,
+                        onValueChange = {
+                            if (it != length.value) haptics.preview(strength.value, it.roundToInt())
+                            length.value = it
+                        },
+                        onValueChangeFinished = { onChange { s -> s.copy(vibrationMs = length.value.roundToInt()) } },
                     )
                 }
             }
             item {
                 Group(
-                    position = GroupPosition.Last,
+                    position = GroupPosition.Middle,
                     onClick = { onChange { it.copy(keyPopup = !it.keyPopup) } },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,14 +278,94 @@ fun SettingsScreen(
                 }
             }
 
-            item { SectionHeader("Keyboard") }
             item {
-                Group(position = GroupPosition.Single, onClick = onRunSetup) {
-                    SettingTitle(R.drawable.ms_restart_alt, "Run setup again")
-                    SettingSubtitle("Enable or switch to Pastaboard")
+                Group(
+                    position = GroupPosition.Last,
+                    onClick = { onChange { it.copy(statsEnabled = !it.statsEnabled) } },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SettingTitle(R.drawable.ms_bar_chart, "Typing stats")
+                            SettingSubtitle("Count words, letters and typing time on the Home tab. Numbers only, never text.")
+                        }
+                        Switch(
+                            checked = settings.statsEnabled,
+                            onCheckedChange = { checked -> onChange { it.copy(statsEnabled = checked) } },
+                        )
+                    }
+                }
+            }
+
+            item { SectionHeader("Extras") }
+            item {
+                Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) }
+            }
+
+            item { SectionHeader("Smart touch") }
+            item {
+                Group(
+                    position = GroupPosition.First,
+                    onClick = { onChange { it.copy(learnFromTyping = !it.learnFromTyping) } },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SettingTitle(R.drawable.ms_touch_app, "Learn from my typing")
+                            SettingSubtitle(
+                                "Hitboxes adapt to where you actually tap. Only tap positions are saved, " +
+                                    "never what you type. Always off in password fields.",
+                            )
+                        }
+                        Switch(
+                            checked = settings.learnFromTyping,
+                            onCheckedChange = { checked -> onChange { it.copy(learnFromTyping = checked) } },
+                        )
+                    }
+                }
+            }
+            item {
+                val taps = TouchModel.version.let { TouchModel.sampleCount }
+                Group(position = GroupPosition.Middle, onClick = onOpenTrainer) {
+                    SettingTitle(R.drawable.ms_model_training, "Touch trainer")
+                    SettingSubtitle(
+                        if (taps == 0) "Type a few phrases to tune your hitboxes"
+                        else "$taps taps learned · keep training to improve",
+                    )
+                }
+            }
+            item {
+                Group(position = GroupPosition.Last) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { exportLauncher.launch("pastaboard-touch.json") }) {
+                            Icon(painterResource(R.drawable.ms_upload), null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export")
+                        }
+                        FilledTonalButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                            Icon(painterResource(R.drawable.ms_download), null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import")
+                        }
+                        TextButton(onClick = { confirmReset = true }) { Text("Reset") }
+                    }
                 }
             }
         }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            icon = { Icon(painterResource(R.drawable.ms_delete), null) },
+            title = { Text("Reset touch data?") },
+            text = { Text("Your hitboxes go back to the built-in defaults. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    TouchModel.reset()
+                    confirmReset = false
+                }) { Text("Reset") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+        )
     }
 
     if (showFonts) {
@@ -239,10 +381,10 @@ fun SettingsScreen(
 }
 
 /** Android 16-style grouped list: big outer corners, small inner corners. */
-private enum class GroupPosition { First, Middle, Last, Single }
+internal enum class GroupPosition { First, Middle, Last, Single }
 
 @Composable
-private fun Group(
+internal fun Group(
     position: GroupPosition,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -268,7 +410,7 @@ private fun Group(
 }
 
 @Composable
-private fun SectionHeader(text: String) {
+internal fun SectionHeader(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmallEmphasized,
@@ -278,7 +420,7 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun SettingTitle(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier) {
+internal fun SettingTitle(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
@@ -287,7 +429,7 @@ private fun SettingTitle(@DrawableRes icon: Int, title: String, modifier: Modifi
 }
 
 @Composable
-private fun SettingSubtitle(text: String) {
+internal fun SettingSubtitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
@@ -298,7 +440,7 @@ private fun SettingSubtitle(text: String) {
 
 /** Expressive connected button group for System / Light / Dark. */
 @Composable
-private fun ThemeModeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+internal fun ThemeModeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val options = listOf(
         Triple(ThemeMode.System, "System", R.drawable.ms_brightness_auto),
         Triple(ThemeMode.Light, "Light", R.drawable.ms_light_mode),
@@ -432,5 +574,13 @@ private fun FontRow(name: String, family: FontFamily, selected: Boolean, onClick
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun LabeledValue(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(start = 34.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

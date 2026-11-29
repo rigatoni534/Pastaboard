@@ -1,0 +1,111 @@
+package com.rigatoni534.pastaboard.ime.tools
+
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import androidx.compose.runtime.mutableStateListOf
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.concurrent.thread
+
+data class ClipItem(val text: String, val time: Long)
+
+/**
+ * Clipboard history: the 5 most recent copies plus anything the user pins.
+ * Stored only on this device. Clips that apps mark as sensitive (passwords) are never kept.
+ */
+class ClipboardStore(private val context: Context) {
+    val recent = mutableStateListOf<ClipItem>()
+    val pinned = mutableStateListOf<ClipItem>()
+
+    private val file = File(context.filesDir, "clipboard.json")
+    private val manager = context.getSystemService(ClipboardManager::class.java)
+    private val listener = ClipboardManager.OnPrimaryClipChangedListener { capture() }
+    private var lastSeenTimestamp = 0L
+
+    init {
+        runCatching {
+            val o = JSONObject(file.readText())
+            recent += o.optJSONArray("recent").toItems()
+            pinned += o.optJSONArray("pinned").toItems()
+        }
+    }
+
+    fun start() {
+        manager?.addPrimaryClipChangedListener(listener)
+        capture()
+    }
+
+    fun stop() {
+        manager?.removePrimaryClipChangedListener(listener)
+    }
+
+    /** Reads the current clip (allowed while we're the active keyboard) and adds it to history. */
+    fun capture() {
+        val clip = runCatching { manager?.primaryClip }.getOrNull() ?: return
+        val desc = clip.description
+        val stamp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else 0L
+        if (stamp != 0L && stamp == lastSeenTimestamp) return
+        lastSeenTimestamp = stamp
+        if (isSensitive(desc)) return
+        val text = clip.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() } ?: return
+        if (pinned.any { it.text == text }) return
+        recent.removeAll { it.text == text }
+        recent.add(0, ClipItem(text, System.currentTimeMillis()))
+        while (recent.size > MaxRecent) recent.removeAt(recent.lastIndex)
+        save()
+    }
+
+    fun pin(item: ClipItem) {
+        recent.remove(item)
+        if (pinned.none { it.text == item.text }) pinned.add(0, item)
+        save()
+    }
+
+    fun unpin(item: ClipItem) {
+        pinned.remove(item)
+        recent.add(0, item)
+        while (recent.size > MaxRecent) recent.removeAt(recent.lastIndex)
+        save()
+    }
+
+    fun delete(item: ClipItem) {
+        recent.remove(item)
+        pinned.remove(item)
+        save()
+    }
+
+    fun clearRecent() {
+        recent.clear()
+        save()
+    }
+
+    private fun isSensitive(desc: ClipDescription): Boolean {
+        val extras = desc.extras ?: return false
+        // ClipDescription.EXTRA_IS_SENSITIVE (API 33); older apps used the same key by convention.
+        return extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
+    }
+
+    private fun save() {
+        val json = JSONObject()
+            .put("recent", JSONArray(recent.map { it.toJson() }))
+            .put("pinned", JSONArray(pinned.map { it.toJson() }))
+            .toString()
+        thread(name = "clipboard-save") { runCatching { file.writeText(json) } }
+    }
+
+    private fun ClipItem.toJson() = JSONObject().put("text", text).put("time", time)
+
+    private fun JSONArray?.toItems(): List<ClipItem> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { i ->
+            optJSONObject(i)?.let { ClipItem(it.optString("text"), it.optLong("time")) }
+        }.filter { it.text.isNotEmpty() }
+    }
+
+    companion object {
+        const val MaxRecent = 5
+    }
+}

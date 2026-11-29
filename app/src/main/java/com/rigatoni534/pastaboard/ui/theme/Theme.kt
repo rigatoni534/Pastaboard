@@ -57,17 +57,20 @@ fun PastaboardTheme(
         ThemeMode.Dark -> true
     }
     val useDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorScheme: ColorScheme = remember(useDynamic, dark, settings.seedColor, settings.colorStyle) {
-        if (useDynamic) {
+    val amoled = settings.amoled && dark
+    val colorScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast) {
+        val base = if (useDynamic) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
             dynamicColorScheme(
                 seedColor = Color(settings.seedColor),
                 isDark = dark,
                 style = settings.colorStyle.toPaletteStyle(),
+                contrastLevel = settings.contrast.toDouble(),
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
         }
+        if (amoled) base.pureBlack() else base
     }
     val typography = remember(settings.fontName) {
         settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
@@ -87,4 +90,19 @@ private fun ColorStyle.toPaletteStyle(): PaletteStyle = when (this) {
     ColorStyle.Vibrant -> PaletteStyle.Vibrant
     ColorStyle.Fidelity -> PaletteStyle.Fidelity
     ColorStyle.Neutral -> PaletteStyle.Neutral
+    ColorStyle.Rainbow -> PaletteStyle.Rainbow
+    ColorStyle.FruitSalad -> PaletteStyle.FruitSalad
+    ColorStyle.Monochrome -> PaletteStyle.Monochrome
 }
+
+/** AMOLED: black background, with containers stepped up just enough to keep keys visible. */
+private fun ColorScheme.pureBlack(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0B0B0B),
+    surfaceContainer = Color(0xFF0B0B0B),
+    surfaceContainerHigh = Color(0xFF161616),
+    surfaceContainerHighest = Color(0xFF202020),
+)

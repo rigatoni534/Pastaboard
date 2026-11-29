@@ -1,7 +1,12 @@
 package com.rigatoni534.pastaboard.ime
 
+import android.content.Intent
 import android.icu.text.BreakIterator
+import android.net.Uri
+import android.os.SystemClock
+import android.widget.Toast
 import android.inputmethodservice.InputMethodService
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -23,9 +28,15 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.compose.ui.geometry.Rect
+import com.rigatoni534.pastaboard.MainActivity
 import com.rigatoni534.pastaboard.ime.emoji.EmojiData
+import com.rigatoni534.pastaboard.ime.tools.ClipboardStore
+import com.rigatoni534.pastaboard.stats.TypingStats
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.SettingsRepository
+import com.rigatoni534.pastaboard.touch.TouchModel
+import com.rigatoni534.pastaboard.touch.TypingLearner
 import com.rigatoni534.pastaboard.ui.theme.PastaboardTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -34,6 +45,8 @@ import kotlinx.coroutines.runBlocking
  * The keyboard service. InputMethodService isn't a ComponentActivity, so we provide the
  * lifecycle / ViewModel / saved-state owners that Compose expects ourselves.
  */
+private const val TranslatePackage = "com.google.android.apps.translate"
+
 class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -46,22 +59,42 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     private var enterAction by mutableIntStateOf(EditorInfo.IME_ACTION_UNSPECIFIED)
     private var session by mutableIntStateOf(0)
+    private var textVersion by mutableIntStateOf(0)
+    private var numpad by mutableStateOf<NumpadMode?>(null)
+    /** Space (or nothing) put before the sentence being dictated; null when not dictating. */
+    private var dictationPrefix: String? = null
     private var settings by mutableStateOf(KeyboardSettings())
     private lateinit var haptics: KeyHaptics
+    private val learner = TypingLearner()
+    private lateinit var stats: TypingStats
+    private lateinit var clipboard: ClipboardStore
+    /** Floating keyboard's bounds in window coordinates (null when docked). */
+    private var floatingBounds: Rect? = null
+    /** Password / incognito field: no letter model, no learning. */
+    private var sensitive by mutableStateOf(false)
 
     override fun onCreate() {
         super.onCreate()
         savedStateController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         haptics = KeyHaptics(this)
+        TouchModel.init(this)
+        stats = TypingStats(this)
+        clipboard = ClipboardStore(this).also { it.start() }
 
         // Read settings once up front (tiny file) so the first frame already has the right theme.
         settings = runBlocking { SettingsRepository.current(applicationContext) }
         haptics.intensity = settings.vibration
+        haptics.durationMs = settings.vibrationMs
         lifecycleScope.launch {
             SettingsRepository.flow(applicationContext).collect {
+                val floatingChanged = it.floating != settings.floating
                 settings = it
                 haptics.intensity = it.vibration
+                haptics.durationMs = it.vibrationMs
+                learner.enabled = it.learnFromTyping && !sensitive
+                stats.enabled = it.statsEnabled && !sensitive
+                if (floatingChanged) refreshInsets()
             }
         }
         // Warm the emoji list in the background so the picker opens instantly.
@@ -78,10 +111,16 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                     // New session per text field: resets page/shift back to letters.
                     key(session) {
                         KeyboardRoot(
+                            settings = settings,
                             enterAction = enterAction,
                             haptics = haptics,
-                            showPressPreview = settings.keyPopup,
-                            onKey = ::handleKey,
+                            useLetterModel = !sensitive,
+                            wordSoFar = ::currentWord,
+                            observer = observers,
+                            clipboard = clipboard,
+                            textVersion = textVersion,
+                            numpad = numpad,
+                            actions = actions,
                         )
                     }
                 }
@@ -96,6 +135,17 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         if (!isInputViewShown || isFullscreenMode) return
+        val decorView = window.window?.decorView ?: return
+        if (settings.floating) {
+            // The app keeps the whole screen; only the floating card takes touches.
+            outInsets.contentTopInsets = decorView.height
+            outInsets.visibleTopInsets = decorView.height
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            val b = floatingBounds
+            if (b == null) outInsets.touchableRegion.setEmpty()
+            else outInsets.touchableRegion.set(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt())
+            return
+        }
         val headroom = (PreviewHeadroom.value * resources.displayMetrics.density).toInt()
         outInsets.contentTopInsets += headroom
         outInsets.visibleTopInsets += headroom
@@ -113,17 +163,35 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             options and EditorInfo.IME_MASK_ACTION
         }
         if (!restarting) session++
+        sensitive = isSensitive(info)
+        numpad = numpadModeFor(info)
+        learner.clear()
+        learner.enabled = settings.learnFromTyping && !sensitive
+        stats.enabled = settings.statsEnabled && !sensitive
+        clipboard.capture()
         moveTo(Lifecycle.State.RESUMED)
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        textVersion++
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        learner.clear()
+        stats.flush()
+        TouchModel.save()
         moveTo(Lifecycle.State.CREATED)
     }
 
     override fun onDestroy() {
         // super.onDestroy() calls onFinishInputView(), so it must run before we mark DESTROYED.
         super.onDestroy()
+        clipboard.stop()
         moveTo(Lifecycle.State.DESTROYED)
         store.clear()
     }
@@ -139,6 +207,161 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         view.setViewTreeLifecycleOwner(this)
         view.setViewTreeViewModelStoreOwner(this)
         view.setViewTreeSavedStateRegistryOwner(this)
+    }
+
+    /** Learning and stats both listen to every key. */
+    private val observers = object : TouchObserver {
+        override fun onCharCommitted(sample: TouchSample, key: String) {
+            learner.onCharCommitted(sample, key)
+            stats.onCharCommitted(sample, key)
+        }
+
+        override fun onSpecial(id: String) {
+            learner.onSpecial(id)
+            stats.onSpecial(id)
+        }
+    }
+
+    private val actions = object : KeyboardActions {
+        override fun onKey(key: Key) = handleKey(key)
+
+        override fun commitText(text: String) {
+            val ic = currentInputConnection ?: return
+            // Voice results and pastes join the text with a space where needed.
+            val before = ic.getTextBeforeCursor(1, 0)
+            val needsSpace = text.firstOrNull()?.isLetterOrDigit() == true &&
+                !before.isNullOrEmpty() && !before.last().isWhitespace()
+            ic.commitText(if (needsSpace && text.length > 1 && !text.contains('\n')) " $text" else text, 1)
+        }
+
+        override fun dictate(text: String, final: Boolean) {
+            val ic = currentInputConnection ?: return
+            val prefix = dictationPrefix ?: run {
+                val before = ic.getTextBeforeCursor(1, 0)
+                (if (!before.isNullOrEmpty() && !before.last().isWhitespace()) " " else "").also { dictationPrefix = it }
+            }
+            ic.setComposingText(prefix + text, 1)
+            if (final) {
+                ic.finishComposingText()
+                dictationPrefix = null
+            }
+        }
+
+        override fun finishDictation() {
+            if (dictationPrefix == null) return
+            currentInputConnection?.finishComposingText()
+            dictationPrefix = null
+        }
+
+        override fun undo() {
+            val ic = currentInputConnection ?: return
+            val now = SystemClock.uptimeMillis()
+            val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, 0, meta))
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_Z, 0, meta))
+        }
+
+        override fun translate() = translateWithGoogle()
+
+        override fun textForTranslation(): String {
+            val ic = currentInputConnection ?: return ""
+            ic.getSelectedText(0)?.toString()?.takeIf { it.isNotBlank() }?.let { return it }
+            return ic.getTextBeforeCursor(500, 0)?.toString() ?: ""
+        }
+
+        override fun replaceText(original: String, translated: String) {
+            val ic = currentInputConnection ?: return
+            ic.beginBatchEdit()
+            val selected = ic.getSelectedText(0)?.toString()
+            if (selected == original) {
+                ic.commitText(translated, 1)
+            } else if (ic.getTextBeforeCursor(original.length, 0)?.toString() == original) {
+                ic.deleteSurroundingText(original.length, 0)
+                ic.commitText(translated, 1)
+            } else {
+                ic.commitText(translated, 1) // text changed meanwhile: just insert
+            }
+            ic.endBatchEdit()
+        }
+
+        override fun openSettings() {
+            startActivity(Intent(this@PastaboardIME, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        override fun requestMicPermission() {
+            startActivity(
+                Intent(this@PastaboardIME, MainActivity::class.java)
+                    .putExtra(MainActivity.EXTRA_REQUEST_MIC, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+
+        override fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings) {
+            lifecycleScope.launch { SettingsRepository.update(applicationContext, transform) }
+        }
+
+        override fun onFloatingBounds(bounds: Rect?) {
+            if (bounds == floatingBounds) return
+            floatingBounds = bounds
+            refreshInsets()
+        }
+    }
+
+    /** Ask the window to recompute [onComputeInsets] (touch region, app resize). */
+    private fun refreshInsets() {
+        window.window?.decorView?.requestLayout()
+    }
+
+    /**
+     * Hands the selected text (or the text around the cursor) to the Google Translate app.
+     * Translating inside the keyboard would need on-device models downloaded from the internet,
+     * which Pastaboard deliberately doesn't have permission to do.
+     */
+    private fun translateWithGoogle() {
+        val ic = currentInputConnection
+        val selected = ic?.getSelectedText(0)?.toString()
+        val text = selected?.takeIf { it.isNotBlank() }
+            ?: ((ic?.getTextBeforeCursor(1000, 0) ?: "").toString() + (ic?.getTextAfterCursor(1000, 0) ?: "")).trim()
+        val translate = Intent(Intent.ACTION_PROCESS_TEXT)
+            .setType("text/plain")
+            .setPackage(TranslatePackage)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launched = text.isNotEmpty() && runCatching { startActivity(translate) }.isSuccess ||
+            runCatching {
+                startActivity(packageManager.getLaunchIntentForPackage(TranslatePackage)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+        if (!launched) {
+            runCatching {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$TranslatePackage"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }.onFailure {
+                Toast.makeText(this, "Google Translate isn't installed", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** The letters of the word being typed (for the letter model). Never stored. */
+    private fun currentWord(): String {
+        val before = currentInputConnection?.getTextBeforeCursor(16, 0) ?: return ""
+        return before.takeLastWhile { it.isLetter() }.toString()
+    }
+
+    private fun isSensitive(info: EditorInfo?): Boolean {
+        if (info == null) return false
+        if (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
+        val cls = info.inputType and InputType.TYPE_MASK_CLASS
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        return when (cls) {
+            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            else -> false
+        }
     }
 
     /** Length of the last user-visible character, so emoji like 👩‍👩‍👧 are deleted whole. */

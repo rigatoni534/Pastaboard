@@ -74,6 +74,9 @@ import com.rigatoni534.pastaboard.ime.KeyStyle
 import com.rigatoni534.pastaboard.ime.LabelKey
 import com.rigatoni534.pastaboard.ime.LocalKeyHaptics
 import com.rigatoni534.pastaboard.ime.SpaceKey
+import androidx.compose.runtime.Stable
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -83,12 +86,59 @@ private val TabsHeight = 44.dp
 private val EmojiTextStyle = TextStyle(fontSize = 26.sp)
 private val VariantTextStyle = TextStyle(fontSize = 28.sp)
 
-private sealed interface GridItem {
+internal sealed interface GridItem {
     data class Header(val title: String) : GridItem
     data class Cell(val emoji: Emoji) : GridItem
 }
 
-private data class Tab(val icon: Int, val iconFilled: Int, val description: String, val headerIndex: Int)
+internal data class Tab(val icon: Int, val iconFilled: Int, val description: String, val headerIndex: Int)
+
+/** Shared by the emoji grid and the category tabs (which live in the toolbar). */
+@Stable
+internal class EmojiPanelState(val gridState: LazyGridState, private val scope: CoroutineScope) {
+    var items by mutableStateOf<List<GridItem>>(emptyList())
+    var tabs by mutableStateOf<List<Tab>>(emptyList())
+    var loaded by mutableStateOf(false)
+    private var jumpTarget by mutableStateOf<Int?>(null)
+
+    val selectedTab: Int by derivedStateOf {
+        jumpTarget ?: tabs.indexOfLast { it.headerIndex <= gridState.firstVisibleItemIndex }.coerceAtLeast(0)
+    }
+
+    fun jumpTo(index: Int) {
+        val target = tabs.getOrNull(index) ?: return
+        jumpTarget = index
+        scope.launch {
+            gridState.animateScrollToItem(target.headerIndex)
+            jumpTarget = null
+        }
+    }
+}
+
+/** Created each time the emoji page opens, so recents are fresh but don't shift while you browse. */
+@Composable
+internal fun rememberEmojiPanelState(): EmojiPanelState {
+    val context = LocalContext.current
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val state = remember { EmojiPanelState(gridState, scope) }
+    val categories by produceState(EmojiData.peek()) { value = EmojiData.load(context) }
+    LaunchedEffect(categories) {
+        val cats = categories ?: return@LaunchedEffect
+        val (items, tabs) = buildGrid(cats, EmojiRecents(context).get())
+        state.items = items
+        state.tabs = tabs
+        state.loaded = true
+    }
+    return state
+}
+
+/** The category tabs, shown in the toolbar while the emoji page is open. */
+@Composable
+internal fun EmojiCategoryBar(state: EmojiPanelState) {
+    if (state.tabs.isEmpty()) return
+    CategoryTabs(state.tabs, state.selectedTab, state::jumpTo)
+}
 
 /** Long-pressed emoji and its bounds in panel coordinates. */
 private data class VariantRequest(val emoji: Emoji, val anchor: Rect)
@@ -100,6 +150,7 @@ private data class VariantRequest(val emoji: Emoji, val anchor: Rect)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EmojiPanel(
+    state: EmojiPanelState,
     height: Dp,
     sideKeyWidth: Dp,
     onEmoji: (String) -> Unit,
@@ -109,48 +160,25 @@ internal fun EmojiPanel(
 ) {
     val context = LocalContext.current
     val recentsStore = remember { EmojiRecents(context) }
-    var recents by remember { mutableStateOf(recentsStore.get()) }
-    val categories by produceState(EmojiData.peek()) { value = EmojiData.load(context) }
     var variants by remember { mutableStateOf<VariantRequest?>(null) }
     val panelCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     fun pick(emoji: String) {
         onEmoji(emoji)
-        recents = recentsStore.add(emoji)
+        recentsStore.add(emoji)
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).onPlaced { panelCoords[0] = it }) {
         val spaceWidth = maxWidth - sideKeyWidth * 2 - KeyGap * 2
 
         Column(Modifier.fillMaxSize()) {
-            val cats = categories
-            if (cats == null) {
+            if (!state.loaded) {
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { LoadingIndicator() }
             } else {
-                // Recents are frozen while the panel is open so the grid doesn't jump under your finger.
-                val shownRecents = remember(cats) { recents }
-                val (items, tabs) = remember(cats, shownRecents) { buildGrid(cats, shownRecents) }
-                val gridState = rememberLazyGridState()
-                val scope = rememberCoroutineScope()
-                var jumpTarget by remember { mutableStateOf<Int?>(null) }
-                val scrolledTab by remember(tabs) {
-                    derivedStateOf {
-                        val first = gridState.firstVisibleItemIndex
-                        tabs.indexOfLast { it.headerIndex <= first }.coerceAtLeast(0)
-                    }
-                }
-
-                CategoryTabs(tabs, selected = jumpTarget ?: scrolledTab) { i ->
-                    jumpTarget = i
-                    scope.launch {
-                        gridState.animateScrollToItem(tabs[i].headerIndex)
-                        jumpTarget = null
-                    }
-                }
-
+                val items = state.items
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(Columns),
-                    state = gridState,
+                    state = state.gridState,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) {
                     items(
@@ -184,7 +212,7 @@ internal fun EmojiPanel(
             Spacer(Modifier.height(6.dp))
             KeyRow {
                 LabelKey("ABC", sideKeyWidth, pill = true, onTap = onAbc)
-                SpaceKey(spaceWidth, onSpace)
+                SpaceKey(spaceWidth, onTap = onSpace)
                 IconKey(
                     width = sideKeyWidth,
                     icon = R.drawable.ms_backspace,

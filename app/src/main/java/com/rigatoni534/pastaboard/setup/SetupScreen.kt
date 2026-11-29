@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.extras.TranslationExtra
+import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.ui.MorphShape
 
 private data class Step(
@@ -78,7 +80,8 @@ private val steps = listOf(
     Step(
         "Turn on Pastaboard",
         "Switch Pastaboard on in your keyboard list. Android warns that any keyboard could collect " +
-            "what you type. Pastaboard has no internet permission, so it can't send your typing anywhere.",
+            "what you type. Pastaboard never sends your typing anywhere; it only goes online to download " +
+            "extras you choose.",
         R.drawable.ms_toggle_on_fill,
         MaterialShapes.Clover4Leaf,
     ),
@@ -87,6 +90,12 @@ private val steps = listOf(
         "Pick Pastaboard from the keyboard chooser.",
         R.drawable.ms_swap_horiz,
         MaterialShapes.SoftBurst,
+    ),
+    Step(
+        "Pick your extras",
+        "Optional downloads. You can change these any time in Settings.",
+        R.drawable.ms_download,
+        MaterialShapes.Flower,
     ),
     Step(
         "You're all set",
@@ -99,6 +108,8 @@ private val steps = listOf(
 @Composable
 fun SetupScreen(
     status: ImeStatus,
+    settings: KeyboardSettings,
+    onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
     onOpenKeyboardSettings: () -> Unit,
     onShowPicker: () -> Unit,
     onFinish: () -> Unit,
@@ -119,7 +130,7 @@ fun SetupScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 StepDots(step, steps.size)
                 Spacer(Modifier.weight(1f))
-                if (step < 3) TextButton(onClick = onFinish) { Text("Skip") }
+                if (step < 4) TextButton(onClick = onFinish) { Text("Skip") }
             }
 
             Spacer(Modifier.weight(0.6f))
@@ -150,6 +161,12 @@ fun SetupScreen(
                         textAlign = TextAlign.Center,
                     )
                     if (s == 3) {
+                        Spacer(Modifier.height(20.dp))
+                        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Column(Modifier.padding(20.dp)) { TranslationExtra(settings, onChange) }
+                        }
+                    }
+                    if (s == 4) {
                         var text by rememberSaveable { mutableStateOf("") }
                         Spacer(Modifier.height(20.dp))
                         OutlinedTextField(
@@ -169,6 +186,7 @@ fun SetupScreen(
                 0 -> "Get started" to { step = if (status.enabled) (if (status.selected) 3 else 2) else 1 }
                 1 -> "Open keyboard list" to onOpenKeyboardSettings
                 2 -> "Choose Pastaboard" to onShowPicker
+                3 -> "Continue" to { step = 4 }
                 else -> "Customize" to onFinish
             }
             Button(

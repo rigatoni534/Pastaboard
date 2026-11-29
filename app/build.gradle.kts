@@ -13,15 +13,19 @@ android {
         applicationId = "com.rigatoni534.pastaboard"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-beta"
+        versionCode = 2
+        versionName = "0.2.0-beta"
+
+        // Phones only. ML Kit's translation engine is ~16 MB per CPU type, so leaving out the
+        // emulator (x86) builds roughly halves the APK.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // TEMPORARY: signed with the debug key so optimized builds can be tested on-device.
             // Replace with a real release keystore before publishing to the Play Store.
             signingConfig = signingConfigs.getByName("debug")
@@ -50,6 +54,7 @@ dependencies {
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.material.kolor)
+    implementation(libs.mlkit.translate)
     implementation(libs.androidx.compose.ui.text.google.fonts)
 
     implementation(platform(libs.androidx.compose.bom))

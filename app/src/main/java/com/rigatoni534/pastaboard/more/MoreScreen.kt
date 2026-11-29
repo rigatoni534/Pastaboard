@@ -1,0 +1,193 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+
+package com.rigatoni534.pastaboard.more
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.settings.Group
+import com.rigatoni534.pastaboard.settings.GroupPosition
+import com.rigatoni534.pastaboard.settings.SectionHeader
+import com.rigatoni534.pastaboard.settings.SettingSubtitle
+import com.rigatoni534.pastaboard.settings.SettingTitle
+
+const val RepoUrl = "https://github.com/rigatoni534/Pastaboard"
+
+private val Credits = listOf(
+    "Material 3 Expressive & Jetpack Compose" to "Google · Apache 2.0",
+    "Material Symbols Rounded icons" to "Google · Apache 2.0",
+    "Emoji data (androidx.emoji2)" to "Google · Apache 2.0",
+    "MaterialKolor color schemes" to "Jordon de Hoog · MIT",
+    "On-device translation" to "Google ML Kit",
+    "Letter statistics" to "Public-domain books from Project Gutenberg",
+)
+
+/** More: about the project, feedback, and switching keyboards. */
+@Composable
+fun MoreScreen(onRunSetup: () -> Unit) {
+    val context = LocalContext.current
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showCredits by rememberSaveable { mutableStateOf(false) }
+    val version = remember(context) { appVersion(context) }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = { LargeFlexibleTopAppBar(title = { Text("More") }, scrollBehavior = scrollBehavior) },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            item {
+                Group(position = GroupPosition.Single) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(56.dp)
+                                .clip(MaterialShapes.Cookie9Sided.toShape())
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ms_keyboard_fill),
+                                null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text("Pastaboard", style = MaterialTheme.typography.titleLargeEmphasized)
+                            Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Text(
+                        "A Material 3 Expressive keyboard for Android with smart, trainable hitboxes. " +
+                            "Open source. Your typing never leaves your phone; Pastaboard only goes online " +
+                            "to download extras you choose, like translation.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = { openUrl(context, RepoUrl) }) {
+                            Icon(painterResource(R.drawable.ms_open_in_new), null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("View on GitHub")
+                        }
+                        TextButton(onClick = { showCredits = !showCredits }) {
+                            Text(if (showCredits) "Hide credits" else "Credits")
+                        }
+                    }
+                    AnimatedVisibility(
+                        visible = showCredits,
+                        enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
+                        exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                    ) {
+                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Credits.forEach { (what, who) ->
+                                Column {
+                                    Text(what, style = MaterialTheme.typography.bodyMedium)
+                                    Text(who, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("Help") }
+            item {
+                Group(position = GroupPosition.First, onClick = { openUrl(context, feedbackUrl(version)) }) {
+                    SettingTitle(R.drawable.ms_feedback, "Send feedback")
+                    SettingSubtitle("Report a bug or suggest an idea on GitHub")
+                }
+            }
+            item {
+                Group(position = GroupPosition.Middle, onClick = {
+                    context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+                }) {
+                    SettingTitle(R.drawable.ms_keyboard, "Change keyboard")
+                    SettingSubtitle("Switch to another keyboard")
+                }
+            }
+            item {
+                Group(position = GroupPosition.Last, onClick = onRunSetup) {
+                    SettingTitle(R.drawable.ms_restart_alt, "Run setup again")
+                    SettingSubtitle("Enable or switch to Pastaboard")
+                }
+            }
+        }
+    }
+}
+
+private fun appVersion(context: Context): String =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+
+/** New GitHub issue with device details pre-filled (the user sees and can edit them before sending). */
+private fun feedbackUrl(version: String): String {
+    val body = """
+        **What happened?**
+
+
+        **What did you expect?**
+
+
+        ---
+        Pastaboard $version · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}
+    """.trimIndent()
+    return "$RepoUrl/issues/new?body=" + Uri.encode(body)
+}
+
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

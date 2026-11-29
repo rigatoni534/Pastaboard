@@ -7,7 +7,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.runtime.staticCompositionLocalOf
 
-/** Key vibration with a user-chosen intensity (0 = off, 1 = strongest). */
+/** Key vibration with user-chosen strength (0 = off, 1 = strongest) and length (ms). */
 class KeyHaptics(context: Context) {
     private val vibrator: Vibrator? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -17,32 +17,21 @@ class KeyHaptics(context: Context) {
             context.getSystemService(Vibrator::class.java)
         }
 
-    private val usePrimitives = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-        vibrator?.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) == true
-
     @Volatile var intensity: Float = 0.5f
+    @Volatile var durationMs: Int = 12
 
-    fun tap() = vibrate(intensity)
+    fun tap() = vibrate(intensity, durationMs)
 
-    fun longPress() = vibrate((intensity * 1.4f).coerceAtMost(1f), long = true)
+    fun longPress() = vibrate((intensity * 1.3f).coerceAtMost(1f), (durationMs * 1.6f).toInt())
 
-    /** Plays a tap at an explicit intensity (used by the settings slider preview). */
-    fun preview(level: Float) = vibrate(level)
+    /** Plays a sample (used by the settings sliders). */
+    fun preview(level: Float, ms: Int) = vibrate(level, ms)
 
-    private fun vibrate(level: Float, long: Boolean = false) {
+    private fun vibrate(level: Float, ms: Int) {
         val v = vibrator ?: return
-        if (level <= 0f || !v.hasVibrator()) return
-        val effect = when {
-            usePrimitives && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, level.coerceIn(0.05f, 1f))
-                    .compose()
-            v.hasAmplitudeControl() ->
-                VibrationEffect.createOneShot(if (long) 25L else 12L, (level * 255).toInt().coerceIn(1, 255))
-            else ->
-                VibrationEffect.createOneShot((4 + 20 * level).toLong(), VibrationEffect.DEFAULT_AMPLITUDE)
-        }
-        v.vibrate(effect)
+        if (level <= 0f || ms <= 0 || !v.hasVibrator()) return
+        val amplitude = if (v.hasAmplitudeControl()) (level * 255).toInt().coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
+        v.vibrate(VibrationEffect.createOneShot(ms.toLong(), amplitude))
     }
 }
 
