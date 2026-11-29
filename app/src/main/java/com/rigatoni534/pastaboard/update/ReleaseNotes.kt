@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.5",
+        "Smarter touch",
+        listOf(
+            "Hitboxes now learn from fixes you make later: going back to fix a word, picking a suggestion, or keeping an autocorrection",
+            "Autocorrect learns your own fixes and stops making corrections you undo",
+            "The touch trainer now uses your real keyboard",
+            "New setting to always show hitboxes on the keyboard",
+        ),
+    ),
+    ReleaseNote(
         "0.6.4",
         "Resize your keys",
         listOf(

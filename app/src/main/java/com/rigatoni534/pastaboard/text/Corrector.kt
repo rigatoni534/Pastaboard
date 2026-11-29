@@ -15,9 +15,14 @@ data class Suggestions(
 /**
  * Autocorrect + suggestions. Candidates come from single edits of the typed word (plus a second
  * nearby-key substitution), scored by how common the word is and how well your actual taps fit its
- * letters, using the smart-touch hitboxes when we know where you tapped.
+ * letters, using the smart-touch hitboxes when we know where you tapped. Fixes you make yourself
+ * ([UserCorrections]) win over everything but shortcuts, and autocorrections you undid stop.
  */
-class Corrector(private val dict: Dictionary, private val userWords: UserWords) {
+class Corrector(
+    private val dict: Dictionary,
+    private val userWords: UserWords,
+    private val userFixes: UserCorrections,
+) {
 
     fun isKnown(word: String): Boolean = word in userWords || dict.lookup(word) != null
 
@@ -35,10 +40,17 @@ class Corrector(private val dict: Dictionary, private val userWords: UserWords) 
         val corrections = if (typed.length >= 2) candidates(lower, usableTaps) else emptyList()
         val completions = dict.completions(lower, 3).map { matchCase(it, typed) }
 
-        val best = shortcut?.let { matchCase(it, typed) } ?: corrections.firstOrNull()?.first
+        // Your own fix for this exact typo. A real word needs the same fix twice before it changes.
+        val personal = userFixes.best(lower)
+            ?.takeIf { (w, n) -> n >= (if (known) 2 else 1) && !userFixes.isRejected(lower, w) && !dict.isOffensive(w) }
+            ?.let { matchCase(dict.lookup(it.first) ?: it.first, typed) }
+        val best = shortcut?.let { matchCase(it, typed) } ?: personal ?: corrections.firstOrNull()?.first
         val autocorrect = when {
             shortcut != null -> matchCase(shortcut, typed)
+            personal != null -> personal
             known || best == null -> null
+            // You undid this one before.
+            userFixes.isRejected(lower, best) -> null
             // Capitalized mid-sentence words may be names: only fix obvious typos.
             typed.first().isUpperCase() && corrections.first().second > 3f -> null
             corrections.first().second <= MaxAutoCost -> best
@@ -54,7 +66,7 @@ class Corrector(private val dict: Dictionary, private val userWords: UserWords) 
                 add(completions.firstOrNull() ?: corrections.getOrNull(0)?.first ?: "")
                 add(typedShown)
             }
-            (corrections.map { it.first } + completions).firstOrNull { it.isNotEmpty() && it !in this }?.let { add(it) }
+            (listOfNotNull(personal) + corrections.map { it.first } + completions).firstOrNull { it.isNotEmpty() && it !in this }?.let { add(it) }
         }.let { list -> List(3) { list.getOrElse(it) { "" } } }
 
         return Suggestions(words, autocorrect)

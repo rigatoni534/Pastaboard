@@ -540,15 +540,21 @@ private fun LazyListScope.touchPage(
     item { SectionHeader("Learning") }
     item {
         SwitchRow(GroupPosition.First, R.drawable.ms_touch_app, "Learn from my typing",
-            "Hitboxes adapt to where you actually tap. Only tap positions are saved, never what you type. Always off in password fields.",
+            "Hitboxes adapt to where you actually tap as you type anywhere, including fixes you make later on. " +
+                "Only tap positions are saved, never what you type. Always off in password fields.",
             settings.learnFromTyping) { v -> onChange { it.copy(learnFromTyping = v) } }
     }
     item {
         val taps = TouchModel.version.let { TouchModel.sampleCount }
-        Group(position = GroupPosition.Last, onClick = onOpenTrainer) {
+        Group(position = GroupPosition.Middle, onClick = onOpenTrainer) {
             SettingTitle(R.drawable.ms_model_training, "Touch trainer")
-            SettingSubtitle(if (taps == 0) "Type a few phrases to tune your hitboxes" else "$taps taps learned · keep training to improve")
+            SettingSubtitle(if (taps == 0) "Type a few phrases with your keyboard to tune your hitboxes" else "$taps taps learned · keep training to improve")
         }
+    }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_visibility, "Always show hitboxes",
+            "Draw each key's learned touch area on the keyboard all the time, so you can watch it adapt",
+            settings.alwaysShowHitboxes) { v -> onChange { it.copy(alwaysShowHitboxes = v) } }
     }
     item { SectionHeader("Your touch data") }
     item { TouchDataButtons() }
@@ -955,6 +961,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
                     useLetterModel = false,
                     wordSoFar = { "" },
                     observer = null,
+                    showHitboxes = settings.alwaysShowHitboxes,
                     allowEmoji = false,
                     bottomInsets = false,
                     onKey = {},

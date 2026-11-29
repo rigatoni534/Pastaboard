@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
                             onChange = change,
                             onOpenTrainer = { tab = Tab.Train },
                         )
-                        Tab.Train -> TrainerScreen(keyPopup = settings.keyPopup)
+                        Tab.Train -> TrainerScreen()
                         Tab.Modules -> ModulesScreen()
                         Tab.More -> MoreScreen(
                             onRunSetup = { change { it.copy(onboarded = false) } },

@@ -2,6 +2,7 @@ package com.rigatoni534.pastaboard.text
 
 import android.content.Context
 import android.os.SystemClock
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,11 @@ class TypingAssist(
     var inputType = 0
     /** Modules (e.g. Text Expander) may replace a finished word. */
     var wordHook: ((String) -> String?)? = null
+    /**
+     * A tap turned out to be meant for a different letter (you fixed the word later, picked a
+     * suggestion, or kept an autocorrection). Hooked up to the hitbox learner.
+     */
+    var onRelabel: ((TouchSample, String, Float) -> Unit)? = null
 
     /** Shown in the toolbar while a word is being typed (null = show the tools). */
     var suggestions by mutableStateOf<Suggestions?>(null)
@@ -41,6 +47,24 @@ class TypingAssist(
         private set
 
     private val userWords = UserWords(context)
+    private val userFixes = UserCorrections(context)
+
+    /** A finished word we keep an eye on, in case you go back and fix it. */
+    private class RecentWord(
+        /** Where the word starts in the text field. */
+        var start: Int,
+        /** What you typed. */
+        val typed: String,
+        /** What ended up in the text (after autocorrect). */
+        val shown: String,
+        /** One touch per letter of [typed]. */
+        val taps: List<TouchSample?>,
+        val autocorrected: Boolean,
+    )
+    private val recent = ArrayList<RecentWord>()
+    /** Text length and cursor at the last check, to tell where an edit happened. */
+    private var lastLength = -1
+    private var lastCursor = -1
     private var corrector: Corrector? = null
     private var suggestionsFor = ""
     /** One touch per letter of the current word (null for letters we didn't see typed). */
@@ -53,10 +77,13 @@ class TypingAssist(
     val learnedWordCount: Int get() = userWords.size
 
     init {
-        scope.launch { corrector = Corrector(Dictionary.load(context), userWords) }
+        scope.launch { corrector = Corrector(Dictionary.load(context), userWords, userFixes) }
     }
 
-    fun clearLearnedWords() = userWords.clear()
+    fun clearLearnedWords() {
+        userWords.clear()
+        userFixes.clear()
+    }
 
     // ---- Called by the service ---------------------------------------------------------------
 
@@ -70,6 +97,9 @@ class TypingAssist(
     }
 
     fun reset() {
+        settleRecent()
+        lastLength = -1
+        lastCursor = -1
         taps.clear()
         lastCorrection = null
         suggestions = null
@@ -80,6 +110,7 @@ class TypingAssist(
     /** Re-reads the text around the cursor: updates suggestions and auto-caps. */
     fun refresh() {
         val ic = connection() ?: return
+        if (recent.isNotEmpty()) watchRecent(ic)
         capsRequested = settings.autoCapitalize && correctionAllowed && inputType != 0 &&
             ic.getCursorCapsMode(inputType) != 0
         val word = currentWord(ic)
@@ -132,6 +163,8 @@ class TypingAssist(
             finish()
             return false
         }
+        val tapsForWord = taps.takeIf { it.size == word.length }?.toList()
+        val text = extracted(ic)
 
         var replacement = word
         val hooked = wordHook?.invoke(word)
@@ -154,6 +187,15 @@ class TypingAssist(
                 deleteBefore = spaces
                 extraBefore = ", "
             }
+        }
+
+        // Watch this word for a while in case you come back and fix it.
+        if (text != null && tapsForWord != null && learningAllowed) {
+            val (length, cursor) = text
+            val start = cursor - word.length - deleteBefore + extraBefore.length
+            remember(RecentWord(start, word, replacement.trimEnd(','), tapsForWord, autocorrected = replacement.trimEnd(',') != word))
+            lastLength = length
+            lastCursor = cursor
         }
 
         if (replacement == word && extraBefore.isEmpty()) {
@@ -180,7 +222,12 @@ class TypingAssist(
         ic.deleteSurroundingText(tail.length, 0)
         ic.commitText(original, 1)
         ic.endBatchEdit()
-        if (learningAllowed) userWords.add(original)
+        if (learningAllowed) {
+            userWords.add(original)
+            userFixes.reject(original, inserted.trim(',', ' '))
+        }
+        // It's back to what you typed: nothing to relabel.
+        recent.removeAll { it.typed == original }
         return true
     }
 
@@ -195,9 +242,136 @@ class TypingAssist(
         ic.endBatchEdit()
         // Choosing your own unknown spelling teaches it.
         if (learningAllowed && word == typed && corrector?.isKnown(word) == false) userWords.add(word)
+        // Picking a different word is a fix: learn it, and which letters your taps were meant for.
+        if (learningAllowed && word.lowercase() != typed.lowercase() && looksLikeFix(typed, word)) {
+            userFixes.learn(typed, word)
+            taps.takeIf { it.size == typed.length }?.let { relabel(typed, word, it, 2f) }
+        }
         lastSpaceAt = SystemClock.uptimeMillis()
         finish()
     }
+
+    // ---- Learning from fixes made after the word was finished ----------------------------------
+
+    private fun remember(w: RecentWord) {
+        recent += w
+        while (recent.size > MaxRecent) settle(recent.removeAt(0))
+    }
+
+    /** Full text length and cursor position, or null if the app won't say. */
+    private fun extracted(ic: InputConnection): Pair<Int, Int>? {
+        val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = MaxText }, 0) ?: return null
+        val text = et.text ?: return null
+        if (et.selectionStart < 0) return null
+        return (et.startOffset + text.length) to (et.startOffset + et.selectionStart)
+    }
+
+    /**
+     * After any change: keep track of where recent words are, and when one of them was changed
+     * (and you've moved on from it), learn from what you changed it to.
+     */
+    private fun watchRecent(ic: InputConnection) {
+        val et = ic.getExtractedText(ExtractedTextRequest().apply { hintMaxChars = MaxText }, 0)
+        val text = et?.text?.toString()
+        if (et == null || text == null || et.selectionStart < 0) {
+            recent.clear()
+            return
+        }
+        val base = et.startOffset
+        val length = base + text.length
+        val cursor = base + et.selectionStart
+        if (lastLength >= 0 && length != lastLength) {
+            // Edits happen at the cursor: words after it moved over.
+            val editAt = minOf(lastCursor, cursor)
+            val delta = length - lastLength
+            recent.forEach { if (it.start > editAt) it.start += delta }
+        }
+        lastLength = length
+        lastCursor = cursor
+
+        val iterator = recent.iterator()
+        while (iterator.hasNext()) {
+            val w = iterator.next()
+            val i = w.start - base
+            if (i < 0 || i > text.length) {
+                iterator.remove()
+                continue
+            }
+            // The whole word at that spot now (it may have grown or shrunk).
+            var s = i
+            while (s > 0 && text[s - 1].isWordChar()) s--
+            var e = i
+            while (e < text.length && text[e].isWordChar()) e++
+            if (cursor in (base + s)..(base + e)) continue // still being edited
+            val now = text.substring(s, e)
+            if (now == w.shown) continue
+            iterator.remove()
+            if (learningAllowed) onFixed(w, now)
+        }
+    }
+
+    /** [w] was changed to [now] after it was finished. */
+    private fun onFixed(w: RecentWord, now: String) {
+        if (now.isEmpty() || !looksLikeFix(w.shown, now) && !looksLikeFix(w.typed, now)) return
+        // Carrying on the word ("the" → "then") or trimming it isn't fixing a typo.
+        val shown = w.shown.lowercase()
+        val fixed = now.lowercase()
+        if (fixed.startsWith(shown) || shown.startsWith(fixed)) return
+        if (w.autocorrected && now.equals(w.typed, ignoreCase = true)) {
+            // You put back what you typed: autocorrect got this one wrong.
+            userWords.add(w.typed)
+            userFixes.reject(w.typed, w.shown)
+            return
+        }
+        if (w.autocorrected) userFixes.reject(w.typed, w.shown)
+        userFixes.learn(w.typed, now)
+        relabel(w.typed, now, w.taps, 2f)
+    }
+
+    /** A word you didn't touch again: if autocorrect changed it, you were happy with that. */
+    private fun settle(w: RecentWord) {
+        if (w.autocorrected && learningAllowed) relabel(w.typed, w.shown, w.taps, 1f)
+    }
+
+    private fun settleRecent() {
+        recent.forEach(::settle)
+        recent.clear()
+    }
+
+    /** Tells the learner which letter each mistyped tap was meant for (same-length fixes only). */
+    private fun relabel(typed: String, fixed: String, taps: List<TouchSample?>, weight: Float) {
+        val hook = onRelabel ?: return
+        if (typed.length != fixed.length || taps.size != typed.length) return
+        val t = typed.lowercase()
+        val f = fixed.lowercase()
+        // A swap of two letters is a timing slip, not a missed key.
+        val diffs = t.indices.filter { t[it] != f[it] }
+        if (diffs.size == 2 && diffs[1] == diffs[0] + 1 && t[diffs[0]] == f[diffs[1]] && t[diffs[1]] == f[diffs[0]]) return
+        diffs.forEach { i -> taps[i]?.let { if (f[i] in 'a'..'z') hook(it, f[i].toString(), weight) } }
+    }
+
+    /** Close enough to be the same word fixed, rather than a different word entirely. */
+    private fun looksLikeFix(a: String, b: String): Boolean {
+        val x = a.lowercase()
+        val y = b.lowercase()
+        if (x == y || kotlin.math.abs(x.length - y.length) > 2 || y.length < 2) return false
+        return editDistance(x, y) <= if (x.length <= 4) 1 else 2
+    }
+
+    private fun editDistance(a: String, b: String): Int {
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
+    private fun Char.isWordChar() = isLetter() || this == '\''
 
     private fun finish() {
         taps.clear()
@@ -212,5 +386,8 @@ class TypingAssist(
 
     private companion object {
         const val DoubleSpaceMs = 1500L
+        /** How many finished words we keep watching. */
+        const val MaxRecent = 8
+        const val MaxText = 10_000
     }
 }

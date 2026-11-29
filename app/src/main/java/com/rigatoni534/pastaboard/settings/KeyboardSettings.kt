@@ -145,6 +145,8 @@ data class KeyboardSettings(
     val keyGap: Float = DefaultKeyGap,
     /** How much of each row the key fills top to bottom (the rest is the gap between rows). */
     val keyHeightFraction: Float = DefaultKeyHeightFraction,
+    /** Draw each key's learned hitbox on the keyboard all the time. */
+    val alwaysShowHitboxes: Boolean = false,
     val onboarded: Boolean = false,
 )
 
@@ -226,6 +228,7 @@ object SettingsRepository {
     private val KEY_BLUR = floatPreferencesKey("key_blur")
     private val KEY_GAP = floatPreferencesKey("key_gap")
     private val KEY_HEIGHT_FRACTION = floatPreferencesKey("key_height_fraction")
+    private val SHOW_HITBOXES = booleanPreferencesKey("always_show_hitboxes")
 
     private fun read(p: Preferences): KeyboardSettings {
         val d = KeyboardSettings()
@@ -279,6 +282,7 @@ object SettingsRepository {
             backgroundY = p[BG_Y] ?: d.backgroundY,
             keyBlur = p[KEY_BLUR] ?: d.keyBlur,
             keyGap = (p[KEY_GAP] ?: d.keyGap).coerceIn(MinKeyGap, MaxKeyGap),
+            alwaysShowHitboxes = p[SHOW_HITBOXES] ?: d.alwaysShowHitboxes,
             keyHeightFraction = (p[KEY_HEIGHT_FRACTION] ?: d.keyHeightFraction).coerceIn(MinKeyHeightFraction, MaxKeyHeightFraction),
             onboarded = p[ONBOARDED] ?: d.onboarded,
         )
@@ -342,6 +346,7 @@ object SettingsRepository {
             p[KEY_BLUR] = new.keyBlur
             p[KEY_GAP] = new.keyGap
             p[KEY_HEIGHT_FRACTION] = new.keyHeightFraction
+            p[SHOW_HITBOXES] = new.alwaysShowHitboxes
             p[ONBOARDED] = new.onboarded
         }
     }

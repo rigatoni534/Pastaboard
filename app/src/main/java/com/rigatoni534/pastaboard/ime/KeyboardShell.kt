@@ -133,6 +133,8 @@ fun KeyboardRoot(
     style: StyleSheet,
     /** A screenshot just taken, offered in the toolbar. */
     screenshot: FreshScreenshot?,
+    /** Draw each key's learned hitbox (setting, or the touch trainer asking for it). */
+    showHitboxes: Boolean,
     actions: KeyboardActions,
 ) {
     val previewState = remember { KeyPreviewState() }
@@ -193,6 +195,7 @@ fun KeyboardRoot(
             useLetterModel = useLetterModel,
             wordSoFar = wordSoFar,
             observer = observer,
+            showHitboxes = showHitboxes,
             bottomInsets = !floating,
             numpad = numpad,
             autoCaps = autoCaps,

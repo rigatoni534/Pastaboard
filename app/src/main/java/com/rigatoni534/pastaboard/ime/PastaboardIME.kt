@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime
 
+import com.rigatoni534.pastaboard.touch.TrainerSession
 import android.content.ClipDescription
 import android.content.Context
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -128,6 +129,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             }
         })
         assist.wordHook = modules::transformWord
+        assist.onRelabel = { sample, key, weight -> learner.relabel(sample, key, weight) }
         // "Automatically copy screenshots": each new one goes straight onto the clipboard.
         screenshots = ScreenshotWatcher(this) { shot -> clipboard.setImage(shot.uri, "Screenshot") }
         // (Re)load modules whenever they're installed, toggled or changed in the app.
@@ -148,8 +150,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 haptics.intensity = it.vibration
                 haptics.durationMs = it.vibrationMs
                 haptics.soundVolume = it.keySound
-                learner.enabled = it.learnFromTyping && !sensitive
-                stats.enabled = it.statsEnabled && !sensitive
+                learner.enabled = it.learnFromTyping && !sensitive && !trainerField
+                stats.enabled = it.statsEnabled && !sensitive && !trainerField
                 assist.settings = it
                 screenshots.setEnabled(it.screenshotChip)
                 clipboard.configure(it.clipboardEnabled, it.clipRecentCount, it.clipRecentMinutes)
@@ -189,6 +191,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 moduleItems = modules.items,
                                 style = style,
                                 screenshot = screenshots.fresh?.takeIf { settings.screenshotChip },
+                                showHitboxes = settings.alwaysShowHitboxes || (trainerField && TrainerSession.showHitboxes),
                                 actions = actions,
                             )
                         }
@@ -237,15 +240,17 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         if (!restarting) session++
         sensitive = isSensitive(info)
         numpad = numpadModeFor(info)
+        // The app's touch trainer: its taps are labeled there, and nothing gets corrected.
+        trainerField = info?.privateImeOptions?.contains(TrainerSession.FieldMarker) == true
         assist.settings = settings
         assist.inputType = info?.inputType ?: 0
-        assist.correctionAllowed = allowsCorrection(info)
+        assist.correctionAllowed = allowsCorrection(info) && !trainerField
         assist.learningAllowed = !sensitive
         assist.reset()
         assist.refresh()
         learner.clear()
-        learner.enabled = settings.learnFromTyping && !sensitive
-        stats.enabled = settings.statsEnabled && !sensitive
+        learner.enabled = settings.learnFromTyping && !sensitive && !trainerField
+        stats.enabled = settings.statsEnabled && !sensitive && !trainerField
         clipboard.prune()
         clipboard.capture()
         moveTo(Lifecycle.State.RESUMED)
@@ -253,6 +258,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     /** Latest selection, for swiping the caret along the space bar. */
     private var selStart = 0
+    /** Typing into the app's touch trainer. */
+    private var trainerField by mutableStateOf(false)
     private var selEnd = 0
 
     override fun onUpdateSelection(
@@ -300,12 +307,14 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     /** Learning and stats both listen to every key. */
     private val observers = object : TouchObserver {
         override fun onCharCommitted(sample: TouchSample, key: String) {
+            if (trainerField) return TrainerSession.onCharCommitted(sample, key)
             if (key.length == 1 && key[0].isLetter()) assist.onLetterTapped(sample)
             learner.onCharCommitted(sample, key)
             stats.onCharCommitted(sample, key)
         }
 
         override fun onSpecial(id: String) {
+            if (trainerField) return TrainerSession.onSpecial(id)
             learner.onSpecial(id)
             stats.onSpecial(id)
         }

@@ -2,6 +2,32 @@
 
 package com.rigatoni534.pastaboard.trainer
 
+import android.content.Intent
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PlatformImeOptions
+import androidx.compose.ui.text.input.TextFieldValue
+import com.rigatoni534.pastaboard.setup.rememberImeStatus
+import com.rigatoni534.pastaboard.touch.TrainerSession
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,11 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,15 +69,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
-import com.rigatoni534.pastaboard.ime.KeyHaptics
-import com.rigatoni534.pastaboard.ime.KeyPreviewBubble
-import com.rigatoni534.pastaboard.ime.KeyPreviewState
-import com.rigatoni534.pastaboard.ime.KeyboardLayout
-import com.rigatoni534.pastaboard.ime.LocalKeyHaptics
-import com.rigatoni534.pastaboard.ime.LocalKeyPreview
-import com.rigatoni534.pastaboard.ime.LocalShowPressPreview
-import com.rigatoni534.pastaboard.ime.TouchObserver
-import com.rigatoni534.pastaboard.ime.TouchSample
 import com.rigatoni534.pastaboard.touch.TouchModel
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -83,125 +98,150 @@ private val Phrases = listOf(
 )
 
 /**
- * Touch trainer: type the prompted phrases on a copy of the keyboard. Each tap is labeled with the
- * letter you were supposed to type, which is the best training data a hitbox model can get.
+ * Touch trainer: type the prompted phrases with the real Pastaboard keyboard. Each tap is labeled
+ * with the letter you were supposed to type, which is the best training data a hitbox model can
+ * get. The keyboard recognizes this screen's text field and sends its taps to [TrainerSession].
  */
 @Composable
-fun TrainerScreen(keyPopup: Boolean) {
+fun TrainerScreen() {
     val context = LocalContext.current
-    val haptics = remember { KeyHaptics(context) }
-    val previews = remember { KeyPreviewState() }
+    val status = rememberImeStatus()
     val order = remember { Phrases.shuffled() }
     var phraseIndex by remember { mutableIntStateOf(0) }
     val phrase = order[phraseIndex % order.size]
-    val results = remember { mutableStateListOf<Boolean>() } // per typed position: matched?
-    var letterTaps by remember { mutableIntStateOf(0) }
-    var letterHits by remember { mutableIntStateOf(0) }
-    var learned by remember { mutableIntStateOf(0) }
-    var showHitboxes by remember { mutableStateOf(true) }
-    val done = results.size >= phrase.length
+    var field by remember { mutableStateOf(TextFieldValue("")) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
 
+    // Tell the keyboard what to expect while this screen is open.
+    LaunchedEffect(phrase) {
+        TrainerSession.startPhrase(phrase)
+        field = TextFieldValue("")
+    }
+    DisposableEffect(Unit) {
+        TrainerSession.resetStats()
+        onDispose { TrainerSession.phrase = null }
+    }
+    val done = TrainerSession.done
     LaunchedEffect(done, phraseIndex) {
         if (done) {
             delay(700)
-            results.clear()
             phraseIndex++
         }
     }
-
-    val observer = remember(phrase) {
-        object : TouchObserver {
-            override fun onCharCommitted(sample: TouchSample, key: String) {
-                val pos = results.size
-                if (pos >= phrase.length) return
-                val expected = phrase[pos].toString()
-                if (phrase[pos].isLetter()) {
-                    letterTaps++
-                    if (key == expected) letterHits++
-                    sample.offsetFor(expected)?.let {
-                        TouchModel.addSample(expected, it)
-                        learned++
-                    }
-                }
-                results.add(key == expected)
-            }
-
-            override fun onSpecial(id: String) {
-                when (id) {
-                    "space" -> if (results.size < phrase.length) results.add(phrase[results.size] == ' ')
-                    "backspace" -> if (results.isNotEmpty()) results.removeAt(results.lastIndex)
-                }
-            }
+    LaunchedEffect(status.selected) {
+        if (status.selected) {
+            runCatching { focus.requestFocus() }
+            keyboard?.show()
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                title = { Text("Touch trainer") },
-                actions = {
-                    TextButton(onClick = {
-                        results.clear()
-                        phraseIndex++
-                    }) {
-                        Icon(painterResource(R.drawable.ms_skip_next), null, Modifier.size(18.dp))
-                        Text(" Skip")
-                    }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        TopAppBar(
+            title = { Text("Touch trainer") },
+            actions = {
+                TextButton(onClick = { phraseIndex++ }) {
+                    Icon(painterResource(R.drawable.ms_skip_next), null, Modifier.size(18.dp))
+                    Text(" Skip")
+                }
+            },
+            modifier = Modifier.statusBarsPadding(),
+        )
+
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val motion = MaterialTheme.motionScheme
+            AnimatedContent(
+                targetState = phraseIndex,
+                transitionSpec = {
+                    (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } +
+                        fadeIn(motion.defaultEffectsSpec())) togetherWith
+                        fadeOut(motion.fastEffectsSpec())
                 },
-                modifier = Modifier.statusBarsPadding(),
-            )
+                label = "phrase",
+            ) { _ ->
+                PhraseText(phrase, TrainerSession.results)
+            }
+            Spacer(Modifier.height(16.dp))
 
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                val motion = MaterialTheme.motionScheme
-                AnimatedContent(
-                    targetState = phraseIndex,
-                    transitionSpec = {
-                        (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } +
-                            fadeIn(motion.defaultEffectsSpec())) togetherWith
-                            fadeOut(motion.fastEffectsSpec())
+            if (!status.selected) {
+                SwitchKeyboardCard(enabled = status.enabled, onSwitch = {
+                    if (status.enabled) context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+                    else context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                })
+            } else {
+                // The real keyboard types here. Nothing is corrected or capitalized in this field.
+                BasicTextField(
+                    value = field,
+                    onValueChange = { field = it },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.None,
+                        platformImeOptions = PlatformImeOptions(TrainerSession.FieldMarker),
+                    ),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    decorationBox = { inner ->
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                        ) {
+                            if (field.text.isEmpty()) {
+                                Text(
+                                    "Type the phrase here",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        }
                     },
-                    label = "phrase",
-                ) { _ ->
-                    PhraseText(phrase, results)
-                }
-                Spacer(Modifier.padding(12.dp))
-                // Reading version re-composes these stats whenever the model learns something.
-                val modelSamples = TouchModel.version.let { TouchModel.sampleCount }
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Stat("Right key", if (letterTaps == 0) "–" else "${(100f * letterHits / letterTaps).roundToInt()}%")
-                    Stat("Taps this session", "$learned")
-                    Stat("Taps learned", "$modelSamples")
-                }
-                Spacer(Modifier.padding(8.dp))
-                FilterChip(
-                    selected = showHitboxes,
-                    onClick = { showHitboxes = !showHitboxes },
-                    label = { Text("Show hitboxes") },
                 )
             }
-
-            CompositionLocalProvider(
-                LocalKeyHaptics provides haptics,
-                LocalKeyPreview provides previews,
-                LocalShowPressPreview provides keyPopup,
-            ) {
-                KeyboardLayout(
-                    enterAction = 0,
-                    useLetterModel = true,
-                    wordSoFar = { phrase.take(results.size).takeLastWhile { it.isLetter() } },
-                    observer = observer,
-                    showHitboxes = showHitboxes,
-                    allowEmoji = false,
-                    bottomInsets = false, // the app's navigation bar sits below
-                    onKey = {}, // the trainer only listens to the observer
-                )
+            Spacer(Modifier.height(16.dp))
+            // Reading version re-composes these stats whenever the model learns something.
+            val modelSamples = TouchModel.version.let { TouchModel.sampleCount }
+            val taps = TrainerSession.letterTaps
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Stat("Right key", if (taps == 0) "–" else "${(100f * TrainerSession.letterHits / taps).roundToInt()}%")
+                Stat("Taps this session", "${TrainerSession.learned}")
+                Stat("Taps learned", "$modelSamples")
             }
+            Spacer(Modifier.height(8.dp))
+            FilterChip(
+                selected = TrainerSession.showHitboxes,
+                onClick = { TrainerSession.showHitboxes = !TrainerSession.showHitboxes },
+                label = { Text("Show hitboxes on the keyboard") },
+            )
         }
-        KeyPreviewBubble(previews)
+    }
+}
+
+@Composable
+private fun SwitchKeyboardCard(enabled: Boolean, onSwitch: () -> Unit) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Train with Pastaboard", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (enabled) "The trainer uses your real keyboard. Switch to Pastaboard to start."
+                else "The trainer uses your real keyboard. Turn Pastaboard on first.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onSwitch) { Text(if (enabled) "Switch keyboard" else "Turn on Pastaboard") }
+        }
     }
 }
 
