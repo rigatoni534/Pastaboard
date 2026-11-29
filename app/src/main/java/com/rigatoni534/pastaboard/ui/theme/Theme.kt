@@ -9,6 +9,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -58,14 +59,14 @@ fun PastaboardTheme(
     }
     val useDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val amoled = settings.amoled && dark
-    val colorScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast) {
-        val base = if (useDynamic) {
+    val colorScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, settings.ultraMax) {
+        val base = if (useDynamic && !settings.ultraMax) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
             dynamicColorScheme(
                 seedColor = Color(settings.seedColor),
                 isDark = dark,
-                style = settings.colorStyle.toPaletteStyle(),
+                style = if (settings.ultraMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
                 contrastLevel = settings.contrast.toDouble(),
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
@@ -76,12 +77,19 @@ fun PastaboardTheme(
         settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        typography = typography,
-        content = content,
-    )
+    val ultra = settings.ultraExpressive || settings.ultraMax
+    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides settings.ultraMax) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = when {
+                settings.ultraMax -> UltraMaxMotionScheme
+                ultra -> UltraMotionScheme
+                else -> MotionScheme.expressive()
+            },
+            typography = if (settings.ultraMax) typography.allEmphasized() else typography,
+            content = content,
+        )
+    }
 }
 
 private fun ColorStyle.toPaletteStyle(): PaletteStyle = when (this) {

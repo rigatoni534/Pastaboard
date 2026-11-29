@@ -34,6 +34,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.spring
+import com.rigatoni534.pastaboard.ui.theme.LocalUltraExpressive
+import com.rigatoni534.pastaboard.ui.theme.LocalUltraMax
+import com.rigatoni534.pastaboard.ui.MorphShape
+import com.rigatoni534.pastaboard.settings.KeyShape
+import androidx.graphics.shapes.rectangle
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.CornerRounding
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -42,6 +60,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.rigatoni534.pastaboard.touch.TouchModel
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,12 +98,12 @@ sealed interface Key {
 // Measured from Gboard on a 1080px-wide, 450dpi screen.
 private val BaseKeyHeight = 51.dp
 private val BaseRowGap = 11.dp
-internal val KeyGap = 6.dp
+internal val KeyGap: Dp @Composable get() = LocalStyleSheet.current.dp("key.gap") ?: 6.dp
 
 /** Keyboard height multiplier from the resize tool. */
 internal val LocalKeyScale = compositionLocalOf { 1f }
 internal val KeyHeight: Dp @Composable get() = BaseKeyHeight * LocalKeyScale.current
-internal val RowGap: Dp @Composable get() = BaseRowGap * LocalKeyScale.current
+internal val RowGap: Dp @Composable get() = LocalStyleSheet.current.dp("row.gap") ?: (BaseRowGap * LocalKeyScale.current)
 private val SidePad = 5.dp
 private val TopPad = 9.dp
 private val BottomPad = 14.dp
@@ -94,11 +113,38 @@ private const val RepeatDelayMs = 400L
 private const val RepeatIntervalMs = 50L
 
 /** Total height of the key area (4 rows), shared with every panel so switching never jumps. */
-internal val KeyAreaHeight: Dp @Composable get() = KeyHeight * 4 + RowGap * 3
+internal val KeyAreaHeight: Dp @Composable get() {
+    val rows = if (LocalKeyAppearance.current.numberRow) 5 else 4
+    return KeyHeight * rows + RowGap * (rows - 1)
+}
+
+/** Key look & feel from settings (shape, hint labels, number row, long-press delay). */
+data class KeyAppearance(
+    val shape: KeyShape = KeyShape.Rounded,
+    val hints: Boolean = true,
+    val numberRow: Boolean = false,
+    val longPressMs: Long = 300L,
+)
+
+internal val LocalKeyAppearance = staticCompositionLocalOf { KeyAppearance() }
+
+/** ULTRAEXPRESSIVE: keys turn into one of these when pressed. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val UltraMaxMorphs by lazy {
+    val rect = RoundedPolygon.rectangle(width = 2f, height = 2f, rounding = CornerRounding(0.45f)).normalized()
+    listOf(MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.SoftBurst, MaterialShapes.Cookie6Sided, MaterialShapes.Flower)
+        .map { Morph(rect, it) }
+}
+
+/** Rounded rectangle -> 4-sided cookie: what keys turn into when pressed in Ultra Expressive. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val UltraKeyMorph by lazy {
+    Morph(RoundedPolygon.rectangle(width = 2f, height = 2f, rounding = CornerRounding(0.45f)).normalized(), MaterialShapes.Cookie4Sided)
+}
 
 private enum class Page { Letters, Symbols, MoreSymbols, Emoji }
 private enum class ShiftState { Off, Once, Locked }
-internal enum class KeyStyle { Normal, Secondary, Accent, Ghost }
+enum class KeyStyle { Normal, Secondary, Accent, Ghost }
 
 private data class CharKey(val char: String, val hint: String? = null)
 
@@ -111,6 +157,7 @@ private val letterRows = listOf(
     keys("zxcvbnm", "*\"':;!?"),
 )
 private val symbolRows = listOf(keys("1234567890"), keys("@#\$_&-+()/"), keys("*\"':;!?"))
+private val numberRowKeys = keys("1234567890")
 private val moreSymbolRows = listOf(keys("~`|•√π÷×¶∆"), keys("£¢€¥^°={}\\"), keys("%©®™✓[]"))
 
 /** Whether pressing a character key shows a preview bubble (long-press bubbles always show). */
@@ -136,6 +183,10 @@ internal fun KeyboardLayout(
     topBar: (@Composable (emojiTabs: (@Composable () -> Unit)?) -> Unit)? = null,
     /** Number-only field: show the dialer numpad instead of the letters. */
     numpad: NumpadMode? = null,
+    /** Turn shift on for the next letter (start of a sentence). */
+    autoCaps: Boolean = false,
+    /** Identifies [panel] so switching panels animates. */
+    panelKey: Any? = null,
     /** A panel (clipboard, voice, ...) shown instead of the keys; gets the width of a 1.5-key button. */
     panel: (@Composable (sideKeyWidth: Dp) -> Unit)? = null,
     onKey: (Key) -> Unit,
@@ -143,6 +194,18 @@ internal fun KeyboardLayout(
     var page by remember { mutableStateOf(Page.Letters) }
     var shift by remember { mutableStateOf(ShiftState.Off) }
     var lastShiftTap by remember { mutableLongStateOf(0L) }
+    var autoShifted by remember { mutableStateOf(false) }
+
+    // Auto-capitalization: shift on at the start of a sentence, off again once you've moved on.
+    LaunchedEffect(autoCaps) {
+        if (autoCaps && shift == ShiftState.Off) {
+            shift = ShiftState.Once
+            autoShifted = true
+        } else if (!autoCaps && autoShifted && shift == ShiftState.Once) {
+            shift = ShiftState.Off
+            autoShifted = false
+        }
+    }
 
     fun onShift() {
         val now = System.currentTimeMillis()
@@ -157,12 +220,13 @@ internal fun KeyboardLayout(
     fun type(text: String) {
         onKey(Key.Char(text))
         if (shift == ShiftState.Once) shift = ShiftState.Off
+        autoShifted = false
     }
 
     val emojiState = if (page == Page.Emoji && panel == null && numpad == null) rememberEmojiPanelState() else null
     val emojiTabs: (@Composable () -> Unit)? = if (emojiState != null) ({ EmojiCategoryBar(emojiState) }) else null
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(color = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxWidth().then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier)) {
         topBar?.invoke(emojiTabs)
         BoxWithConstraints(
@@ -171,19 +235,21 @@ internal fun KeyboardLayout(
                 .padding(start = SidePad, end = SidePad, top = if (topBar != null) 2.dp else TopPad, bottom = BottomPad),
         ) {
             // One "slot" = one letter key plus its gap, so every row lines up on the same grid.
-            val slot = (maxWidth + KeyGap) / SlotsPerRow
-            fun span(slots: Float): Dp = slot * slots - KeyGap
+            val gap = KeyGap
+            val slot = (maxWidth + gap) / SlotsPerRow
+            fun span(slots: Float): Dp = slot * slots - gap
             val motion = MaterialTheme.motionScheme
 
-            if (panel != null) {
-                Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panel(span(1.5f)) }
-                return@BoxWithConstraints
+            // Remember each panel's content so the outgoing one can still draw while it animates away.
+            val panels = remember { HashMap<Any, @Composable (Dp) -> Unit>() }
+            val target: Any = when {
+                panel != null -> (panelKey ?: "panel").also { panels[it] = panel }
+                numpad != null -> "numpad"
+                else -> "keys"
             }
-            if (numpad != null) {
-                Numpad(numpad, enterAction, onKey)
-                return@BoxWithConstraints
-            }
+            val sideWidth = span(1.5f)
 
+            val keysContent: @Composable () -> Unit = {
             AnimatedContent(
                 targetState = page == Page.Emoji,
                 transitionSpec = {
@@ -220,19 +286,24 @@ internal fun KeyboardLayout(
 
                 CompositionLocalProvider(LocalKeyRegistry provides registry) {
                 Column(
-                    modifier = touch.then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier),
+                    modifier = Modifier.height(KeyAreaHeight).then(touch).then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(RowGap),
                 ) {
+                    if (page == Page.Letters && LocalKeyAppearance.current.numberRow) {
+                        KeyRow(Modifier.weight(1f), fill = true) {
+                            numberRowKeys.forEach { k -> CharacterKey(k, false, span(1f), ::type) }
+                        }
+                    }
                     // Rows 1 and 2: character keys (row 2 of the letter page is inset by half a key).
                     for (i in 0..1) {
                         val inset = if (page == Page.Letters && i == 1) slot / 2 else 0.dp
-                        KeyRow(Modifier.padding(start = inset)) {
+                        KeyRow(Modifier.weight(1f).padding(start = inset), fill = true) {
                             rows[i].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
                         }
                     }
 
                     // Row 3: modifier key, characters, backspace.
-                    KeyRow {
+                    KeyRow(Modifier.weight(1f), fill = true) {
                         when (page) {
                             Page.Letters -> {
                                 val locked = shift == ShiftState.Locked
@@ -263,7 +334,7 @@ internal fun KeyboardLayout(
                     }
 
                     // Bottom row.
-                    KeyRow {
+                    KeyRow(Modifier.weight(1f), fill = true) {
                         if (page == Page.Letters) {
                             LabelKey("?123", span(1.5f), pill = true, id = "page") { page = Page.Symbols }
                         } else {
@@ -298,6 +369,22 @@ internal fun KeyboardLayout(
                 }
                 }
             }
+            }
+
+            AnimatedContent(
+                targetState = target,
+                transitionSpec = {
+                    (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 8 }) togetherWith
+                        fadeOut(motion.fastEffectsSpec())
+                },
+                label = "panel",
+            ) { t ->
+                when (t) {
+                    "keys" -> keysContent()
+                    "numpad" -> if (numpad != null) Numpad(numpad, enterAction, onKey)
+                    else -> Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panels[t]?.invoke(sideWidth) }
+                }
+            }
         }
         }
     }
@@ -312,9 +399,9 @@ internal fun enterIcons(action: Int): Pair<Int, Int> = when (action) {
 }
 
 @Composable
-internal fun KeyRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+internal fun KeyRow(modifier: Modifier = Modifier, fill: Boolean = false, content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier.fillMaxWidth().height(KeyHeight),
+        modifier.fillMaxWidth().then(if (fill) Modifier else Modifier.height(KeyHeight)),
         horizontalArrangement = Arrangement.spacedBy(KeyGap),
         content = content,
     )
@@ -340,13 +427,17 @@ private fun CharacterKey(
         pressPreview = text,
         longPressPreview = key.hint,
     ) {
-        Text(text, fontSize = 24.sp, style = MaterialTheme.typography.titleLarge)
-        if (key.hint != null) {
+        val label = LocalKeyLabel.current
+        val sheet = LocalStyleSheet.current
+        KeyText(label.text ?: text, 24.sp, MaterialTheme.typography.titleLarge)
+        val showHint = sheet.key(key.char, style, "hint.visible")?.toBooleanStrictOrNull() ?: LocalKeyAppearance.current.hints
+        if (key.hint != null && showHint) {
             Text(
                 key.hint,
-                fontSize = 10.sp,
+                fontSize = sheet.key(key.char, style, "hint.size")?.toFloatOrNull()?.sp ?: 10.sp,
                 lineHeight = 10.sp,
-                color = LocalContentColor.current.copy(alpha = 0.75f),
+                fontFamily = label.family,
+                color = sheet.keyColor(key.char, style, "hint.color") ?: LocalContentColor.current.copy(alpha = 0.75f),
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 4.dp),
             )
         }
@@ -361,8 +452,22 @@ internal fun SpaceKey(width: Dp, id: String? = null, onTap: () -> Unit) {
 @Composable
 internal fun LabelKey(label: String, width: Dp, pill: Boolean = false, id: String? = null, onTap: () -> Unit) {
     KeyBase(width, KeyStyle.Secondary, pill = pill, id = id, onTap = onTap) {
-        Text(label, fontSize = 16.sp, style = MaterialTheme.typography.labelLarge)
+        KeyText(LocalKeyLabel.current.text ?: label, 16.sp, MaterialTheme.typography.labelLarge)
     }
+}
+
+/** A key label using the style sheet's font, size and weight when set. */
+@Composable
+private fun KeyText(text: String, defaultSize: TextUnit, style: TextStyle) {
+    val label = LocalKeyLabel.current
+    Text(
+        text,
+        fontSize = label.size ?: defaultSize,
+        fontFamily = label.family,
+        fontWeight = label.weight,
+        style = style,
+        maxLines = 1,
+    )
 }
 
 /** Icon key: Material Symbols Rounded, outlined at rest, filled while pressed or [active]. */
@@ -415,6 +520,7 @@ internal fun KeyBase(
         return
     }
     var pressed by remember { mutableStateOf(false) }
+    val longPressMs = LocalKeyAppearance.current.longPressMs
     val haptics = LocalKeyHaptics.current
     val previews = LocalKeyPreview.current
     val showPressPreview = LocalShowPressPreview.current
@@ -429,6 +535,7 @@ internal fun KeyBase(
         style = style,
         pill = pill,
         pressed = pressed,
+        id = styleId(id),
         modifier = Modifier
             .onPlaced { coords[0] = it }
             .pointerInput(repeat) {
@@ -453,7 +560,7 @@ internal fun KeyBase(
                                     result = finishedWithin(RepeatIntervalMs)
                                 }
                             }
-                            lp != null -> when (finishedWithin(viewConfiguration.longPressTimeoutMillis)) {
+                            lp != null -> when (finishedWithin(longPressMs)) {
                                 true -> tap()
                                 null -> {
                                     val alt = longText
@@ -478,7 +585,10 @@ internal fun KeyBase(
     )
 }
 
-/** How a key looks. Corners morph toward square while pressed (Expressive motion scheme). */
+/**
+ * How a key looks. Pressing squishes it a little and morphs its corners (Expressive motion). In
+ * Ultra Expressive, keys bounce harder, use bolder colors and morph into a cookie shape.
+ */
 @Composable
 private fun KeyVisual(
     width: Dp,
@@ -486,39 +596,101 @@ private fun KeyVisual(
     pill: Boolean,
     pressed: Boolean,
     modifier: Modifier,
+    id: String? = null,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
 ) {
-    val restCorner = if (pill) KeyHeight / 2 else 8.dp
-    val pressedCorner = if (pill) 14.dp else 4.dp
+    val sheet = LocalStyleSheet.current
+    val ultra = LocalUltraExpressive.current
+    val ultraMax = LocalUltraMax.current
+    val shapeSetting = LocalKeyAppearance.current.shape
+    // ULTRAEXPRESSIVE: every key picks its own shape and tilt.
+    val maxMorph = remember { UltraMaxMorphs.random() }
+    val maxTilt = remember { listOf(-14f, -9f, 9f, 14f).random() }
+    val motion = MaterialTheme.motionScheme
+    val isPill = pill || shapeSetting == KeyShape.Pill
+    val restCorner = when {
+        isPill -> KeyHeight / 2
+        shapeSetting == KeyShape.Square -> 3.dp
+        else -> 8.dp
+    }
+    val pressedCorner = when {
+        isPill -> 12.dp
+        shapeSetting == KeyShape.Square -> 10.dp
+        else -> 4.dp
+    }
+    // Styled press animation: a custom spring if the style sheet sets one.
+    val damping = sheet.float("press.damping")?.coerceIn(0.05f, 2f)
+    val stiffness = sheet.float("press.stiffness")?.coerceIn(10f, 10_000f)
+    val customSpring = damping != null || stiffness != null
+    val dpSpec = if (customSpring) spring<Dp>(damping ?: 0.6f, stiffness ?: 800f) else motion.fastSpatialSpec()
+    val floatSpec = if (customSpring) spring<Float>(damping ?: 0.6f, stiffness ?: 800f) else motion.fastSpatialSpec()
+    val styledRest = sheet.keyDp(id, style, "corner")
+    val styledPressed = sheet.keyDp(id, style, "pressedCorner")
     val corner by animateDpAsState(
-        targetValue = if (pressed) pressedCorner else restCorner,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        if (pressed) styledPressed ?: styledRest ?: pressedCorner else styledRest ?: restCorner,
+        dpSpec,
         label = "keyCorner",
     )
+    val pressScale = sheet.float("press.scale")?.coerceIn(0.3f, 1.5f) ?: if (ultraMax) 0.72f else if (ultra) 0.86f else 0.95f
+    val scale by animateFloatAsState(if (pressed) pressScale else 1f, floatSpec, label = "keyScale")
+    val pressTilt = sheet.float("press.rotation") ?: if (ultraMax) maxTilt else 0f
+    val tilt by animateFloatAsState(if (pressed) pressTilt else 0f, floatSpec, label = "keyTilt")
+    val morph by animateFloatAsState(if (pressed && ultra) 1f else 0f, motion.fastSpatialSpec(), label = "keyMorph")
+    val shape = when {
+        ultraMax && morph > 0.001f -> MorphShape(maxMorph, morph)
+        ultra && !isPill && morph > 0.001f -> MorphShape(UltraKeyMorph, morph)
+        else -> RoundedCornerShape(corner.coerceAtLeast(0.dp))
+    }
 
     val colors = MaterialTheme.colorScheme
     val (container, onContainer) = when (style) {
         KeyStyle.Accent -> colors.primary to colors.onPrimary
-        KeyStyle.Secondary -> colors.secondaryContainer to colors.onSecondaryContainer
+        KeyStyle.Secondary -> if (ultra) colors.tertiaryContainer to colors.onTertiaryContainer
+        else colors.secondaryContainer to colors.onSecondaryContainer
         KeyStyle.Normal -> colors.surfaceContainerHighest to colors.onSurface
         KeyStyle.Ghost -> Color.Transparent to colors.onSurfaceVariant
     }
+    val styledContainer = sheet.keyColor(id, style, "background")
+    val styledContent = sheet.keyColor(id, style, "foreground")
+    val restBackground = styledContainer ?: container
+    val content2 = styledContent ?: onContainer
     val background = when {
-        !pressed -> container
-        style == KeyStyle.Ghost -> colors.surfaceContainerHighest
-        else -> lerp(container, onContainer, 0.12f)
+        !pressed -> restBackground
+        else -> sheet.keyColor(id, style, "pressed") ?: when {
+            style == KeyStyle.Ghost && styledContainer == null -> colors.surfaceContainerHighest
+            ultra -> lerp(restBackground, colors.primary, 0.45f)
+            else -> lerp(restBackground, content2, 0.12f)
+        }
     }
+    val borderWidth = sheet.keyDp(id, style, "border.width")
+    val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
+    val shadow = sheet.keyDp(id, style, "shadow")
 
     Box(
         modifier = Modifier
             .width(width)
             .fillMaxSize()
             .then(modifier)
-            .clip(RoundedCornerShape(corner))
-            .background(background),
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                rotationZ = tilt
+            }
+            .then(if (shadow != null && shadow > 0.dp) Modifier.shadow(shadow, shape) else Modifier)
+            .clip(shape)
+            .background(background)
+            .then(if (borderWidth != null && borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides onContainer) {
+        val contentColor = when {
+            styledContent != null -> styledContent
+            pressed && ultra && style != KeyStyle.Accent -> colors.onPrimaryContainer
+            else -> onContainer
+        }
+        CompositionLocalProvider(
+            LocalContentColor provides contentColor,
+            LocalKeyLabel provides if (sheet.isEmpty) KeyLabelStyle() else sheet.label(id, style),
+        ) {
             content(pressed)
         }
     }
@@ -559,6 +731,7 @@ private fun RegisteredKey(
         style = style,
         pill = pill,
         pressed = registry.pressed[id] == true,
+        id = styleId(id),
         modifier = Modifier.onPlaced { entry.coords = it },
         content = content,
     )

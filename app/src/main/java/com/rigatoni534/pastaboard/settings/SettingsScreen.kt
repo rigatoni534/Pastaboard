@@ -2,66 +2,74 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import android.media.AudioManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,29 +77,642 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.extras.TranslationExtra
+import com.rigatoni534.pastaboard.ime.KeyAppearance
 import com.rigatoni534.pastaboard.ime.KeyHaptics
+import com.rigatoni534.pastaboard.ime.KeyPreviewState
+import com.rigatoni534.pastaboard.ime.KeyboardLayout
+import com.rigatoni534.pastaboard.ime.LocalKeyAppearance
+import com.rigatoni534.pastaboard.ime.LocalKeyPreview
+import com.rigatoni534.pastaboard.ime.LocalKeyScale
+import com.rigatoni534.pastaboard.ime.LocalShowPressPreview
+import com.rigatoni534.pastaboard.ime.tools.Tool
+import com.rigatoni534.pastaboard.ime.tools.ToolbarItem
+import com.rigatoni534.pastaboard.ime.tools.asItem
+import com.rigatoni534.pastaboard.ime.tools.moduleActionId
+import com.rigatoni534.pastaboard.ime.tools.painter
+import com.rigatoni534.pastaboard.modules.ModuleStore
+import com.rigatoni534.pastaboard.ui.predictiveBackPreview
+import com.rigatoni534.pastaboard.stats.TypingStats
+import com.rigatoni534.pastaboard.text.UserWords
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
-import com.rigatoni534.pastaboard.ui.theme.googleFontFamily
 import kotlin.math.roundToInt
 
+private enum class SettingsPage(
+    val title: String,
+    val summary: String,
+    @param:DrawableRes val icon: Int,
+) {
+    Look("Look & feel", "Themes, colors, font, key shape", R.drawable.ms_palette),
+    Keys("Keys & typing", "Height, number row, vibration, sound", R.drawable.ms_keyboard),
+    Text("Text correction", "Autocorrect, suggestions, autopunctuation", R.drawable.ms_spellcheck),
+    Touch("Smart touch", "Hitboxes that learn how you type", R.drawable.ms_touch_app),
+    Toolbar("Toolbar", "Tools above the keys", R.drawable.ms_apps),
+    Extras("Extras", "Translation and Ultra Expressive", R.drawable.ms_download),
+    Privacy("Privacy & data", "Stats, learned words, resets", R.drawable.ms_lock),
+}
+
+/** Each category gets its own Material shape. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun SettingsPage.shape(): RoundedPolygon = when (this) {
+    SettingsPage.Look -> MaterialShapes.Cookie9Sided
+    SettingsPage.Keys -> MaterialShapes.Clover4Leaf
+    SettingsPage.Text -> MaterialShapes.Sunny
+    SettingsPage.Touch -> MaterialShapes.SoftBurst
+    SettingsPage.Toolbar -> MaterialShapes.Cookie6Sided
+    SettingsPage.Extras -> MaterialShapes.Flower
+    SettingsPage.Privacy -> MaterialShapes.Pentagon
+}
+
+/**
+ * Settings: a home page of categories (plus the Ultra Expressive switch), each opening its own
+ * page with a springy slide.
+ */
 @Composable
 fun SettingsScreen(
     settings: KeyboardSettings,
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
     onOpenTrainer: () -> Unit,
 ) {
+    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    val page = pageName?.let { SettingsPage.valueOf(it) }
+    // Predictive back: the page shrinks toward the settings home while you swipe.
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = page != null) { progress ->
+        try {
+            progress.collect { backProgress = it.progress }
+            pageName = null
+        } finally {
+            backProgress = 0f
+        }
+    }
+    val motion = MaterialTheme.motionScheme
+
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            val forward = targetState != null
+            (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+                .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
+        },
+        label = "settingsPage",
+    ) { p ->
+        if (p == null) {
+            SettingsHome(settings, onChange) { pageName = it.name }
+        } else {
+            SettingsPageScaffold(p.title, Modifier.predictiveBackPreview(backProgress), onBack = { pageName = null }) {
+                when (p) {
+                    SettingsPage.Look -> lookPage(settings, onChange)
+                    SettingsPage.Keys -> keysPage(settings, onChange)
+                    SettingsPage.Text -> textPage(settings, onChange)
+                    SettingsPage.Touch -> touchPage(settings, onChange, onOpenTrainer)
+                    SettingsPage.Toolbar -> toolbarPage(settings, onChange)
+                    SettingsPage.Extras -> extrasPage(settings, onChange)
+                    SettingsPage.Privacy -> privacyPage(settings, onChange)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsHome(
+    settings: KeyboardSettings,
+    onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    onOpen: (SettingsPage) -> Unit,
+) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text("Settings") },
+                subtitle = { Text("Make Pastaboard yours") },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            val pages = SettingsPage.entries
+            items(pages.size) { i ->
+                val p = pages[i]
+                CategoryRow(
+                    position = when (i) {
+                        0 -> GroupPosition.First
+                        pages.lastIndex -> GroupPosition.Last
+                        else -> GroupPosition.Middle
+                    },
+                    icon = p.icon,
+                    shape = p.shape(),
+                    title = p.title,
+                    summary = p.summary,
+                ) { onOpen(p) }
+            }
+        }
+    }
+}
+
+/** The featured Ultra Expressive switch: a hero shape that morphs and spins when it's on. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UltraCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val on = settings.ultraExpressive || settings.ultraMax
+    val max = settings.ultraMax
+    val context = LocalContext.current
+    // Five toggles within a few seconds unlocks ULTRAEXPRESSIVE.
+    val toggles = remember { ArrayList<Long>() }
+    val onToggle: (Boolean) -> Unit = { v ->
+        val now = System.currentTimeMillis()
+        toggles.removeAll { now - it > 6000 }
+        toggles += now
+        when {
+            !v && max -> onChange { it.copy(ultraExpressive = false, ultraMax = false) }
+            toggles.size >= 5 && !max -> {
+                toggles.clear()
+                onChange { it.copy(ultraExpressive = true, ultraMax = true) }
+                Toast.makeText(context, "ULTRAEXPRESSIVE", Toast.LENGTH_LONG).show()
+            }
+            else -> onChange { it.copy(ultraExpressive = v) }
+        }
+    }
+    val colors = MaterialTheme.colorScheme
+    val morph = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.SoftBurst) }
+    val transition = rememberInfiniteTransition(label = "ultra")
+    val wobble by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
+        label = "ultraWobble",
+    )
+    val spin by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "ultraSpin")
+    val progress by animateFloatAsState(if (on) wobble else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ultraProgress")
+    Surface(
+        onClick = { onToggle(!on) },
+        shape = RoundedCornerShape(28.dp),
+        color = if (on) colors.tertiaryContainer else colors.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(MorphShape(morph, progress, if (on) spin else 0f))
+                    .background(if (on) colors.tertiary else colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ms_auto_awesome_fill),
+                    null,
+                    tint = if (on) colors.onTertiary else colors.onPrimaryContainer,
+                    modifier = Modifier.size(30.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (max) "ULTRAEXPRESSIVE" else "Ultra Expressive", style = MaterialTheme.typography.titleLargeEmphasized)
+                Text(
+                    if (max) "You asked for this. Everything is far too expressive now. Turn it off to calm down."
+                    else "Bouncier motion, bolder colors and keys that morph when you press them",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (on) colors.onTertiaryContainer else colors.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            ExpressiveSwitch(on, onToggle)
+        }
+    }
+}
+
+@Composable
+private fun SettingsPageScaffold(title: String, modifier: Modifier, onBack: () -> Unit, content: LazyListScope.() -> Unit) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") }
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            content = content,
+        )
+    }
+}
+
+// ---- Pages ---------------------------------------------------------------------------------------
+
+private fun LazyListScope.lookPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { KeyboardPreview(settings) }
+    item { SectionHeader("Theme") }
+    item {
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_dark_mode, "Mode")
+            Spacer(Modifier.height(12.dp))
+            ThemeModeButtons(settings.themeMode) { mode -> onChange { it.copy(themeMode = mode) } }
+        }
+    }
+    item {
+        Group(position = GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_palette, "Themes")
+            Spacer(Modifier.height(8.dp))
+            ThemePresetRow(settings, onChange)
+        }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        item {
+            SwitchRow(GroupPosition.Middle, R.drawable.ms_palette, "Wallpaper colors", "Match your wallpaper with Material You",
+                settings.dynamicColor) { v -> onChange { it.copy(dynamicColor = v) } }
+        }
+    }
+    item {
+        AnimatedVisibility(
+            visible = !settings.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Group(position = GroupPosition.Middle) {
+                SettingTitle(R.drawable.ms_palette, "Custom color")
+                Spacer(Modifier.height(12.dp))
+                ColorSwatches(settings.seedColor) { c -> onChange { it.copy(seedColor = c) } }
+                Spacer(Modifier.height(16.dp))
+                SettingSubtitle("Palette style")
+                FlowRow(Modifier.padding(start = 34.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ColorStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = settings.colorStyle == style,
+                            onClick = { onChange { it.copy(colorStyle = style) } },
+                            label = { Text(style.label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                SettingSubtitle("Contrast")
+                Row(Modifier.padding(start = 34.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0f to "Standard", 0.5f to "Medium", 1f to "High").forEach { (level, label) ->
+                        FilterChip(
+                            selected = settings.contrast == level,
+                            onClick = { onChange { it.copy(contrast = level) } },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_dark_mode, "Pure black", "Black background in dark mode, easier on OLED batteries",
+            settings.amoled) { v -> onChange { it.copy(amoled = v) } }
+    }
+
+    item { SectionHeader("Keys") }
+    item {
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_keyboard, "Key shape")
+            Spacer(Modifier.height(12.dp))
+            ConnectedChoice(KeyShape.entries, settings.keyShape, { it.label }) { s -> onChange { it.copy(keyShape = s) } }
+        }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_text_fields, "Hint characters", "Show each key's hold-for symbol in its corner",
+            settings.keyHints) { v -> onChange { it.copy(keyHints = v) } }
+    }
+    item { FontItem(settings, onChange, GroupPosition.Last) }
+}
+
+private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { SectionHeader("Layout") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_dialpad, "Number row", "Always show 1–0 above the letters",
+            settings.numberRow) { v -> onChange { it.copy(numberRow = v) } }
+    }
+    item {
+        val height = rememberSliderState(value = settings.heightScale, steps = 13, trackRange = MinHeightScale..MaxHeightScale)
+        Group(position = GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_height, "Keyboard height")
+            LabeledValue("Height", "${(height.value * 100).roundToInt()}%")
+            Slider(state = height, onValueChange = { height.value = it }, onValueChangeFinished = { onChange { s -> s.copy(heightScale = height.value) } })
+        }
+    }
+
+    item { SectionHeader("Pressing keys") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_chat_bubble, "Popup on key press", "Show a bubble above each key you tap",
+            settings.keyPopup) { v -> onChange { it.copy(keyPopup = v) } }
+    }
+    item {
+        Group(position = GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_timer, "Long-press delay")
+            Spacer(Modifier.height(12.dp))
+            ConnectedChoice(listOf(200, 300, 450), settings.longPressMs, { when (it) { 200 -> "Short"; 300 -> "Medium"; else -> "Long" } }) { ms ->
+                onChange { it.copy(longPressMs = ms) }
+            }
+        }
+    }
+
+    item { SectionHeader("Feedback") }
+    item {
+        val context = LocalContext.current
+        val haptics = remember { KeyHaptics(context) }
+        val strength = rememberSliderState(value = settings.vibration, steps = 19)
+        val length = rememberSliderState(value = settings.vibrationMs.toFloat(), steps = 8, trackRange = 5f..50f)
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_vibration, "Vibration")
+            LabeledValue("Strength", if (strength.value <= 0f) "Off" else "${(strength.value * 100).roundToInt()}%")
+            Slider(
+                state = strength,
+                onValueChange = {
+                    if (it != strength.value) haptics.preview(it, length.value.roundToInt())
+                    strength.value = it
+                },
+                onValueChangeFinished = { onChange { s -> s.copy(vibration = strength.value) } },
+            )
+            LabeledValue("Duration", "${length.value.roundToInt()} ms")
+            Slider(
+                state = length,
+                onValueChange = {
+                    if (it != length.value) haptics.preview(strength.value, it.roundToInt())
+                    length.value = it
+                },
+                onValueChangeFinished = { onChange { s -> s.copy(vibrationMs = length.value.roundToInt()) } },
+            )
+        }
+    }
+    item {
+        val context = LocalContext.current
+        val audio = remember { context.getSystemService(AudioManager::class.java) }
+        val volume = rememberSliderState(value = settings.keySound, steps = 9)
+        Group(position = GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_volume_up, "Key sound")
+            LabeledValue("Volume", if (volume.value <= 0f) "Off" else "${(volume.value * 100).roundToInt()}%")
+            Slider(
+                state = volume,
+                onValueChange = {
+                    if (it != volume.value && it > 0f) audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, it)
+                    volume.value = it
+                },
+                onValueChangeFinished = { onChange { s -> s.copy(keySound = volume.value) } },
+            )
+        }
+    }
+}
+
+private fun LazyListScope.textPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { SectionHeader("While you type") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_spellcheck, "Autocorrect",
+            "Fix typos when you finish a word. Backspace right after a fix puts your word back.",
+            settings.autocorrect) { v -> onChange { it.copy(autocorrect = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_notes, "Suggestions", "Show word suggestions above the keys",
+            settings.suggestions) { v -> onChange { it.copy(suggestions = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_shift, "Auto-capitalization", "Capitalize the first letter of each sentence",
+            settings.autoCapitalize) { v -> onChange { it.copy(autoCapitalize = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_space_bar, "Double-space period", "Tap space twice to end a sentence",
+            settings.doubleSpacePeriod) { v -> onChange { it.copy(doubleSpacePeriod = v) } }
+    }
+    item { SectionHeader("Experimental") }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Autopunctuation",
+            "Adds apostrophes (cant → can't), commas after words like \"yes\" and before \"but\", and question marks for questions",
+            settings.autopunctuation) { v -> onChange { it.copy(autopunctuation = v) } }
+    }
+}
+
+private fun LazyListScope.touchPage(
+    settings: KeyboardSettings,
+    onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    onOpenTrainer: () -> Unit,
+) {
+    item { SectionHeader("Learning") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_touch_app, "Learn from my typing",
+            "Hitboxes adapt to where you actually tap. Only tap positions are saved, never what you type. Always off in password fields.",
+            settings.learnFromTyping) { v -> onChange { it.copy(learnFromTyping = v) } }
+    }
+    item {
+        val taps = TouchModel.version.let { TouchModel.sampleCount }
+        Group(position = GroupPosition.Last, onClick = onOpenTrainer) {
+            SettingTitle(R.drawable.ms_model_training, "Touch trainer")
+            SettingSubtitle(if (taps == 0) "Type a few phrases to tune your hitboxes" else "$taps taps learned · keep training to improve")
+        }
+    }
+    item { SectionHeader("Your touch data") }
+    item { TouchDataButtons() }
+}
+
+private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val allItems: () -> List<ToolbarItem> = {
+        Tool.entries.map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
+            m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
+        }
+    }
+    item { SectionHeader("Tools") }
+    item {
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_apps, "Toolbar tools")
+            SettingSubtitle("Up to $MaxToolbarItems. Reorder them by long-pressing in the keyboard's menu.")
+            FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModuleStore.version
+                allItems().forEach { tool ->
+                    val pinned = tool.id in settings.toolbar
+                    FilterChip(
+                        selected = pinned,
+                        enabled = pinned || settings.toolbar.size < MaxToolbarItems,
+                        onClick = {
+                            onChange { s -> s.copy(toolbar = if (pinned) s.toolbar - tool.id else s.toolbar + tool.id) }
+                        },
+                        label = { Text(tool.label) },
+                        leadingIcon = { Icon(tool.painter(pinned), null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+        }
+    }
+    item {
+        Group(position = GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_push_pin, "Right slot")
+            SettingSubtitle("Always visible, even when suggestions or emoji tabs fill the toolbar")
+            FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                allItems().forEach { tool ->
+                    FilterChip(
+                        selected = settings.omniTool == tool.id,
+                        onClick = { onChange { it.copy(omniTool = tool.id) } },
+                        label = { Text(tool.label) },
+                        leadingIcon = { Icon(tool.painter(false), null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { SectionHeader("Just for fun") }
+    item { UltraCard(settings, onChange) }
+    item { SectionHeader("Downloads") }
+    item { Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) } }
+    item {
+        Text(
+            "Pastaboard only goes online to download extras you choose. Your typing never leaves your phone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+        )
+    }
+}
+
+private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { SectionHeader("Stats") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_bar_chart, "Typing stats",
+            "Count words, letters and typing time on the Home tab. Numbers only, never text.",
+            settings.statsEnabled) { v -> onChange { it.copy(statsEnabled = v) } }
+    }
+    item {
+        val context = LocalContext.current
+        Group(position = GroupPosition.Last) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SettingTitle(R.drawable.ms_restart_alt, "Reset stats")
+                    SettingSubtitle("Start counting from zero")
+                }
+                TextButton(onClick = {
+                    TypingStats.reset(context)
+                    Toast.makeText(context, "Stats reset", Toast.LENGTH_SHORT).show()
+                }) { Text("Reset") }
+            }
+        }
+    }
+    item { SectionHeader("Learned data") }
+    item {
+        val context = LocalContext.current
+        val learned = remember { UserWords(context) }
+        var count by remember { mutableIntStateOf(learned.size) }
+        Group(position = GroupPosition.First) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SettingTitle(R.drawable.ms_text_fields, "Learned words")
+                    SettingSubtitle(if (count == 0) "Words you keep by undoing a correction" else "$count word${if (count == 1) "" else "s"} kept on this phone")
+                }
+                TextButton(onClick = { learned.clear(); count = 0 }, enabled = count > 0) { Text("Clear") }
+            }
+        }
+    }
+    item {
+        Group(position = GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_touch_app, "Touch data")
+            SettingSubtitle("Your learned hitboxes")
+            Spacer(Modifier.height(8.dp))
+            TouchDataButtons(inline = true)
+        }
+    }
+}
+
+// ---- Pieces ----------------------------------------------------------------------------------------
+
+/** A live, tappable keyboard in the current theme, font, shape and height. */
+@Composable
+private fun KeyboardPreview(settings: KeyboardSettings) {
+    val previews = remember { KeyPreviewState() }
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+    ) {
+        CompositionLocalProvider(
+            LocalKeyPreview provides previews,
+            LocalShowPressPreview provides false,
+            LocalKeyScale provides settings.heightScale,
+            LocalKeyAppearance provides KeyAppearance(settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong()),
+        ) {
+            Column {
+                Text(
+                    "Preview · try it",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, top = 14.dp),
+                )
+                KeyboardLayout(
+                    enterAction = 0,
+                    useLetterModel = false,
+                    wordSoFar = { "" },
+                    observer = null,
+                    allowEmoji = false,
+                    bottomInsets = false,
+                    onKey = {},
+                )
+            }
+        }
+    }
+}
+
+/** Connected button group for picking one of a few options (Expressive). */
+@Composable
+private fun <T> ConnectedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { onSelect(option) },
+                modifier = Modifier.weight(1f),
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) { Text(label(option)) }
+        }
+    }
+}
+
+@Composable
+private fun FontItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, position: GroupPosition) {
+    var showFonts by rememberSaveable { mutableStateOf(false) }
+    Group(position = position, onClick = { showFonts = true }) {
+        SettingTitle(R.drawable.ms_text_fields, "Font")
+        SettingSubtitle(settings.fontName ?: "System font")
+    }
+    if (showFonts) {
+        FontSheet(
+            current = settings.fontName,
+            onDismiss = { showFonts = false },
+            onPick = { name ->
+                onChange { it.copy(fontName = name) }
+                showFonts = false
+            },
+        )
+    }
+}
+
+/** Export / import / reset of smart-touch data. */
+@Composable
+private fun TouchDataButtons(inline: Boolean = false) {
     val context = LocalContext.current
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -107,251 +728,22 @@ fun SettingsScreen(
         val ok = json != null && TouchModel.importJson(json)
         Toast.makeText(context, if (ok) "Touch data imported" else "That isn't a Pastaboard touch file", Toast.LENGTH_SHORT).show()
     }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var showFonts by rememberSaveable { mutableStateOf(false) }
-
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("Settings") },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding() + 8.dp,
-                bottom = padding.calculateBottomPadding() + 32.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            item {
-                var text by rememberSaveable { mutableStateOf("") }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Try your keyboard") },
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                )
+    val buttons = @Composable {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { exportLauncher.launch("pastaboard-touch.json") }) {
+                Icon(painterResource(R.drawable.ms_upload), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Export")
             }
-
-            item { SectionHeader("Look") }
-            item {
-                Group(position = GroupPosition.First) {
-                    SettingTitle(R.drawable.ms_dark_mode, "Theme")
-                    Spacer(Modifier.height(12.dp))
-                    ThemeModeButtons(settings.themeMode) { mode -> onChange { it.copy(themeMode = mode) } }
-                }
+            FilledTonalButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                Icon(painterResource(R.drawable.ms_download), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Import")
             }
-            item {
-                Group(position = GroupPosition.Middle) {
-                    SettingTitle(R.drawable.ms_palette, "Themes")
-                    Spacer(Modifier.height(8.dp))
-                    ThemePresetRow(settings, onChange)
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                item {
-                    Group(
-                        position = GroupPosition.Middle,
-                        onClick = { onChange { it.copy(dynamicColor = !it.dynamicColor) } },
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                SettingTitle(R.drawable.ms_palette, "Wallpaper colors")
-                                SettingSubtitle("Match your wallpaper with Material You")
-                            }
-                            Switch(
-                                checked = settings.dynamicColor,
-                                onCheckedChange = { checked -> onChange { it.copy(dynamicColor = checked) } },
-                            )
-                        }
-                    }
-                }
-            }
-            item {
-                val custom = !settings.dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                AnimatedVisibility(
-                    visible = custom,
-                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
-                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
-                ) {
-                    Group(position = GroupPosition.Middle) {
-                        SettingTitle(R.drawable.ms_palette, "Color")
-                        Spacer(Modifier.height(12.dp))
-                        ColorSwatches(settings.seedColor) { c -> onChange { it.copy(seedColor = c) } }
-                        Spacer(Modifier.height(16.dp))
-                        SettingSubtitle("Style")
-                        Spacer(Modifier.height(4.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ColorStyle.entries.forEach { style ->
-                                FilterChip(
-                                    selected = settings.colorStyle == style,
-                                    onClick = { onChange { it.copy(colorStyle = style) } },
-                                    label = { Text(style.label) },
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        SettingSubtitle("Contrast")
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0f to "Standard", 0.5f to "Medium", 1f to "High").forEach { (level, label) ->
-                                FilterChip(
-                                    selected = settings.contrast == level,
-                                    onClick = { onChange { it.copy(contrast = level) } },
-                                    label = { Text(label) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Group(position = GroupPosition.Middle, onClick = { onChange { it.copy(amoled = !it.amoled) } }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_dark_mode, "Pure black")
-                            SettingSubtitle("Black background in dark mode, easier on OLED batteries")
-                        }
-                        Switch(checked = settings.amoled, onCheckedChange = { v -> onChange { it.copy(amoled = v) } })
-                    }
-                }
-            }
-            item {
-                Group(position = GroupPosition.Last, onClick = { showFonts = true }) {
-                    SettingTitle(R.drawable.ms_text_fields, "Font")
-                    SettingSubtitle(settings.fontName ?: "System font")
-                }
-            }
-
-            item { SectionHeader("Typing") }
-            item {
-                val context = LocalContext.current
-                val haptics = remember { KeyHaptics(context) }
-                // Each step plays a sample with the current strength and length.
-                val strength = rememberSliderState(value = settings.vibration, steps = 19)
-                val length = rememberSliderState(value = settings.vibrationMs.toFloat(), steps = 8, trackRange = 5f..50f)
-                Group(position = GroupPosition.First) {
-                    SettingTitle(R.drawable.ms_vibration, "Vibration")
-                    Spacer(Modifier.height(8.dp))
-                    LabeledValue("Strength", if (strength.value <= 0f) "Off" else "${(strength.value * 100).roundToInt()}%")
-                    Slider(
-                        state = strength,
-                        onValueChange = {
-                            if (it != strength.value) haptics.preview(it, length.value.roundToInt())
-                            strength.value = it
-                        },
-                        onValueChangeFinished = { onChange { s -> s.copy(vibration = strength.value) } },
-                    )
-                    LabeledValue("Duration", "${length.value.roundToInt()} ms")
-                    Slider(
-                        state = length,
-                        onValueChange = {
-                            if (it != length.value) haptics.preview(strength.value, it.roundToInt())
-                            length.value = it
-                        },
-                        onValueChangeFinished = { onChange { s -> s.copy(vibrationMs = length.value.roundToInt()) } },
-                    )
-                }
-            }
-            item {
-                Group(
-                    position = GroupPosition.Middle,
-                    onClick = { onChange { it.copy(keyPopup = !it.keyPopup) } },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_chat_bubble, "Popup on key press")
-                            SettingSubtitle("Show a bubble above each key you tap")
-                        }
-                        Switch(
-                            checked = settings.keyPopup,
-                            onCheckedChange = { checked -> onChange { it.copy(keyPopup = checked) } },
-                        )
-                    }
-                }
-            }
-
-            item {
-                Group(
-                    position = GroupPosition.Last,
-                    onClick = { onChange { it.copy(statsEnabled = !it.statsEnabled) } },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_bar_chart, "Typing stats")
-                            SettingSubtitle("Count words, letters and typing time on the Home tab. Numbers only, never text.")
-                        }
-                        Switch(
-                            checked = settings.statsEnabled,
-                            onCheckedChange = { checked -> onChange { it.copy(statsEnabled = checked) } },
-                        )
-                    }
-                }
-            }
-
-            item { SectionHeader("Extras") }
-            item {
-                Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) }
-            }
-
-            item { SectionHeader("Smart touch") }
-            item {
-                Group(
-                    position = GroupPosition.First,
-                    onClick = { onChange { it.copy(learnFromTyping = !it.learnFromTyping) } },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_touch_app, "Learn from my typing")
-                            SettingSubtitle(
-                                "Hitboxes adapt to where you actually tap. Only tap positions are saved, " +
-                                    "never what you type. Always off in password fields.",
-                            )
-                        }
-                        Switch(
-                            checked = settings.learnFromTyping,
-                            onCheckedChange = { checked -> onChange { it.copy(learnFromTyping = checked) } },
-                        )
-                    }
-                }
-            }
-            item {
-                val taps = TouchModel.version.let { TouchModel.sampleCount }
-                Group(position = GroupPosition.Middle, onClick = onOpenTrainer) {
-                    SettingTitle(R.drawable.ms_model_training, "Touch trainer")
-                    SettingSubtitle(
-                        if (taps == 0) "Type a few phrases to tune your hitboxes"
-                        else "$taps taps learned · keep training to improve",
-                    )
-                }
-            }
-            item {
-                Group(position = GroupPosition.Last) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { exportLauncher.launch("pastaboard-touch.json") }) {
-                            Icon(painterResource(R.drawable.ms_upload), null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Export")
-                        }
-                        FilledTonalButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                            Icon(painterResource(R.drawable.ms_download), null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import")
-                        }
-                        TextButton(onClick = { confirmReset = true }) { Text("Reset") }
-                    }
-                }
-            }
+            TextButton(onClick = { confirmReset = true }) { Text("Reset") }
         }
     }
-
+    if (inline) buttons() else Group(position = GroupPosition.Single) { buttons() }
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
@@ -366,221 +758,5 @@ fun SettingsScreen(
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
         )
-    }
-
-    if (showFonts) {
-        FontSheet(
-            current = settings.fontName,
-            onDismiss = { showFonts = false },
-            onPick = { name ->
-                onChange { it.copy(fontName = name) }
-                showFonts = false
-            },
-        )
-    }
-}
-
-/** Android 16-style grouped list: big outer corners, small inner corners. */
-internal enum class GroupPosition { First, Middle, Last, Single }
-
-@Composable
-internal fun Group(
-    position: GroupPosition,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val big = 24.dp
-    val small = 6.dp
-    val shape = when (position) {
-        GroupPosition.First -> RoundedCornerShape(big, big, small, small)
-        GroupPosition.Middle -> RoundedCornerShape(small)
-        GroupPosition.Last -> RoundedCornerShape(small, small, big, big)
-        GroupPosition.Single -> RoundedCornerShape(big)
-    }
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-    ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), content = content)
-    }
-}
-
-@Composable
-internal fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmallEmphasized,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-internal fun SettingTitle(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-@Composable
-internal fun SettingSubtitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 34.dp, top = 2.dp),
-    )
-}
-
-/** Expressive connected button group for System / Light / Dark. */
-@Composable
-internal fun ThemeModeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    val options = listOf(
-        Triple(ThemeMode.System, "System", R.drawable.ms_brightness_auto),
-        Triple(ThemeMode.Light, "Light", R.drawable.ms_light_mode),
-        Triple(ThemeMode.Dark, "Dark", R.drawable.ms_dark_mode),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { i, (mode, label, icon) ->
-            val checked = mode == selected
-            ToggleButton(
-                checked = checked,
-                onCheckedChange = { onSelect(mode) },
-                modifier = Modifier.weight(1f),
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) {
-                Icon(
-                    painterResource(if (checked) iconFilled(icon) else icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(label)
-            }
-        }
-    }
-}
-
-private fun iconFilled(@DrawableRes icon: Int): Int = when (icon) {
-    R.drawable.ms_brightness_auto -> R.drawable.ms_brightness_auto_fill
-    R.drawable.ms_light_mode -> R.drawable.ms_light_mode_fill
-    R.drawable.ms_dark_mode -> R.drawable.ms_dark_mode_fill
-    else -> icon
-}
-
-/** Seed color swatches; the selected one springs from a circle into a cookie shape. */
-@Composable
-private fun ColorSwatches(selected: Int, onSelect: (Int) -> Unit) {
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
-    val motion = MaterialTheme.motionScheme
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SeedColors.forEach { color ->
-            val isSelected = color == selected
-            val progress = remember { Animatable(if (isSelected) 1f else 0f) }
-            LaunchedEffect(isSelected) { progress.animateTo(if (isSelected) 1f else 0f, motion.defaultSpatialSpec()) }
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(MorphShape(morph, progress.value, rotation = progress.value * 40f))
-                    .background(Color(color))
-                    .clickable(role = Role.RadioButton) { onSelect(color) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isSelected) {
-                    Icon(
-                        painterResource(R.drawable.ms_check),
-                        contentDescription = "Selected",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FontSheet(current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding()) {
-            item {
-                Text(
-                    "Font",
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
-                )
-            }
-            item { FontRow("System font", FontFamily.Default, current == null) { onPick(null) } }
-            items(SuggestedFonts) { name ->
-                val family = remember(name) { googleFontFamily(name) }
-                FontRow(name, family, current == name) { onPick(name) }
-            }
-            item {
-                var custom by rememberSaveable { mutableStateOf("") }
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
-                    Text(
-                        "Any other Google Font",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = custom,
-                            onValueChange = { custom = it },
-                            placeholder = { Text("e.g. Playfair Display") },
-                            singleLine = true,
-                            shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        FilledTonalButton(
-                            onClick = { onPick(custom.trim()) },
-                            enabled = custom.isNotBlank(),
-                        ) { Text("Use") }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FontRow(name: String, family: FontFamily, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(name, style = MaterialTheme.typography.titleMedium.copy(fontFamily = family))
-            Text(
-                "The quick brown fox jumps over the lazy dog",
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = family),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LabeledValue(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(start = 34.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

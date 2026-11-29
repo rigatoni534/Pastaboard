@@ -1,0 +1,154 @@
+package com.rigatoni534.pastaboard.text
+
+import com.rigatoni534.pastaboard.ime.TouchSample
+import com.rigatoni534.pastaboard.touch.TouchModel
+import kotlin.math.abs
+
+/** What the suggestion strip shows for the word being typed. */
+data class Suggestions(
+    /** Up to three words, left to right; the middle one is the best guess. */
+    val words: List<String>,
+    /** Applied automatically when the word is finished (space / punctuation), or null. */
+    val autocorrect: String?,
+)
+
+/**
+ * Autocorrect + suggestions. Candidates come from single edits of the typed word (plus a second
+ * nearby-key substitution), scored by how common the word is and how well your actual taps fit its
+ * letters, using the smart-touch hitboxes when we know where you tapped.
+ */
+class Corrector(private val dict: Dictionary, private val userWords: UserWords) {
+
+    fun isKnown(word: String): Boolean = word in userWords || dict.lookup(word) != null
+
+    /**
+     * [taps] are the touches for each letter of [typed], when available (same length), so a
+     * substitution can be scored against where the finger really landed.
+     */
+    fun suggest(typed: String, taps: List<TouchSample?>?): Suggestions {
+        if (typed.isEmpty()) return Suggestions(emptyList(), null)
+        val lower = typed.lowercase()
+        val shortcut = dict.shortcuts[lower]
+        val known = isKnown(typed)
+        val usableTaps = taps?.takeIf { it.size == typed.length }
+
+        val corrections = if (typed.length >= 2) candidates(lower, usableTaps) else emptyList()
+        val completions = dict.completions(lower, 3).map { matchCase(it, typed) }
+
+        val best = shortcut?.let { matchCase(it, typed) } ?: corrections.firstOrNull()?.first
+        val autocorrect = when {
+            shortcut != null -> matchCase(shortcut, typed)
+            known || best == null -> null
+            // Capitalized mid-sentence words may be names: only fix obvious typos.
+            typed.first().isUpperCase() && corrections.first().second > 3f -> null
+            corrections.first().second <= MaxAutoCost -> best
+            else -> null
+        }
+
+        val words = buildList {
+            val typedShown = dict.lookup(typed)?.let { matchCase(it, typed) } ?: typed
+            if (autocorrect != null) {
+                add(typedShown)                 // left: keep what you typed
+                add(autocorrect)                // middle: what will be inserted
+            } else {
+                add(completions.firstOrNull() ?: corrections.getOrNull(0)?.first ?: "")
+                add(typedShown)
+            }
+            (corrections.map { it.first } + completions).firstOrNull { it.isNotEmpty() && it !in this }?.let { add(it) }
+        }.let { list -> List(3) { list.getOrElse(it) { "" } } }
+
+        return Suggestions(words, autocorrect)
+    }
+
+    /** Known words near [typed], best first, with their edit cost (lower = closer). */
+    private fun candidates(typed: String, taps: List<TouchSample?>?): List<Pair<String, Float>> {
+        val scores = HashMap<String, Float>() // lowercase candidate -> edit cost
+        fun offer(word: String, cost: Float) {
+            if (word == typed) return
+            val old = scores[word]
+            if (old == null || cost < old) scores[word] = cost
+        }
+
+        val firstEdits = HashMap<String, Float>()
+        edits(typed, taps) { w, c -> if (firstEdits[w]?.let { it <= c } != true) firstEdits[w] = c }
+        firstEdits.forEach { (w, c) -> if (dict.lookup(w) != null || w in userWords) offer(w, c) }
+        // Two edits: the second one only swaps a letter for a neighbouring key (keeps this fast).
+        if (typed.length in 3..12) {
+            firstEdits.forEach { (w, c) ->
+                if (c > 6f) return@forEach
+                neighbourSubstitutions(w) { w2, c2 -> if (dict.lookup(w2) != null) offer(w2, c + c2) }
+            }
+        }
+
+        return scores.mapNotNull { (w, cost) ->
+            val spelled = dict.lookup(w) ?: w
+            if (dict.isOffensive(spelled)) return@mapNotNull null
+            val freq = dict.frequency(spelled).coerceAtLeast(0) + if (w in userWords) 120 else 0
+            Triple(spelled, cost, freq / FreqScale - cost)
+        }.sortedByDescending { it.third }.take(6).map { it.first to it.second }
+    }
+
+    /** Single edits of [w] with their cost. Substitutions use your taps when we have them. */
+    private fun edits(w: String, taps: List<TouchSample?>?, out: (String, Float) -> Unit) {
+        for (i in w.indices) {
+            // Deletion (you hit an extra key).
+            out(w.removeRange(i, i + 1), 4f)
+            // Transposition.
+            if (i + 1 < w.length) {
+                out(w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2), 2.5f)
+            }
+            // Substitution (you hit the wrong key).
+            for (c in Alphabet) {
+                if (c == w[i]) continue
+                out(w.substring(0, i) + c + w.substring(i + 1), substitutionCost(w[i], c, taps?.getOrNull(i)))
+            }
+        }
+        // Insertion (you missed a key); apostrophes are cheap so "dont" finds "don't".
+        for (i in 0..w.length) {
+            for (c in Alphabet) out(w.substring(0, i) + c + w.substring(i), 4.5f)
+            if (i in 1 until w.length) out(w.substring(0, i) + '\'' + w.substring(i), 0.5f)
+        }
+    }
+
+    private fun neighbourSubstitutions(w: String, out: (String, Float) -> Unit) {
+        for (i in w.indices) {
+            Neighbours[w[i]]?.forEach { c -> out(w.substring(0, i) + c + w.substring(i + 1), 2.5f) }
+        }
+    }
+
+    private fun substitutionCost(typed: Char, intended: Char, tap: TouchSample?): Float {
+        if (tap != null) {
+            val typedKey = tap.candidates.firstOrNull { it.key == typed.toString() }
+            val intendedKey = tap.candidates.firstOrNull { it.key == intended.toString() } ?: return 9f
+            if (typedKey != null) {
+                // How much worse the intended key explains this tap than the key that won.
+                val gap = TouchModel.tapScore(tap.point, typedKey) - TouchModel.tapScore(tap.point, intendedKey)
+                return (gap * 0.5f + 0.5f).coerceIn(0.5f, 9f)
+            }
+        }
+        return if (Neighbours[typed]?.contains(intended) == true) 2.5f else 6f
+    }
+
+    companion object {
+        private const val Alphabet = "abcdefghijklmnopqrstuvwxyz"
+        private const val FreqScale = 18f      // frequency 0..255 -> 0..14
+        private const val MaxAutoCost = 7f     // about two likely slips
+
+        /** Keys next to each letter on QWERTY (row 2 is offset half a key, row 3 one and a half). */
+        private val Neighbours: Map<Char, Set<Char>> = run {
+            val rows = listOf("qwertyuiop" to 0f, "asdfghjkl" to 0.5f, "zxcvbnm" to 1.5f)
+            val pos = rows.flatMapIndexed { r, (keys, offset) -> keys.mapIndexed { i, c -> c to (i + offset to r.toFloat()) } }
+            pos.associate { (c, p) ->
+                c to pos.filter { (o, q) -> o != c && abs(q.first - p.first) <= 1.1f && abs(q.second - p.second) <= 1f }
+                    .map { it.first }.toSet()
+            }
+        }
+
+        /** Gives [word] the same capitalization style as what the user typed. */
+        fun matchCase(word: String, typed: String): String = when {
+            typed.length > 1 && typed.all { !it.isLetter() || it.isUpperCase() } -> word.uppercase()
+            typed.firstOrNull()?.isUpperCase() == true -> word.replaceFirstChar { it.uppercase() }
+            else -> word
+        }
+    }
+}

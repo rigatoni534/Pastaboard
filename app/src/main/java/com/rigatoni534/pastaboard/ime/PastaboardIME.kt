@@ -32,7 +32,13 @@ import androidx.compose.ui.geometry.Rect
 import com.rigatoni534.pastaboard.MainActivity
 import com.rigatoni534.pastaboard.ime.emoji.EmojiData
 import com.rigatoni534.pastaboard.ime.tools.ClipboardStore
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import com.rigatoni534.pastaboard.modules.ModuleRuntime
+import com.rigatoni534.pastaboard.modules.ModuleStore
+import com.rigatoni534.pastaboard.modules.withModules
 import com.rigatoni534.pastaboard.stats.TypingStats
+import com.rigatoni534.pastaboard.text.TypingAssist
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.SettingsRepository
 import com.rigatoni534.pastaboard.touch.TouchModel
@@ -46,6 +52,7 @@ import kotlinx.coroutines.runBlocking
  * lifecycle / ViewModel / saved-state owners that Compose expects ourselves.
  */
 private const val TranslatePackage = "com.google.android.apps.translate"
+private const val WordEndingPunctuation = ".,!?;:"
 
 class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
@@ -68,6 +75,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     private val learner = TypingLearner()
     private lateinit var stats: TypingStats
     private lateinit var clipboard: ClipboardStore
+    private lateinit var assist: TypingAssist
+    private lateinit var modules: ModuleRuntime
     /** Floating keyboard's bounds in window coordinates (null when docked). */
     private var floatingBounds: Rect? = null
     /** Password / incognito field: no letter model, no learning. */
@@ -81,19 +90,40 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         TouchModel.init(this)
         stats = TypingStats(this)
         clipboard = ClipboardStore(this).also { it.start() }
+        assist = TypingAssist(this, lifecycleScope) { currentInputConnection }
+        ModuleStore.init(this)
+        modules = ModuleRuntime(object : ModuleRuntime.Bridge {
+            override fun commitText(text: String) {
+                currentInputConnection?.commitText(text, 1)
+            }
+
+            override fun textBeforeCursor(maxChars: Int): String =
+                currentInputConnection?.getTextBeforeCursor(maxChars, 0)?.toString() ?: ""
+
+            override fun showMessage(text: String) {
+                Toast.makeText(this@PastaboardIME, text, Toast.LENGTH_SHORT).show()
+            }
+        })
+        // (Re)load modules whenever they're installed, toggled or changed in the app.
+        lifecycleScope.launch {
+            snapshotFlow { ModuleStore.version }.collect { modules.reload(ModuleStore.appVersion) }
+        }
 
         // Read settings once up front (tiny file) so the first frame already has the right theme.
         settings = runBlocking { SettingsRepository.current(applicationContext) }
         haptics.intensity = settings.vibration
         haptics.durationMs = settings.vibrationMs
+        haptics.soundVolume = settings.keySound
         lifecycleScope.launch {
             SettingsRepository.flow(applicationContext).collect {
                 val floatingChanged = it.floating != settings.floating
                 settings = it
                 haptics.intensity = it.vibration
                 haptics.durationMs = it.vibrationMs
+                haptics.soundVolume = it.keySound
                 learner.enabled = it.learnFromTyping && !sensitive
                 stats.enabled = it.statsEnabled && !sensitive
+                assist.settings = it
                 if (floatingChanged) refreshInsets()
             }
         }
@@ -107,21 +137,31 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         return ComposeView(this).also { view ->
             attachOwners(view)
             view.setContent {
+                val settings = settings.withModules(modules.overrides, modules.hiddenTools)
+                val style = remember(modules.style) { StyleSheet(modules.style) }
                 PastaboardTheme(settings) {
-                    // New session per text field: resets page/shift back to letters.
-                    key(session) {
-                        KeyboardRoot(
-                            settings = settings,
-                            enterAction = enterAction,
-                            haptics = haptics,
-                            useLetterModel = !sensitive,
-                            wordSoFar = ::currentWord,
-                            observer = observers,
-                            clipboard = clipboard,
-                            textVersion = textVersion,
-                            numpad = numpad,
-                            actions = actions,
-                        )
+                    // Module theme styles (theme.seed / theme.<role>) recolor everything below.
+                    StyledTheme(style) {
+                        // New session per text field: resets page/shift back to letters.
+                        key(session) {
+                            KeyboardRoot(
+                                settings = settings,
+                                enterAction = enterAction,
+                                haptics = haptics,
+                                useLetterModel = !sensitive,
+                                wordSoFar = ::currentWord,
+                                observer = observers,
+                                clipboard = clipboard,
+                                textVersion = textVersion,
+                                numpad = numpad,
+                                suggestions = assist.suggestions,
+                                onPickSuggestion = assist::pick,
+                                autoCaps = assist.capsRequested,
+                                moduleItems = modules.items,
+                                style = style,
+                                actions = actions,
+                            )
+                        }
                     }
                 }
             }
@@ -165,6 +205,12 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         if (!restarting) session++
         sensitive = isSensitive(info)
         numpad = numpadModeFor(info)
+        assist.settings = settings
+        assist.inputType = info?.inputType ?: 0
+        assist.correctionAllowed = allowsCorrection(info)
+        assist.learningAllowed = !sensitive
+        assist.reset()
+        assist.refresh()
         learner.clear()
         learner.enabled = settings.learnFromTyping && !sensitive
         stats.enabled = settings.statsEnabled && !sensitive
@@ -178,6 +224,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         textVersion++
+        assist.refresh()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -192,6 +239,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         // super.onDestroy() calls onFinishInputView(), so it must run before we mark DESTROYED.
         super.onDestroy()
         clipboard.stop()
+        modules.unloadAll()
         moveTo(Lifecycle.State.DESTROYED)
         store.clear()
     }
@@ -212,6 +260,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     /** Learning and stats both listen to every key. */
     private val observers = object : TouchObserver {
         override fun onCharCommitted(sample: TouchSample, key: String) {
+            if (key.length == 1 && key[0].isLetter()) assist.onLetterTapped(sample)
             learner.onCharCommitted(sample, key)
             stats.onCharCommitted(sample, key)
         }
@@ -300,6 +349,10 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             lifecycleScope.launch { SettingsRepository.update(applicationContext, transform) }
         }
 
+        override fun runModuleAction(id: String) {
+            modules.run(id)
+        }
+
         override fun onFloatingBounds(bounds: Rect?) {
             if (bounds == floatingBounds) return
             floatingBounds = bounds
@@ -350,6 +403,20 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         return before.takeLastWhile { it.isLetter() }.toString()
     }
 
+    /** Autocorrect, suggestions and auto-caps only make sense in normal text fields. */
+    private fun allowsCorrection(info: EditorInfo?): Boolean {
+        val type = info?.inputType ?: return false
+        if (type and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        if (type and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0) return false
+        return when (type and InputType.TYPE_MASK_VARIATION) {
+            InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_FILTER -> false
+            else -> true
+        }
+    }
+
     private fun isSensitive(info: EditorInfo?): Boolean {
         if (info == null) return false
         if (info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return true
@@ -376,9 +443,18 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     private fun handleKey(key: Key) {
         val ic = currentInputConnection ?: return
         when (key) {
-            is Key.Char -> ic.commitText(key.text, 1)
-            Key.Space -> ic.commitText(" ", 1)
+            is Key.Char -> {
+                assist.onOtherKey()
+                // Punctuation finishes a word: autocorrect it first.
+                val finishes = key.text.length == 1 && key.text[0] in WordEndingPunctuation
+                if (!(finishes && assist.finishWord(key.text))) ic.commitText(key.text, 1)
+            }
+            Key.Space -> {
+                assist.onOtherKey()
+                if (!assist.finishWord(" ")) ic.commitText(" ", 1)
+            }
             Key.Backspace -> {
+                if (assist.onBackspace()) return
                 if (!ic.getSelectedText(0).isNullOrEmpty()) {
                     ic.commitText("", 1)
                 } else {
@@ -390,10 +466,14 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                     }
                 }
             }
-            Key.Enter -> when (enterAction) {
+            Key.Enter -> {
+                assist.onOtherKey()
+                assist.finishWord("")
+                when (enterAction) {
                 EditorInfo.IME_ACTION_NONE, EditorInfo.IME_ACTION_UNSPECIFIED ->
                     sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-                else -> ic.performEditorAction(enterAction)
+                    else -> ic.performEditorAction(enterAction)
+                }
             }
         }
     }

@@ -89,8 +89,8 @@ fun KeyPreviewBubble(state: KeyPreviewState) {
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 },
             shape = RoundedCornerShape(18.dp),
-            color = if (preview.alternate) colors.primary else colors.surfaceContainerHighest,
-            contentColor = if (preview.alternate) colors.onPrimary else colors.onSurface,
+            color = if (preview.alternate) colors.primary else LocalStyleSheet.current.color("preview.background") ?: colors.surfaceContainerHighest,
+            contentColor = if (preview.alternate) colors.onPrimary else LocalStyleSheet.current.color("preview.foreground") ?: colors.onSurface,
             shadowElevation = 4.dp,
         ) {
             AnimatedContent(

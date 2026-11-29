@@ -78,6 +78,7 @@ fun rememberKeyTouchModifier(
     val haptics = LocalKeyHaptics.current
     val previews = LocalKeyPreview.current
     val showPressPreview = LocalShowPressPreview.current
+    val longPressMs by rememberUpdatedState(LocalKeyAppearance.current.longPressMs)
     val container = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val currentWord by rememberUpdatedState(wordSoFar)
     val currentObserver by rememberUpdatedState(observer)
@@ -165,7 +166,7 @@ fun rememberKeyTouchModifier(
                             }
                         }
                         entry.onLongPress != null -> a.job = launch {
-                            delay(viewConfiguration.longPressTimeoutMillis)
+                            delay(longPressMs)
                             a.longFired = true
                             val alt = entry.longPressPreview
                             if (alt != null && rootBounds != null) {

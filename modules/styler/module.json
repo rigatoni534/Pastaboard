@@ -1,0 +1,346 @@
+{
+  "id": "styler",
+  "name": "Styler",
+  "creator": "rigatoni534",
+  "version": "1.1.0",
+  "description": "Restyle every part of your keyboard: background, key colors, special keys, borders, corners, shadows, fonts, spacing, press animation, toolbar and popups, down to individual keys. Leave a color empty to follow your theme.",
+  "icon": "M240,840Q195,840 151,818Q107,796 80,760Q106,760 133,739.5Q160,719 160,680Q160,630 195,595Q230,560 280,560Q330,560 365,595Q400,630 400,680Q400,746 353,793Q306,840 240,840ZM240,760Q273,760 296.5,736.5Q320,713 320,680Q320,663 308.5,651.5Q297,640 280,640Q263,640 251.5,651.5Q240,663 240,680Q240,703 234.5,722Q229,741 220,758Q225,760 230,760Q235,760 240,760ZM470,600L360,490L718,132Q729,121 745.5,120.5Q762,120 774,132L828,186Q840,198 840,214Q840,230 828,242L470,600ZM280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Q280,680 280,680Z",
+  "supports": {
+    "min": "0.4.1",
+    "max": ""
+  },
+  "api": 1,
+  "entry": "com.rigatoni534.pastaboard.modules.styler.StylerModule",
+  "actions": [],
+  "settings": [
+    {
+      "key": "s_colors",
+      "title": "Colors",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "themeColor",
+      "title": "Keyboard color theme",
+      "type": "color",
+      "default": "",
+      "description": "Recolors everything you haven't styled below: suggestions, emoji, panels, popups and the shift key"
+    },
+    {
+      "key": "keyboardBackground",
+      "title": "Keyboard background",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "keyBackground",
+      "title": "Key color",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "keyForeground",
+      "title": "Key text",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "keyPressed",
+      "title": "Pressed key",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "specialBackground",
+      "title": "Special keys",
+      "type": "color",
+      "default": "",
+      "description": "Shift, backspace, ?123 and punctuation"
+    },
+    {
+      "key": "specialForeground",
+      "title": "Special key text",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "accentBackground",
+      "title": "Enter key",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "accentForeground",
+      "title": "Enter key icon",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "hintColor",
+      "title": "Hint characters",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "s_shape",
+      "title": "Shape",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "customShape",
+      "title": "Custom shape",
+      "type": "toggle",
+      "default": "false",
+      "description": ""
+    },
+    {
+      "key": "corner",
+      "title": "Corner radius",
+      "type": "slider",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "default": "8",
+      "unit": "dp"
+    },
+    {
+      "key": "pressedCorner",
+      "title": "Corner radius when pressed",
+      "type": "slider",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "default": "4",
+      "unit": "dp"
+    },
+    {
+      "key": "borderWidth",
+      "title": "Border",
+      "type": "slider",
+      "min": 0,
+      "max": 4,
+      "step": 0.5,
+      "default": "0",
+      "unit": "dp"
+    },
+    {
+      "key": "borderColor",
+      "title": "Border color",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "shadow",
+      "title": "Shadow",
+      "type": "slider",
+      "min": 0,
+      "max": 8,
+      "step": 1,
+      "default": "0",
+      "unit": "dp"
+    },
+    {
+      "key": "s_font",
+      "title": "Font",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "customFont",
+      "title": "Custom font",
+      "type": "toggle",
+      "default": "false",
+      "description": ""
+    },
+    {
+      "key": "font",
+      "title": "Font",
+      "type": "font",
+      "default": "",
+      "description": "Any Google Fonts family, e.g. Lexend. Empty = your keyboard font."
+    },
+    {
+      "key": "fontSize",
+      "title": "Letter size",
+      "type": "slider",
+      "min": 14,
+      "max": 34,
+      "step": 1,
+      "default": "24",
+      "unit": "sp"
+    },
+    {
+      "key": "fontWeight",
+      "title": "Weight",
+      "type": "choice",
+      "default": "Regular",
+      "options": [
+        "Light",
+        "Regular",
+        "Medium",
+        "Bold",
+        "Black"
+      ]
+    },
+    {
+      "key": "hintSize",
+      "title": "Hint size",
+      "type": "slider",
+      "min": 6,
+      "max": 16,
+      "step": 1,
+      "default": "10",
+      "unit": "sp"
+    },
+    {
+      "key": "showHints",
+      "title": "Show hint characters",
+      "type": "toggle",
+      "default": "true",
+      "description": ""
+    },
+    {
+      "key": "s_spacing",
+      "title": "Spacing",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "customSpacing",
+      "title": "Custom spacing",
+      "type": "toggle",
+      "default": "false",
+      "description": ""
+    },
+    {
+      "key": "keyGap",
+      "title": "Space between keys",
+      "type": "slider",
+      "min": 0,
+      "max": 16,
+      "step": 1,
+      "default": "6",
+      "unit": "dp"
+    },
+    {
+      "key": "rowGap",
+      "title": "Space between rows",
+      "type": "slider",
+      "min": 0,
+      "max": 24,
+      "step": 1,
+      "default": "11",
+      "unit": "dp"
+    },
+    {
+      "key": "s_motion",
+      "title": "Press animation",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "customAnimation",
+      "title": "Custom animation",
+      "type": "toggle",
+      "default": "false",
+      "description": ""
+    },
+    {
+      "key": "pressScale",
+      "title": "Squish",
+      "type": "slider",
+      "min": 0.5,
+      "max": 1.1,
+      "step": 0.05,
+      "default": "0.9",
+      "unit": ""
+    },
+    {
+      "key": "pressRotation",
+      "title": "Tilt",
+      "type": "slider",
+      "min": -20,
+      "max": 20,
+      "step": 1,
+      "default": "0",
+      "unit": "\u00b0"
+    },
+    {
+      "key": "bounciness",
+      "title": "Bounciness",
+      "type": "slider",
+      "min": 0,
+      "max": 0.9,
+      "step": 0.05,
+      "default": "0.4",
+      "unit": ""
+    },
+    {
+      "key": "speed",
+      "title": "Speed",
+      "type": "slider",
+      "min": 0.1,
+      "max": 2,
+      "step": 0.1,
+      "default": "0.6",
+      "unit": ""
+    },
+    {
+      "key": "s_toolbar",
+      "title": "Toolbar and popups",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "toolbarBackground",
+      "title": "Toolbar background",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "toolbarIcon",
+      "title": "Toolbar icons",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "previewBackground",
+      "title": "Key popup",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "previewForeground",
+      "title": "Key popup text",
+      "type": "color",
+      "default": "",
+      "description": ""
+    },
+    {
+      "key": "s_keys",
+      "title": "Individual keys",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "perKey",
+      "title": "Per-key styles",
+      "type": "text",
+      "default": "",
+      "description": "One key per line: key: background, text color, font, label. Use - to skip. e.g. q: #E91E63, #FFFFFF, Lobster  or  space: -, -, -, pasta"
+    }
+  ]
+}

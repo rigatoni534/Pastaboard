@@ -16,3 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Pastaboard"
 include(":app")
+include(":module-api")
+include(":modules:share-pastaboard")
+include(":modules:styler")
+include(":modules:styler-advanced")

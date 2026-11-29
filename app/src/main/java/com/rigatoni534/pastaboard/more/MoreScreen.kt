@@ -58,6 +58,11 @@ import com.rigatoni534.pastaboard.settings.GroupPosition
 import com.rigatoni534.pastaboard.settings.SectionHeader
 import com.rigatoni534.pastaboard.settings.SettingSubtitle
 import com.rigatoni534.pastaboard.settings.SettingTitle
+import com.rigatoni534.pastaboard.update.ReleaseNotes
+import com.rigatoni534.pastaboard.update.UpdateCard
+import com.rigatoni534.pastaboard.update.WhatsNewDialog
+import com.rigatoni534.pastaboard.update.releaseNoteFor
+import androidx.compose.foundation.layout.height
 
 const val RepoUrl = "https://github.com/rigatoni534/Pastaboard"
 
@@ -141,6 +146,19 @@ fun MoreScreen(onRunSetup: () -> Unit) {
                         }
                     }
                 }
+            }
+
+            item { SectionHeader("Updates") }
+            item { UpdateCard(version) }
+            item { Spacer(Modifier.height(2.dp)) }
+            item {
+                var showNotes by rememberSaveable { mutableStateOf(false) }
+                Group(position = GroupPosition.Single, onClick = { showNotes = true }) {
+                    SettingTitle(R.drawable.ms_celebration, "What's new")
+                    SettingSubtitle("See what changed in this version")
+                }
+                val note = releaseNoteFor(version) ?: ReleaseNotes.first()
+                if (showNotes) WhatsNewDialog(note) { showNotes = false }
             }
 
             item { SectionHeader("Help") }

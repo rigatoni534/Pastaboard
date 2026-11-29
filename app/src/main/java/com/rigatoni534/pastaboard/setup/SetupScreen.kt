@@ -210,7 +210,7 @@ private fun StepDots(current: Int, count: Int) {
             val width by animateDpAsState(if (i == current) 28.dp else 8.dp, motion.defaultSpatialSpec(), label = "dot")
             Box(
                 Modifier
-                    .width(width)
+                    .width(width.coerceAtLeast(0.dp))
                     .height(8.dp)
                     .clip(CircleShape)
                     .background(

@@ -127,6 +127,9 @@ object TouchModel {
         return -0.5f * maha - 0.5f * ln(det)
     }
 
+    /** How well a tap at [point] fits [key] (log-likelihood; higher = more likely). Used by autocorrect. */
+    fun tapScore(point: Offset, key: KeyGeom): Float = logLikelihood(estimate(key.key), offset(point, key.rect))
+
     /**
      * Picks the intended key among [candidates] for a tap at [point].
      * [wordSoFar] enables the letter model (null for symbols, passwords, etc.).

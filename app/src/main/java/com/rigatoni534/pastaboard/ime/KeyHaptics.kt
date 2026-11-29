@@ -1,6 +1,7 @@
 package com.rigatoni534.pastaboard.ime
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -17,10 +18,17 @@ class KeyHaptics(context: Context) {
             context.getSystemService(Vibrator::class.java)
         }
 
+    private val audio = context.getSystemService(AudioManager::class.java)
+
+    /** Key click volume, 0 = silent. */
+    @Volatile var soundVolume: Float = 0f
     @Volatile var intensity: Float = 0.5f
     @Volatile var durationMs: Int = 12
 
-    fun tap() = vibrate(intensity, durationMs)
+    fun tap() {
+        vibrate(intensity, durationMs)
+        if (soundVolume > 0f) audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, soundVolume)
+    }
 
     fun longPress() = vibrate((intensity * 1.3f).coerceAtMost(1f), (durationMs * 1.6f).toInt())
 

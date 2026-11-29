@@ -50,15 +50,19 @@ import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.ime.tools.ClipboardPanel
 import com.rigatoni534.pastaboard.ime.tools.ClipboardStore
 import com.rigatoni534.pastaboard.ime.tools.MenuPanel
+import com.rigatoni534.pastaboard.ime.tools.SuggestionStrip
 import com.rigatoni534.pastaboard.ime.tools.ThemePanel
 import com.rigatoni534.pastaboard.ime.tools.TranslateBar
 import com.rigatoni534.pastaboard.ime.tools.Tool
+import com.rigatoni534.pastaboard.ime.tools.ToolbarItem
+import com.rigatoni534.pastaboard.ime.tools.asItem
 import com.rigatoni534.pastaboard.ime.tools.Toolbar
 import com.rigatoni534.pastaboard.ime.tools.ToolbarHeight
 import com.rigatoni534.pastaboard.ime.tools.VoicePanel
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.MaxHeightScale
 import com.rigatoni534.pastaboard.settings.MinHeightScale
+import com.rigatoni534.pastaboard.text.Suggestions
 import kotlin.math.roundToInt
 
 /** What the keyboard asks its host (the IME service) to do. */
@@ -79,6 +83,8 @@ interface KeyboardActions {
     fun openSettings()
     fun requestMicPermission()
     fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings)
+    /** Runs a toolbar action added by a module. */
+    fun runModuleAction(id: String)
     /** Window-space bounds of the floating keyboard, or null when docked. */
     fun onFloatingBounds(bounds: Rect?)
 }
@@ -106,6 +112,15 @@ fun KeyboardRoot(
     textVersion: Int,
     /** Number-only field: dialer numpad instead of letters. */
     numpad: NumpadMode?,
+    /** Suggestions for the word being typed (shown in the toolbar), or null. */
+    suggestions: Suggestions?,
+    onPickSuggestion: (String) -> Unit,
+    /** Sentence start: shift turns on by itself. */
+    autoCaps: Boolean,
+    /** Toolbar actions added by enabled modules. */
+    moduleItems: List<ToolbarItem>,
+    /** Style properties from modules like Styler. */
+    style: StyleSheet,
     actions: KeyboardActions,
 ) {
     val previewState = remember { KeyPreviewState() }
@@ -126,6 +141,18 @@ fun KeyboardRoot(
         }
     }
 
+    fun itemFor(id: String): ToolbarItem? = Tool.byId(id)?.asItem() ?: moduleItems.firstOrNull { it.id == id }
+
+    fun runItem(item: ToolbarItem) {
+        val tool = item.builtin
+        if (tool != null) {
+            runTool(tool)
+        } else {
+            panel = Panel.None
+            actions.runModuleAction(item.id)
+        }
+    }
+
     val keyboard: @Composable (floating: Boolean) -> Unit = { floating ->
         val resizing = panel == Panel.Open(Tool.Resize)
         val translating = panel == Panel.Open(Tool.Translate)
@@ -136,6 +163,8 @@ fun KeyboardRoot(
             observer = observer,
             bottomInsets = !floating,
             numpad = numpad,
+            autoCaps = autoCaps,
+            panelKey = panel,
             topBar = { emojiTabs ->
                 Column {
                     if (floating) FloatingHandle(onDock = { actions.updateSettings { it.copy(floating = false) } })
@@ -165,16 +194,22 @@ fun KeyboardRoot(
                                 onDone = { panel = Panel.None },
                             )
                         })
-                        panel == Panel.None -> emojiTabs
+                        panel == Panel.None && emojiTabs != null -> emojiTabs
+                        panel == Panel.None && suggestions != null && numpad == null -> ({
+                            SuggestionStrip(suggestions, onPickSuggestion)
+                        })
                         else -> null
                     }
                     Toolbar(
-                        tools = settings.toolbar.mapNotNull(Tool::byId),
-                        omni = Tool.byId(settings.omniTool),
+                        tools = settings.toolbar.mapNotNull(::itemFor),
+                        omni = itemFor(settings.omniTool),
                         menuOpen = panel == Panel.Menu,
-                        isActive = { t -> panel == Panel.Open(t) || (t == Tool.Floating && settings.floating) },
+                        isActive = { item ->
+                            val t = item.builtin
+                            t != null && (panel == Panel.Open(t) || (t == Tool.Floating && settings.floating))
+                        },
                         onMenu = { panel = if (panel == Panel.Menu) Panel.None else Panel.Menu },
-                        onTool = ::runTool,
+                        onTool = ::runItem,
                         center = center,
                     )
                 }
@@ -183,9 +218,10 @@ fun KeyboardRoot(
                 Panel.None -> null
                 Panel.Menu -> { _ ->
                     MenuPanel(
+                        all = Tool.entries.map { it.asItem() } + moduleItems,
                         pinned = settings.toolbar,
                         omni = settings.omniTool,
-                        onRun = ::runTool,
+                        onRun = ::runItem,
                         onToolbarChange = { list -> actions.updateSettings { it.copy(toolbar = list) } },
                         onOmniChange = { id -> actions.updateSettings { it.copy(omniTool = id) } },
                     )
@@ -214,6 +250,13 @@ fun KeyboardRoot(
         LocalKeyHaptics provides haptics,
         LocalShowPressPreview provides settings.keyPopup,
         LocalKeyScale provides scale,
+        LocalStyleSheet provides style,
+        LocalKeyAppearance provides KeyAppearance(
+            shape = settings.keyShape,
+            hints = settings.keyHints,
+            numberRow = settings.numberRow,
+            longPressMs = settings.longPressMs.toLong(),
+        ),
     ) {
         if (settings.floating) {
             FloatingKeyboard(settings, actions) { keyboard(true) }
@@ -338,7 +381,7 @@ private fun FloatingKeyboard(
         Box(Modifier.fillMaxWidth().height(with(density) { maxH.toDp() })) {
             Surface(
                 shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer,
                 shadowElevation = 12.dp,
                 modifier = Modifier
                     .offset { IntOffset(x.coerceAtLeast(0f).roundToInt(), y.coerceAtLeast(0f).roundToInt()) }

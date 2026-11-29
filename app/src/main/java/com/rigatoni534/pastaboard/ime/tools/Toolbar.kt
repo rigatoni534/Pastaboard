@@ -3,6 +3,7 @@
 package com.rigatoni534.pastaboard.ime.tools
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -55,7 +57,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.ime.LocalKeyHaptics
+import com.rigatoni534.pastaboard.ime.LocalStyleSheet
 import com.rigatoni534.pastaboard.settings.MaxToolbarItems
+import com.rigatoni534.pastaboard.ui.theme.LocalUltraExpressive
 
 val ToolbarHeight = 46.dp
 
@@ -66,17 +70,22 @@ val ToolbarHeight = 46.dp
  */
 @Composable
 fun Toolbar(
-    tools: List<Tool>,
-    omni: Tool?,
+    tools: List<ToolbarItem>,
+    omni: ToolbarItem?,
     menuOpen: Boolean,
-    isActive: (Tool) -> Boolean,
+    isActive: (ToolbarItem) -> Boolean,
     onMenu: () -> Unit,
-    onTool: (Tool) -> Unit,
+    onTool: (ToolbarItem) -> Unit,
     /** Replaces the menu + tools (but not the Omni slot) when set. */
     center: (@Composable () -> Unit)? = null,
 ) {
+    val toolbarBg = LocalStyleSheet.current.color("toolbar.background")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = ToolbarHeight).padding(horizontal = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(if (toolbarBg != null) Modifier.background(toolbarBg) else Modifier)
+            .heightIn(min = ToolbarHeight)
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
@@ -85,17 +94,15 @@ fun Toolbar(
             } else {
                 Row(Modifier.fillMaxWidth().height(ToolbarHeight), verticalAlignment = Alignment.CenterVertically) {
                     ToolbarButton(
-                        icon = if (menuOpen) R.drawable.ms_close else R.drawable.ms_apps,
-                        iconFilled = if (menuOpen) R.drawable.ms_close_fill else R.drawable.ms_apps_fill,
+                        painter = painterResource(if (menuOpen) R.drawable.ms_close_fill else R.drawable.ms_apps),
                         description = if (menuOpen) "Close menu" else "Tools",
                         active = menuOpen,
                         modifier = Modifier.weight(1f),
                         onClick = onMenu,
                     )
-                    tools.filter { it != omni }.forEach { tool ->
+                    tools.filter { it.id != omni?.id }.forEach { tool ->
                         ToolbarButton(
-                            icon = tool.icon,
-                            iconFilled = tool.iconFilled,
+                            painter = tool.painter(isActive(tool)),
                             description = tool.label,
                             active = isActive(tool),
                             modifier = Modifier.weight(1f),
@@ -106,8 +113,7 @@ fun Toolbar(
         }
         if (omni != null) {
             ToolbarButton(
-                icon = omni.icon,
-                iconFilled = omni.iconFilled,
+                painter = omni.painter(isActive(omni)),
                 description = omni.label,
                 active = isActive(omni),
                 modifier = Modifier.width(52.dp).height(ToolbarHeight),
@@ -118,8 +124,7 @@ fun Toolbar(
 
 @Composable
 private fun ToolbarButton(
-    icon: Int,
-    iconFilled: Int,
+    painter: Painter,
     description: String,
     active: Boolean,
     modifier: Modifier,
@@ -127,18 +132,27 @@ private fun ToolbarButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalKeyHaptics.current
+    val sheet = LocalStyleSheet.current
     val bg by animateColorAsState(
-        if (active) colors.secondaryContainer else Color.Transparent,
+        if (active) sheet.color("toolbar.active") ?: colors.secondaryContainer else Color.Transparent,
         MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "toolBg",
     )
-    val scale by animateFloatAsState(if (active) 1.08f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "toolScale")
+    val ultra = LocalUltraExpressive.current
+    val scale by animateFloatAsState(if (active) (if (ultra) 1.15f else 1.08f) else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "toolScale")
+    // Active buttons morph from a circle to a rounded square (Expressive toggle shape).
+    val corner by animateDpAsState(if (active) 12.dp else 20.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "toolCorner")
+    val tilt by animateFloatAsState(if (active && ultra) -8f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "toolTilt")
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .size(40.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .clip(CircleShape)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = tilt
+                }
+                .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                 .background(bg)
                 .combinedClickable(
                     interactionSource = null,
@@ -151,9 +165,9 @@ private fun ToolbarButton(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painterResource(if (active) iconFilled else icon),
+                painter,
                 contentDescription = description,
-                tint = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                tint = sheet.color("toolbar.icon") ?: if (active) colors.onSecondaryContainer else colors.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -166,14 +180,16 @@ private fun ToolbarButton(
  */
 @Composable
 fun MenuPanel(
+    /** Every available item: built-in tools plus actions from enabled modules. */
+    all: List<ToolbarItem>,
     pinned: List<String>,
     omni: String,
-    onRun: (Tool) -> Unit,
+    onRun: (ToolbarItem) -> Unit,
     onToolbarChange: (List<String>) -> Unit,
     onOmniChange: (String) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
-    val pinnedTools = pinned.mapNotNull(Tool::byId)
+    val pinnedTools = pinned.mapNotNull { id -> all.firstOrNull { it.id == id } }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +211,7 @@ fun MenuPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
             )
-            ReorderStrip(pinnedTools) { onToolbarChange(it.map(Tool::id)) }
+            ReorderStrip(pinnedTools) { onToolbarChange(it.map(ToolbarItem::id)) }
             Text(
                 "Right slot (always visible)",
                 style = MaterialTheme.typography.labelMedium,
@@ -203,19 +219,19 @@ fun MenuPanel(
                 modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-                items(Tool.entries) { tool ->
+                items(all) { tool ->
                     FilterChip(
                         selected = tool.id == omni,
                         onClick = { onOmniChange(tool.id) },
                         label = { Text(tool.label) },
-                        leadingIcon = { Icon(painterResource(tool.icon), null, Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(tool.painter(false), null, Modifier.size(18.dp)) },
                     )
                 }
             }
             Spacer(Modifier.height(4.dp))
         }
         LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f)) {
-            items(Tool.entries) { tool ->
+            items(all) { tool ->
                 val isPinned = tool.id in pinned || tool.id == omni
                 ToolTile(
                     tool = tool,
@@ -238,7 +254,7 @@ fun MenuPanel(
 }
 
 @Composable
-private fun ToolTile(tool: Tool, badge: Int?, highlighted: Boolean, onClick: () -> Unit) {
+private fun ToolTile(tool: ToolbarItem, badge: Int?, highlighted: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -257,7 +273,7 @@ private fun ToolTile(tool: Tool, badge: Int?, highlighted: Boolean, onClick: () 
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(if (highlighted) tool.iconFilled else tool.icon),
+                    tool.painter(highlighted),
                     null,
                     tint = if (highlighted) colors.onPrimaryContainer else colors.onSurface,
                 )
@@ -288,9 +304,9 @@ private fun ToolTile(tool: Tool, badge: Int?, highlighted: Boolean, onClick: () 
 
 /** The pinned tools in order; long-press one and drag sideways to move it. */
 @Composable
-private fun ReorderStrip(tools: List<Tool>, onReorder: (List<Tool>) -> Unit) {
+private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>) -> Unit) {
     var order by remember(tools) { mutableStateOf(tools) }
-    var dragging by remember { mutableStateOf<Tool?>(null) }
+    var dragging by remember { mutableStateOf<ToolbarItem?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     val colors = MaterialTheme.colorScheme
     val haptics = LocalKeyHaptics.current
@@ -369,7 +385,7 @@ private fun ReorderStrip(tools: List<Tool>, onReorder: (List<Tool>) -> Unit) {
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            painterResource(tool.iconFilled),
+                            tool.painter(true),
                             tool.label,
                             tint = if (isDragging) colors.onPrimary else colors.onSecondaryContainer,
                             modifier = Modifier.size(22.dp),

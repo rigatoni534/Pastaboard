@@ -34,7 +34,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import android.content.pm.PackageInstaller
+import androidx.compose.runtime.LaunchedEffect
 import com.rigatoni534.pastaboard.home.HomeScreen
+import com.rigatoni534.pastaboard.update.Updater
+import com.rigatoni534.pastaboard.update.WhatsNewDialog
+import com.rigatoni534.pastaboard.update.releaseNoteFor
+import com.rigatoni534.pastaboard.modules.ModuleStore
+import com.rigatoni534.pastaboard.modules.ModulesScreen
+import com.rigatoni534.pastaboard.ui.predictiveBackPreview
 import com.rigatoni534.pastaboard.more.MoreScreen
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.SettingsRepository
@@ -49,6 +60,7 @@ import kotlinx.coroutines.launch
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
     Home("Home", R.drawable.ms_home, R.drawable.ms_home_fill),
     Settings("Settings", R.drawable.ms_tune, R.drawable.ms_tune_fill),
+    Modules("Modules", R.drawable.ms_extension, R.drawable.ms_extension_fill),
     Train("Train", R.drawable.ms_model_training, R.drawable.ms_model_training_fill),
     More("More", R.drawable.ms_more_horiz, R.drawable.ms_more_horiz_fill),
 }
@@ -69,6 +81,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         TouchModel.init(this)
+        ModuleStore.init(this)
         handleIntent(intent)
         val settingsFlow = SettingsRepository.flow(applicationContext)
         setContent {
@@ -99,6 +112,7 @@ class MainActivity : ComponentActivity() {
                             )
                         } else {
                             MainTabs(current, ::change)
+                            WhatsNewOnUpdate()
                         }
                     }
                 }
@@ -111,8 +125,42 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
-    /** The keyboard opens us with [EXTRA_REQUEST_MIC] when voice typing needs permission. */
+    /** Shows the release notes once, the first time the app opens after an update. */
+    @Composable
+    private fun WhatsNewOnUpdate() {
+        val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
+        val current = ModuleStore.appVersion
+        var note by remember {
+            mutableStateOf(
+                if (prefs.getString("last_seen_version", null) != current) releaseNoteFor(current) else null,
+            )
+        }
+        LaunchedEffect(Unit) { if (note == null) prefs.edit().putString("last_seen_version", current).apply() }
+        note?.let {
+            WhatsNewDialog(it) {
+                prefs.edit().putString("last_seen_version", current).apply()
+                note = null
+            }
+        }
+    }
+
+    /** Package installer callbacks (updates) and the keyboard's microphone permission request. */
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == Updater.ActionInstallStatus) {
+            when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    @Suppress("DEPRECATION")
+                    (intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))?.let { startActivity(it) }
+                }
+                PackageInstaller.STATUS_SUCCESS -> Unit
+                else -> Toast.makeText(
+                    this,
+                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "The update didn't install",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+            return
+        }
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) {
             intent.removeExtra(EXTRA_REQUEST_MIC)
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -143,7 +191,22 @@ class MainActivity : ComponentActivity() {
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
-            Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+            // Predictive back: on any tab but Home, swiping back previews returning to Home.
+            var backProgress by remember { mutableFloatStateOf(0f) }
+            PredictiveBackHandler(enabled = tab != Tab.Home) { progress ->
+                try {
+                    progress.collect { backProgress = it.progress }
+                    tab = Tab.Home
+                } finally {
+                    backProgress = 0f
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = padding.calculateBottomPadding())
+                    .predictiveBackPreview(backProgress),
+            ) {
                 AnimatedContent(
                     targetState = tab,
                     transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
@@ -163,6 +226,7 @@ class MainActivity : ComponentActivity() {
                             onOpenTrainer = { tab = Tab.Train },
                         )
                         Tab.Train -> TrainerScreen(keyPopup = settings.keyPopup)
+                        Tab.Modules -> ModulesScreen()
                         Tab.More -> MoreScreen(onRunSetup = { change { it.copy(onboarded = false) } })
                     }
                 }

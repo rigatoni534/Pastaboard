@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { System, Light, Dark }
 
+enum class KeyShape(val label: String) { Rounded("Rounded"), Pill("Pill"), Square("Square") }
+
 /** Subset of MaterialKolor palette styles that look good on a keyboard. */
 enum class ColorStyle(val label: String) {
     Expressive("Expressive"),
@@ -77,6 +79,25 @@ data class KeyboardSettings(
     /** Opt-in extra: on-device translation between English and [translateLanguage]. */
     val translateEnabled: Boolean = false,
     val translateLanguage: String = "es",
+    val autocorrect: Boolean = true,
+    val suggestions: Boolean = true,
+    val autoCapitalize: Boolean = true,
+    val doubleSpacePeriod: Boolean = true,
+    /** Experimental, opt-in: apostrophes, commas and question marks added for you. */
+    val autopunctuation: Boolean = false,
+    val keyShape: KeyShape = KeyShape.Rounded,
+    /** Show the long-press character in each key's corner. */
+    val keyHints: Boolean = true,
+    /** Always-visible row of numbers above the letters. */
+    val numberRow: Boolean = false,
+    /** How long to hold a key for its alternate character. */
+    val longPressMs: Int = 300,
+    /** Key click sound volume (0 = off). */
+    val keySound: Float = 0f,
+    /** Everything gets bouncier, bolder and shapier. */
+    val ultraExpressive: Boolean = false,
+    /** Secret: toggle Ultra Expressive 5 times quickly. Everything becomes far too expressive. */
+    val ultraMax: Boolean = false,
     val onboarded: Boolean = false,
 )
 
@@ -128,6 +149,18 @@ object SettingsRepository {
     private val OMNI = stringPreferencesKey("omni_tool")
     private val TRANSLATE = booleanPreferencesKey("translate_enabled")
     private val TRANSLATE_LANG = stringPreferencesKey("translate_language")
+    private val AUTOCORRECT = booleanPreferencesKey("autocorrect")
+    private val SUGGESTIONS = booleanPreferencesKey("suggestions")
+    private val AUTO_CAPS = booleanPreferencesKey("auto_capitalize")
+    private val DOUBLE_SPACE = booleanPreferencesKey("double_space_period")
+    private val AUTOPUNCT = booleanPreferencesKey("autopunctuation")
+    private val KEY_SHAPE = stringPreferencesKey("key_shape")
+    private val KEY_HINTS = booleanPreferencesKey("key_hints")
+    private val NUMBER_ROW = booleanPreferencesKey("number_row")
+    private val LONG_PRESS = intPreferencesKey("long_press_ms")
+    private val KEY_SOUND = floatPreferencesKey("key_sound")
+    private val ULTRA = booleanPreferencesKey("ultra_expressive")
+    private val ULTRA_MAX = booleanPreferencesKey("ultra_max")
 
     private fun read(p: Preferences): KeyboardSettings {
         val d = KeyboardSettings()
@@ -152,6 +185,18 @@ object SettingsRepository {
             omniTool = p[OMNI] ?: d.omniTool,
             translateEnabled = p[TRANSLATE] ?: d.translateEnabled,
             translateLanguage = p[TRANSLATE_LANG] ?: d.translateLanguage,
+            autocorrect = p[AUTOCORRECT] ?: d.autocorrect,
+            suggestions = p[SUGGESTIONS] ?: d.suggestions,
+            autoCapitalize = p[AUTO_CAPS] ?: d.autoCapitalize,
+            doubleSpacePeriod = p[DOUBLE_SPACE] ?: d.doubleSpacePeriod,
+            autopunctuation = p[AUTOPUNCT] ?: d.autopunctuation,
+            keyShape = p[KEY_SHAPE]?.let { runCatching { KeyShape.valueOf(it) }.getOrNull() } ?: d.keyShape,
+            keyHints = p[KEY_HINTS] ?: d.keyHints,
+            numberRow = p[NUMBER_ROW] ?: d.numberRow,
+            longPressMs = p[LONG_PRESS] ?: d.longPressMs,
+            keySound = p[KEY_SOUND] ?: d.keySound,
+            ultraExpressive = p[ULTRA] ?: d.ultraExpressive,
+            ultraMax = p[ULTRA_MAX] ?: d.ultraMax,
             onboarded = p[ONBOARDED] ?: d.onboarded,
         )
     }
@@ -184,6 +229,18 @@ object SettingsRepository {
             p[OMNI] = new.omniTool
             p[TRANSLATE] = new.translateEnabled
             p[TRANSLATE_LANG] = new.translateLanguage
+            p[AUTOCORRECT] = new.autocorrect
+            p[SUGGESTIONS] = new.suggestions
+            p[AUTO_CAPS] = new.autoCapitalize
+            p[DOUBLE_SPACE] = new.doubleSpacePeriod
+            p[AUTOPUNCT] = new.autopunctuation
+            p[KEY_SHAPE] = new.keyShape.name
+            p[KEY_HINTS] = new.keyHints
+            p[NUMBER_ROW] = new.numberRow
+            p[LONG_PRESS] = new.longPressMs
+            p[KEY_SOUND] = new.keySound
+            p[ULTRA] = new.ultraExpressive
+            p[ULTRA_MAX] = new.ultraMax
             p[ONBOARDED] = new.onboarded
         }
     }
