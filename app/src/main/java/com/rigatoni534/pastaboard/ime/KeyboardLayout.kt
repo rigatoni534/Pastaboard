@@ -93,6 +93,8 @@ sealed interface Key {
     data object Backspace : Key
     data object Space : Key
     data object Enter : Key
+    /** Move the caret [steps] characters (negative = left); [select] extends the selection. */
+    data class MoveCursor(val steps: Int, val select: Boolean) : Key
 }
 
 // Measured from Gboard on a 1080px-wide, 450dpi screen.
@@ -350,9 +352,9 @@ internal fun KeyboardLayout(
                                 style = KeyStyle.Ghost,
                                 id = "emoji",
                             ) { page = Page.Emoji }
-                            SpaceKey(span(4f), id = "space") { onKey(Key.Space) }
+                            SpaceKey(span(4f), id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
                         } else {
-                            SpaceKey(span(5f) + KeyGap, id = "space") { onKey(Key.Space) }
+                            SpaceKey(span(5f) + KeyGap, id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
                         }
                         CharacterKey(CharKey("."), false, span(1f), ::type, KeyStyle.Secondary)
                         val (enterIcon, enterIconFilled) = enterIcons(enterAction)
@@ -445,8 +447,8 @@ private fun CharacterKey(
 }
 
 @Composable
-internal fun SpaceKey(width: Dp, id: String? = null, onTap: () -> Unit) {
-    KeyBase(width, KeyStyle.Normal, id = id, onTap = onTap) {}
+internal fun SpaceKey(width: Dp, id: String? = null, onSwipe: ((Int) -> Unit)? = null, onTap: () -> Unit) {
+    KeyBase(width, KeyStyle.Normal, id = id, onSwipe = onSwipe, onTap = onTap) {}
 }
 
 @Composable
@@ -509,13 +511,14 @@ internal fun KeyBase(
     onLongPress: (() -> Unit)? = null,
     pressPreview: String? = null,
     longPressPreview: String? = null,
+    onSwipe: ((Int) -> Unit)? = null,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
 ) {
     val registry = LocalKeyRegistry.current
     if (registry != null && id != null) {
         RegisteredKey(
             registry, id, modelKey, width, style, pill, repeat,
-            onTap, onLongPress, pressPreview, longPressPreview, content,
+            onTap, onLongPress, pressPreview, longPressPreview, onSwipe, content,
         )
         return
     }
@@ -710,9 +713,11 @@ private fun RegisteredKey(
     onLongPress: (() -> Unit)?,
     pressPreview: String?,
     longPressPreview: String?,
+    onSwipe: ((Int) -> Unit)?,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
 ) {
     val entry = remember(registry, id) { KeyRegistry.Entry(id) }
+    entry.onSwipe = onSwipe
     entry.modelKey = modelKey
     entry.onTap = onTap
     entry.onLongPress = onLongPress

@@ -5,6 +5,19 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.5.0",
+        "Modules grow up",
+        listOf(
+            "8 new verified modules: Text Expander, Date & Time, Case Converter, Calculator, Word Counter, Kaomoji, Fancy Text and Define",
+            "Search modules, update them, or install any older version",
+            "Module settings open full screen, and you choose what each module may do",
+            "Swipe the space bar to move the cursor (with caps lock on, to select)",
+            "New copies and screenshots pop up in the toolbar",
+            "A new Home with daily typing stats, your modules and quick settings you pick",
+            "Update alerts when you open the app, and a keyboard tour after setup",
+        ),
+    ),
+    ReleaseNote(
         "0.4.1",
         "Styler fixes",
         listOf(

@@ -7,6 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,7 +106,8 @@ private sealed interface UpdateState {
 fun UpdateCard(appVersion: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    // If the launch check already found an update, start there.
+    var state by remember { mutableStateOf<UpdateState>(UpdateNotice.release?.let { UpdateState.Available(it) } ?: UpdateState.Idle) }
     var progress by remember { mutableFloatStateOf(0f) }
 
     fun check() {
@@ -187,4 +195,61 @@ fun UpdateCard(appVersion: String) {
 
 private fun openPage(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Result of the update check that runs whenever the app opens. */
+object UpdateNotice {
+    var release by mutableStateOf<Release?>(null)
+        private set
+    var dismissed by mutableStateOf(false)
+    private var checked = false
+
+    fun checkOnce(scope: kotlinx.coroutines.CoroutineScope, appVersion: String) {
+        if (checked) return
+        checked = true
+        scope.launch {
+            runCatching { Updater.latest() }.getOrNull()
+                ?.takeIf { Updater.isNewer(it, appVersion) }
+                ?.let { release = it }
+        }
+    }
+}
+
+/** Slides down from the top when a newer version is out. */
+@Composable
+fun UpdateBanner(onUpdate: () -> Unit) {
+    val release = UpdateNotice.release
+    AnimatedVisibility(
+        visible = release != null && !UpdateNotice.dismissed,
+        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { -it } + fadeIn(),
+        exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { -it } + fadeOut(),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            shadowElevation = 8.dp,
+        ) {
+            Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(36.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ms_download), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("New update available", style = MaterialTheme.typography.titleSmallEmphasized)
+                    Text("Version ${release?.version ?: ""}", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = {
+                    UpdateNotice.dismissed = true
+                    onUpdate()
+                }) { Text("Update") }
+                IconButton(onClick = { UpdateNotice.dismissed = true }) {
+                    Icon(painterResource(R.drawable.ms_close), "Dismiss", Modifier.size(18.dp))
+                }
+            }
+        }
+    }
 }

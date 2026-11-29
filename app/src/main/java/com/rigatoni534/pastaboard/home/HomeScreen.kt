@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.rigatoni534.pastaboard.home
 
@@ -7,30 +7,38 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -38,11 +46,13 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +60,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.modules.ModuleStore
+import com.rigatoni534.pastaboard.settings.ExpressiveSwitch
 import com.rigatoni534.pastaboard.settings.Group
 import com.rigatoni534.pastaboard.settings.GroupPosition
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
@@ -58,11 +70,35 @@ import com.rigatoni534.pastaboard.settings.SettingSubtitle
 import com.rigatoni534.pastaboard.settings.SettingTitle
 import com.rigatoni534.pastaboard.settings.ThemeModeButtons
 import com.rigatoni534.pastaboard.setup.ImeStatus
+import com.rigatoni534.pastaboard.stats.DayStats
+import com.rigatoni534.pastaboard.stats.StatsSnapshot
 import com.rigatoni534.pastaboard.stats.TypingStats
 import com.rigatoni534.pastaboard.stats.rememberTypingStats
 import java.text.NumberFormat
+import java.time.format.TextStyle
+import java.util.Locale
 
-/** Home: keyboard status, opt-in typing stats, and the settings people change most. */
+/** Quick settings you can put on Home. */
+private enum class QuickSetting(val id: String, val label: String, @param:DrawableRes val icon: Int) {
+    Theme("theme", "Theme", R.drawable.ms_dark_mode),
+    Popup("popup", "Popup on key press", R.drawable.ms_chat_bubble),
+    Autocorrect("autocorrect", "Autocorrect", R.drawable.ms_spellcheck),
+    Suggestions("suggestions", "Suggestions", R.drawable.ms_notes),
+    Learn("learn", "Learn from my typing", R.drawable.ms_touch_app),
+    NumberRow("numberRow", "Number row", R.drawable.ms_dialpad),
+    Ultra("ultra", "Ultra Expressive", R.drawable.ms_auto_awesome),
+    Trainer("trainer", "Touch trainer", R.drawable.ms_model_training),
+    ;
+
+    companion object {
+        fun byId(id: String) = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * Home: floating shapes in the background, keyboard status, today's typing and the week, your
+ * modules, and the quick settings you pick.
+ */
 @Composable
 fun HomeScreen(
     settings: KeyboardSettings,
@@ -70,141 +106,289 @@ fun HomeScreen(
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
     onSetup: () -> Unit,
     onOpenTrainer: () -> Unit,
+    onOpenModules: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text("Pastaboard") },
-                subtitle = { Text(if (status.enabled && status.selected) "Your keyboard is ready" else "Almost set up") },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            if (!status.enabled || !status.selected) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    ) {
-                        Column(Modifier.padding(20.dp)) {
-                            Text("Pastaboard isn't your keyboard yet", style = MaterialTheme.typography.titleMediumEmphasized)
-                            Text(
-                                if (!status.enabled) "Turn it on in your keyboard list to start typing."
-                                else "Pick Pastaboard from the keyboard chooser.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                            )
-                            Button(onClick = onSetup) { Text("Finish setup") }
-                        }
-                    }
-                }
-            }
-
-            item { SectionHeader("Your typing") }
-            item {
-                if (settings.statsEnabled) {
-                    StatsTiles()
-                } else {
-                    Group(position = GroupPosition.Single, onClick = { onChange { it.copy(statsEnabled = true) } }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                SettingTitle(R.drawable.ms_bar_chart, "Typing stats")
-                                SettingSubtitle("See how many words and letters you type and how long you spend typing. Only counts are saved, on this phone.")
-                            }
-                            Switch(checked = false, onCheckedChange = { onChange { s -> s.copy(statsEnabled = true) } })
-                        }
-                    }
-                }
-            }
-
-            item { SectionHeader("Quick settings") }
-            item {
-                Group(position = GroupPosition.First) {
-                    SettingTitle(R.drawable.ms_dark_mode, "Theme")
-                    Spacer(Modifier.height(12.dp))
-                    ThemeModeButtons(settings.themeMode) { mode -> onChange { it.copy(themeMode = mode) } }
-                }
-            }
-            item {
-                QuickSwitch(
-                    icon = R.drawable.ms_chat_bubble,
-                    title = "Popup on key press",
-                    checked = settings.keyPopup,
-                    position = GroupPosition.Middle,
-                ) { v -> onChange { it.copy(keyPopup = v) } }
-            }
-            item {
-                QuickSwitch(
-                    icon = R.drawable.ms_touch_app,
-                    title = "Learn from my typing",
-                    checked = settings.learnFromTyping,
-                    position = GroupPosition.Middle,
-                ) { v -> onChange { it.copy(learnFromTyping = v) } }
-            }
-            item {
-                Group(position = GroupPosition.Last, onClick = onOpenTrainer) {
-                    SettingTitle(R.drawable.ms_model_training, "Touch trainer")
-                    SettingSubtitle("Tune your hitboxes in a minute")
-                }
-            }
-
-            item {
-                var text by rememberSaveable { mutableStateOf("") }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Try your keyboard") },
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+    var editing by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+        BouncingShapes(Modifier.fillMaxSize())
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            topBar = {
+                LargeFlexibleTopAppBar(
+                    title = { Text("Pastaboard") },
+                    subtitle = { Text(if (status.enabled && status.selected) "Your keyboard is ready" else "Almost set up") },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    scrollBehavior = scrollBehavior,
                 )
+            },
+        ) { padding ->
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (!status.enabled || !status.selected) {
+                    item { SetupBanner(status, onSetup) }
+                }
+
+                item { SectionHeader("Your typing") }
+                item {
+                    if (settings.statsEnabled) {
+                        StatsCard()
+                    } else {
+                        Group(position = GroupPosition.Single, onClick = { onChange { it.copy(statsEnabled = true) } }) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    SettingTitle(R.drawable.ms_bar_chart, "Typing stats")
+                                    SettingSubtitle("See how much you type each day. Only counts are saved, on this phone.")
+                                }
+                                ExpressiveSwitch(false) { onChange { s -> s.copy(statsEnabled = true) } }
+                            }
+                        }
+                    }
+                }
+
+                item { SectionHeader("Modules") }
+                item { ModulesCard(onOpenModules) }
+
+                item {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Quick settings") }
+                        TextButton(onClick = { editing = true }) {
+                            Icon(painterResource(R.drawable.ms_edit), null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Edit")
+                        }
+                    }
+                }
+                val quick = settings.homeQuick.mapNotNull(QuickSetting::byId)
+                if (quick.isEmpty()) {
+                    item {
+                        Text(
+                            "No quick settings yet. Tap Edit to add some.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(8.dp),
+                        )
+                    }
+                }
+                quick.forEachIndexed { i, q ->
+                    val position = when {
+                        quick.size == 1 -> GroupPosition.Single
+                        i == 0 -> GroupPosition.First
+                        i == quick.lastIndex -> GroupPosition.Last
+                        else -> GroupPosition.Middle
+                    }
+                    item(key = q.id) { QuickSettingRow(q, position, settings, onChange, onOpenTrainer) }
+                }
+
+                item {
+                    var text by rememberSaveable { mutableStateOf("") }
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        label = { Text("Try your keyboard") },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                    )
+                }
             }
         }
     }
+    if (editing) {
+        QuickSettingsEditor(settings.homeQuick, onDone = { editing = false }) { ids -> onChange { it.copy(homeQuick = ids) } }
+    }
 }
 
 @Composable
-private fun QuickSwitch(
-    @DrawableRes icon: Int,
-    title: String,
-    checked: Boolean,
-    position: GroupPosition,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Group(position = position, onClick = { onCheckedChange(!checked) }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingTitle(icon, title, Modifier.weight(1f))
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+private fun SetupBanner(status: ImeStatus, onSetup: () -> Unit) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Column(Modifier.padding(20.dp)) {
+            Text("Pastaboard isn't your keyboard yet", style = MaterialTheme.typography.titleMediumEmphasized)
+            Text(
+                if (!status.enabled) "Turn it on in your keyboard list to start typing." else "Pick Pastaboard from the keyboard chooser.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+            Button(onClick = onSetup) { Text("Finish setup") }
         }
     }
 }
 
 @Composable
-private fun StatsTiles() {
+private fun StatsCard() {
     val stats = rememberTypingStats()
     val context = LocalContext.current
+    val today = stats.today
     val nf = NumberFormat.getIntegerInstance()
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(nf.format(stats.words), "words", R.drawable.ms_notes_fill, MaterialShapes.Cookie9Sided.toShape(), Modifier.weight(1f))
-            StatTile(nf.format(stats.letters), "letters", R.drawable.ms_text_fields_fill, MaterialShapes.Clover4Leaf.toShape(), Modifier.weight(1f))
-            StatTile(formatDuration(stats.typingMillis), "typing", R.drawable.ms_timer_fill, MaterialShapes.SoftBurst.toShape(), Modifier.weight(1f))
+            StatTile(nf.format(today?.words ?: 0), "words today", R.drawable.ms_notes_fill, MaterialShapes.Cookie9Sided.toShape(), Modifier.weight(1f))
+            StatTile(nf.format(today?.letters ?: 0), "letters today", R.drawable.ms_text_fields_fill, MaterialShapes.Clover4Leaf.toShape(), Modifier.weight(1f))
+            StatTile(formatDuration(today?.typingMillis ?: 0), "typing today", R.drawable.ms_timer_fill, MaterialShapes.SoftBurst.toShape(), Modifier.weight(1f))
         }
+        Spacer(Modifier.height(8.dp))
+        WeekChart(stats)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Counted on this phone only. Never your text.",
+                "All time: ${nf.format(stats.words)} words · ${formatDuration(stats.typingMillis)}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f).padding(start = 8.dp),
             )
             TextButton(onClick = { TypingStats.reset(context) }) { Text("Reset") }
+        }
+    }
+}
+
+/** Words per day for the last week, today highlighted. */
+@Composable
+private fun WeekChart(stats: StatsSnapshot) {
+    val colors = MaterialTheme.colorScheme
+    val maxWords = (stats.days.maxOfOrNull { it.words } ?: 0L).coerceAtLeast(1L)
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Words this week", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                stats.days.forEachIndexed { i, day -> DayBar(day, maxWords, isToday = i == stats.days.lastIndex, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayBar(day: DayStats, maxWords: Long, isToday: Boolean, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+        Text(
+            if (day.words > 0) compact(day.words) else "",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant,
+        )
+        val fraction = (day.words.toFloat() / maxWords).coerceIn(0.04f, 1f)
+        Box(
+            Modifier
+                .padding(vertical = 4.dp)
+                .fillMaxWidth()
+                .fillMaxHeight(fraction * 0.7f)
+                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
+                .background(if (isToday) colors.primary else colors.primaryContainer),
+        )
+        Text(
+            day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isToday) colors.primary else colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ModulesCard(onOpenModules: () -> Unit) {
+    // Reading the version keeps the counts current when modules change.
+    val version = ModuleStore.version
+    val all = remember(version) { ModuleStore.all() }
+    val on = all.count { it.enabled }
+    Group(position = GroupPosition.Single, onClick = onOpenModules) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(48.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("${all.size}", style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (all.isEmpty()) "No modules yet" else "${all.size} module${if (all.size == 1) "" else "s"} installed",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    if (all.isEmpty()) "Add features to your keyboard" else "$on turned on",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun QuickSettingRow(
+    q: QuickSetting,
+    position: GroupPosition,
+    settings: KeyboardSettings,
+    onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    onOpenTrainer: () -> Unit,
+) {
+    when (q) {
+        QuickSetting.Theme -> Group(position = position) {
+            SettingTitle(q.icon, q.label)
+            Spacer(Modifier.height(12.dp))
+            ThemeModeButtons(settings.themeMode) { mode -> onChange { it.copy(themeMode = mode) } }
+        }
+        QuickSetting.Trainer -> Group(position = position, onClick = onOpenTrainer) {
+            SettingTitle(q.icon, q.label)
+            SettingSubtitle("Tune your hitboxes in a minute")
+        }
+        else -> {
+            val checked = when (q) {
+                QuickSetting.Popup -> settings.keyPopup
+                QuickSetting.Autocorrect -> settings.autocorrect
+                QuickSetting.Suggestions -> settings.suggestions
+                QuickSetting.Learn -> settings.learnFromTyping
+                QuickSetting.NumberRow -> settings.numberRow
+                QuickSetting.Ultra -> settings.ultraExpressive
+            }
+            val set: (KeyboardSettings, Boolean) -> KeyboardSettings = { s, v ->
+                when (q) {
+                    QuickSetting.Popup -> s.copy(keyPopup = v)
+                    QuickSetting.Autocorrect -> s.copy(autocorrect = v)
+                    QuickSetting.Suggestions -> s.copy(suggestions = v)
+                    QuickSetting.Learn -> s.copy(learnFromTyping = v)
+                    QuickSetting.NumberRow -> s.copy(numberRow = v)
+                    QuickSetting.Ultra -> s.copy(ultraExpressive = v, ultraMax = if (v) s.ultraMax else false)
+                }
+            }
+            Group(position = position, onClick = { onChange { set(it, !checked) } }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SettingTitle(q.icon, q.label, Modifier.weight(1f))
+                    ExpressiveSwitch(checked) { v -> onChange { set(it, v) } }
+                }
+            }
+        }
+    }
+}
+
+/** Pick which quick settings show on Home (in the order you tap them). */
+@Composable
+private fun QuickSettingsEditor(current: List<String>, onDone: () -> Unit, onChange: (List<String>) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDone) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp)) {
+            Text("Quick settings on Home", style = MaterialTheme.typography.headlineSmallEmphasized)
+            Text(
+                "Tap to add or remove. They show in the order you add them.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickSetting.entries.forEach { q ->
+                    val on = q.id in current
+                    FilterChip(
+                        selected = on,
+                        onClick = { onChange(if (on) current - q.id else current + q.id) },
+                        label = { Text(q.label) },
+                        leadingIcon = { Icon(painterResource(q.icon), null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onDone, modifier = Modifier.align(Alignment.End)) { Text("Done") }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -219,9 +403,15 @@ private fun StatTile(value: String, label: String, @DrawableRes icon: Int, shape
             }
             Spacer(Modifier.height(10.dp))
             Text(value, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, textAlign = TextAlign.Center)
-            Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
+}
+
+private fun compact(n: Long): String = when {
+    n >= 1_000_000 -> "%.1fM".format(n / 1_000_000f)
+    n >= 1_000 -> "%.1fk".format(n / 1_000f)
+    else -> n.toString()
 }
 
 private fun formatDuration(millis: Long): String {

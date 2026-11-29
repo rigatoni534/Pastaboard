@@ -51,7 +51,10 @@ import com.rigatoni534.pastaboard.ime.tools.ClipboardPanel
 import com.rigatoni534.pastaboard.ime.tools.ClipboardStore
 import com.rigatoni534.pastaboard.ime.tools.MenuPanel
 import com.rigatoni534.pastaboard.ime.tools.SuggestionStrip
+import com.rigatoni534.pastaboard.ime.tools.FreshScreenshot
 import com.rigatoni534.pastaboard.ime.tools.ThemePanel
+import com.rigatoni534.pastaboard.ime.tools.ToolbarChips
+import kotlinx.coroutines.delay
 import com.rigatoni534.pastaboard.ime.tools.TranslateBar
 import com.rigatoni534.pastaboard.ime.tools.Tool
 import com.rigatoni534.pastaboard.ime.tools.ToolbarItem
@@ -83,6 +86,9 @@ interface KeyboardActions {
     fun openSettings()
     fun requestMicPermission()
     fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings)
+    /** Insert (or copy) the screenshot offered in the toolbar. */
+    fun insertScreenshot(screenshot: FreshScreenshot)
+    fun dismissScreenshot()
     /** Runs a toolbar action added by a module. */
     fun runModuleAction(id: String)
     /** Window-space bounds of the floating keyboard, or null when docked. */
@@ -121,6 +127,8 @@ fun KeyboardRoot(
     moduleItems: List<ToolbarItem>,
     /** Style properties from modules like Styler. */
     style: StyleSheet,
+    /** A screenshot just taken, offered in the toolbar. */
+    screenshot: FreshScreenshot?,
     actions: KeyboardActions,
 ) {
     val previewState = remember { KeyPreviewState() }
@@ -138,6 +146,21 @@ fun KeyboardRoot(
                 actions.updateSettings { it.copy(floating = !it.floating) }
             }
             else -> panel = if (panel == Panel.Open(tool)) Panel.None else Panel.Open(tool)
+        }
+    }
+
+    val freshClip = clipboard.fresh?.takeIf { settings.clipboardChip }
+    // Fresh items only stay offered for a minute.
+    LaunchedEffect(clipboard.fresh) {
+        if (clipboard.fresh != null) {
+            delay(60_000)
+            clipboard.dismissFresh()
+        }
+    }
+    LaunchedEffect(screenshot) {
+        if (screenshot != null) {
+            delay(60_000)
+            actions.dismissScreenshot()
         }
     }
 
@@ -197,6 +220,19 @@ fun KeyboardRoot(
                         panel == Panel.None && emojiTabs != null -> emojiTabs
                         panel == Panel.None && suggestions != null && numpad == null -> ({
                             SuggestionStrip(suggestions, onPickSuggestion)
+                        })
+                        panel == Panel.None && (freshClip != null || screenshot != null) -> ({
+                            ToolbarChips(
+                                clip = freshClip,
+                                screenshot = screenshot,
+                                onPasteClip = {
+                                    freshClip?.let { actions.commitText(it.text) }
+                                    clipboard.dismissFresh()
+                                },
+                                onDismissClip = clipboard::dismissFresh,
+                                onInsertScreenshot = { screenshot?.let(actions::insertScreenshot) },
+                                onDismissScreenshot = actions::dismissScreenshot,
+                            )
                         })
                         else -> null
                     }

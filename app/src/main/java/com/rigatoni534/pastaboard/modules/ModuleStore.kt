@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import com.rigatoni534.pastaboard.module.api.ModuleApi
+import com.rigatoni534.pastaboard.module.api.ModulePermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -21,6 +22,8 @@ data class InstalledModule(
     val manifest: ModuleManifest,
     val enabled: Boolean,
     val settings: Map<String, String>,
+    /** Permissions the user allows (a subset of what the module asks for). */
+    val granted: Set<String> = manifest.permissions.toSet(),
 ) {
     fun setting(key: String): String? =
         settings[key] ?: manifest.settings.firstOrNull { it.key == key }?.default
@@ -58,9 +61,15 @@ object ModuleStore {
             val arr = JSONArray(File(dir, "installed.json").readText())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val m = ModuleManifest.fromJson(o.getJSONObject("manifest"))
+                val stored = o.getJSONObject("manifest")
+                // Installed before permissions existed (0.4.x): they had full access, keep it.
+                val m = ModuleManifest.fromJson(stored).let {
+                    if (stored.has("permissions")) it else it.copy(permissions = ModulePermissions.all)
+                }
                 val settings = o.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } }.orEmpty()
-                installed[m.id] = InstalledModule(m, o.optBoolean("enabled", true), settings)
+                val granted = o.optJSONArray("granted")?.let { a -> (0 until a.length()).map(a::getString).toSet() }
+                    ?: m.permissions.toSet()
+                installed[m.id] = InstalledModule(m, o.optBoolean("enabled", true), settings, granted)
             }
         }
         version++
@@ -120,8 +129,12 @@ object ModuleStore {
             compareVersions(appVersion, m.minPastaboard) >= 0 &&
             (m.maxPastaboard.isBlank() || compareVersions(appVersion, m.maxPastaboard) <= 0)
 
-    /** Downloads the module, checks its SHA-256 against the repo listing, and installs it. */
-    suspend fun install(m: ModuleManifest) = withContext(Dispatchers.IO) {
+    /**
+     * Downloads the module (or one of its other [version]s), checks its SHA-256 against the repo
+     * listing, and installs it.
+     */
+    suspend fun install(listing: ModuleManifest, version: ModuleVersion? = null) = withContext(Dispatchers.IO) {
+        val m = if (version != null) listing.withVersion(version) else listing
         val url = URI(m.repo).resolve(m.file).toString()
         check(url.startsWith("https://")) { "Modules can only be downloaded over HTTPS" }
         val bytes = download(url)
@@ -137,7 +150,14 @@ object ModuleStore {
         target.setReadOnly()
         withContext(Dispatchers.Main) {
             val old = installed[m.id]
-            installed[m.id] = InstalledModule(m, old?.enabled ?: true, old?.settings.orEmpty())
+            // Verified modules get everything they ask for; others keep what the user allowed,
+            // plus nothing new until the user grants it.
+            val granted = when {
+                m.verified -> m.permissions.toSet()
+                old != null -> old.granted intersect m.permissions.toSet()
+                else -> m.permissions.toSet() - ModulePermissions.INTERNET
+            }
+            installed[m.id] = InstalledModule(m, old?.enabled ?: true, old?.settings.orEmpty(), granted)
             save()
         }
     }
@@ -153,6 +173,11 @@ object ModuleStore {
         save()
     }
 
+    fun setGranted(id: String, permission: String, granted: Boolean) {
+        installed[id]?.let { installed[id] = it.copy(granted = if (granted) it.granted + permission else it.granted - permission) }
+        save()
+    }
+
     fun setSetting(id: String, key: String, value: String) {
         installed[id]?.let { installed[id] = it.copy(settings = it.settings + (key to value)) }
         save()
@@ -161,6 +186,7 @@ object ModuleStore {
     private fun save() {
         val arr = JSONArray(installed.values.map {
             JSONObject().put("manifest", it.manifest.toJson()).put("enabled", it.enabled).put("settings", JSONObject(it.settings))
+                .put("granted", JSONArray(it.granted.toList()))
         })
         File(dir, "installed.json").writeText(arr.toString())
         version++

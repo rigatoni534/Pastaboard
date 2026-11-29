@@ -23,6 +23,39 @@ data class ModuleSetting(
     val unit: String = "",
 )
 
+/** One downloadable version of a module (index.json "versions"). */
+data class ModuleVersion(
+    val version: String,
+    val file: String,
+    val sha256: String,
+    val minPastaboard: String,
+    val maxPastaboard: String,
+    val api: Int,
+    val updated: String,
+    val changes: String,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("version", version).put("file", file).put("sha256", sha256)
+        .put("supports", JSONObject().put("min", minPastaboard).put("max", maxPastaboard))
+        .put("api", api).put("updated", updated).put("changes", changes)
+
+    companion object {
+        fun fromJson(o: JSONObject): ModuleVersion {
+            val supports = o.optJSONObject("supports")
+            return ModuleVersion(
+                version = o.getString("version"),
+                file = o.getString("file"),
+                sha256 = o.getString("sha256").lowercase(),
+                minPastaboard = supports?.optString("min").orEmpty().ifBlank { "0.0.0" },
+                maxPastaboard = supports?.optString("max").orEmpty(),
+                api = o.optInt("api", 1),
+                updated = o.optString("updated"),
+                changes = o.optString("changes"),
+            )
+        }
+    }
+}
+
 /** One module, as listed in a repo's index.json. */
 data class ModuleManifest(
     val id: String,
@@ -47,7 +80,27 @@ data class ModuleManifest(
     val settings: List<ModuleSetting>,
     /** The index.json this came from. */
     val repo: String,
+    /** Permissions the module asks for (see ModulePermissions). */
+    val permissions: List<String> = emptyList(),
+    /** Marked verified in its listing. Only trusted when it comes from the official repo. */
+    val verifiedFlag: Boolean = false,
+    /** Phrase an unverified module's user must type to install it (proves they read what it does). */
+    val confirmPhrase: String = "",
+    /** Every version the repo offers, newest first (always includes this one). */
+    val versions: List<ModuleVersion> = emptyList(),
 ) {
+    /** Verified = made by Pastaboard's developer: listed as verified in the official repo. */
+    val verified: Boolean get() = verifiedFlag && repo == OfficialRepo
+
+    /** The phrase to type before installing an unverified module. */
+    val installPhrase: String get() = confirmPhrase.ifBlank { "install ${name.lowercase()}" }
+
+    /** This manifest switched to one of its other [versions]. */
+    fun withVersion(v: ModuleVersion) = copy(
+        version = v.version, file = v.file, sha256 = v.sha256, minPastaboard = v.minPastaboard,
+        maxPastaboard = v.maxPastaboard, api = v.api, updated = v.updated,
+    )
+
     val supportedRange: String
         get() = if (maxPastaboard.isBlank()) "$minPastaboard and newer" else "$minPastaboard – $maxPastaboard"
 
@@ -63,6 +116,10 @@ data class ModuleManifest(
                 .put("min", it.min.toDouble()).put("max", it.max.toDouble()).put("step", it.step.toDouble()).put("unit", it.unit)
         }))
         .put("repo", repo)
+        .put("permissions", JSONArray(permissions))
+        .put("verified", verifiedFlag)
+        .put("confirmPhrase", confirmPhrase)
+        .put("versions", JSONArray(versions.map { it.toJson() }))
 
     companion object {
         fun fromJson(o: JSONObject, repo: String = o.optString("repo")): ModuleManifest {
@@ -99,6 +156,20 @@ data class ModuleManifest(
                     )
                 },
                 repo = repo,
+                permissions = o.optJSONArray("permissions")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty(),
+                verifiedFlag = o.optBoolean("verified", false),
+                confirmPhrase = o.optString("confirmPhrase"),
+                versions = o.optJSONArray("versions").objects().map(ModuleVersion::fromJson)
+                    .ifEmpty {
+                        listOf(
+                            ModuleVersion(
+                                o.optString("version", "1.0.0"), o.getString("file"), o.getString("sha256").lowercase(),
+                                supports?.optString("min").orEmpty().ifBlank { "0.0.0" }, supports?.optString("max").orEmpty(),
+                                o.optInt("api", 1), o.optString("updated"), "",
+                            ),
+                        )
+                    }
+                    .sortedWith { a, b -> compareVersions(b.version, a.version) },
             )
         }
 

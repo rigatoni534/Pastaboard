@@ -15,7 +15,30 @@ import com.rigatoni534.pastaboard.settings.KeyShape
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.MaxHeightScale
 import com.rigatoni534.pastaboard.settings.MinHeightScale
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import com.rigatoni534.pastaboard.module.api.FetchCallback
+import com.rigatoni534.pastaboard.module.api.ModulePermissions
+import com.rigatoni534.pastaboard.module.api.ModuleStorage
+import com.rigatoni534.pastaboard.module.api.WordHandler
 import dalvik.system.DexClassLoader
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlin.concurrent.thread
+
+/** Reads at most [limit] bytes. */
+private fun InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(16 * 1024)
+    while (out.size() < limit) {
+        val n = read(buf, 0, minOf(buf.size, limit - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
 
 /**
  * Runs enabled modules inside the keyboard (never in the app). Each module gets its own class
@@ -27,7 +50,13 @@ class ModuleRuntime(private val bridge: Bridge) {
     interface Bridge {
         fun commitText(text: String)
         fun textBeforeCursor(maxChars: Int): String
+        fun textAfterCursor(maxChars: Int): String
+        fun selectedText(): String
+        fun deleteBefore(count: Int)
+        fun clipboardText(): String
+        fun setClipboardText(text: String)
         fun showMessage(text: String)
+        val context: Context
     }
 
     var overrides by mutableStateOf<Map<String, String>>(emptyMap())
@@ -42,6 +71,8 @@ class ModuleRuntime(private val bridge: Bridge) {
         private set
 
     private val handlers = HashMap<String, ToolbarActionHandler>()
+    private val wordHandlers = ArrayList<WordHandler>()
+    private val mainHandler = Handler(Looper.getMainLooper())
     /** Class loaders are reused while a module's file is unchanged (settings changes reload often). */
     private val loaders = HashMap<String, Pair<Long, ClassLoader>>()
     private val loaded = ArrayList<PastaboardModule>()
@@ -96,6 +127,16 @@ class ModuleRuntime(private val bridge: Bridge) {
         loaded.forEach { runCatching { it.onUnload() } }
         loaded.clear()
         handlers.clear()
+        wordHandlers.clear()
+    }
+
+    /** Lets modules (e.g. Text Expander) replace a word you just finished. */
+    fun transformWord(word: String): String? {
+        for (h in wordHandlers) {
+            val replacement = runCatching { h.onWord(word) }.getOrNull()
+            if (!replacement.isNullOrEmpty() && replacement != word) return replacement
+        }
+        return null
     }
 
     private fun hostFor(
@@ -105,29 +146,88 @@ class ModuleRuntime(private val bridge: Bridge) {
         style: MutableMap<String, String>,
     ) =
         object : ModuleHost {
+            // Permissions are re-read on every call, so turning one off works right away.
+            private fun allowed(p: String) = ModuleStore.get(moduleId)?.granted?.contains(p) == true
+
             override val apiVersion = ModuleApi.VERSION
             override val pastaboardVersion = ModuleStore.appVersion
+            override fun hasPermission(permission: String) = allowed(permission)
 
             override fun onToolbarAction(actionId: String, handler: ToolbarActionHandler) {
-                handlers[moduleActionId(moduleId, actionId)] = handler
+                if (allowed(ModulePermissions.TOOLBAR)) handlers[moduleActionId(moduleId, actionId)] = handler
             }
 
-            override fun commitText(text: String) = bridge.commitText(text)
-            override fun textBeforeCursor(maxChars: Int) = bridge.textBeforeCursor(maxChars.coerceIn(0, 2000))
+            override fun commitText(text: String) {
+                if (allowed(ModulePermissions.TYPE_TEXT)) bridge.commitText(text)
+            }
+
+            override fun textBeforeCursor(maxChars: Int) =
+                if (allowed(ModulePermissions.READ_TEXT)) bridge.textBeforeCursor(maxChars.coerceIn(0, 2000)) else ""
+
+            override fun textAfterCursor(maxChars: Int) =
+                if (allowed(ModulePermissions.READ_TEXT)) bridge.textAfterCursor(maxChars.coerceIn(0, 2000)) else ""
+
+            override fun selectedText() = if (allowed(ModulePermissions.READ_TEXT)) bridge.selectedText() else ""
+
+            override fun deleteTextBeforeCursor(count: Int) {
+                if (allowed(ModulePermissions.TYPE_TEXT)) bridge.deleteBefore(count.coerceIn(0, 2000))
+            }
+
+            override fun replaceSelection(text: String) {
+                if (allowed(ModulePermissions.TYPE_TEXT)) bridge.commitText(text)
+            }
+
+            override fun onWordFinished(handler: WordHandler) {
+                if (allowed(ModulePermissions.READ_TYPING)) wordHandlers += handler
+            }
+
+            override fun clipboardText() = if (allowed(ModulePermissions.CLIPBOARD)) bridge.clipboardText() else ""
+
+            override fun setClipboardText(text: String) {
+                if (allowed(ModulePermissions.CLIPBOARD)) bridge.setClipboardText(text)
+            }
+
+            override fun fetch(url: String, callback: FetchCallback) {
+                if (!allowed(ModulePermissions.INTERNET) || !url.startsWith("https://")) {
+                    mainHandler.post { callback.onResult(null) }
+                    return
+                }
+                thread(name = "module-fetch") {
+                    val body = runCatching {
+                        val conn = URL(url).openConnection() as HttpURLConnection
+                        conn.connectTimeout = 10_000
+                        conn.readTimeout = 15_000
+                        try {
+                            if (conn.responseCode in 200..299) conn.inputStream.use { String(it.readNBytesCompat(1_000_000)) } else null
+                        } finally {
+                            conn.disconnect()
+                        }
+                    }.getOrNull()
+                    mainHandler.post { runCatching { callback.onResult(body) } }
+                }
+            }
+
+            override val storage = object : ModuleStorage {
+                private val prefs = bridge.context.getSharedPreferences("module_storage_$moduleId", Context.MODE_PRIVATE)
+                override fun get(key: String): String? = prefs.getString(key, null)
+                override fun put(key: String, value: String?) {
+                    prefs.edit().apply { if (value == null) remove(key) else putString(key, value.take(100_000)) }.apply()
+                }
+            }
 
             override fun setValue(key: String, value: String) {
-                if (key in AllowedKeys) overrides[key] = value
+                if (key in AllowedKeys && allowed(ModulePermissions.KEYBOARD)) overrides[key] = value
             }
 
             override fun hideTool(toolId: String) {
-                hidden += toolId
+                if (allowed(ModulePermissions.KEYBOARD)) hidden += toolId
             }
 
             override fun getSetting(key: String): String? = ModuleStore.get(moduleId)?.setting(key)
             override fun showMessage(text: String) = bridge.showMessage(text.take(200))
 
             override fun setStyle(property: String, value: String) {
-                if (StyleKeys.isKnown(property)) style[property] = value.take(200)
+                if (StyleKeys.isKnown(property) && allowed(ModulePermissions.STYLE)) style[property] = value.take(200)
             }
         }
 

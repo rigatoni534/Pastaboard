@@ -64,6 +64,84 @@ interface ModuleHost {
      * loaded last wins. Use [StyleScript] to turn Kotlin-style style code into properties.
      */
     fun setStyle(property: String, value: String)
+
+    // ---- Added in Pastaboard 0.5.0 (set "supports.min" to 0.5.0 to use these) ----------------
+
+    /** Up to [maxChars] characters after the cursor. Needs [ModulePermissions.READ_TEXT]. */
+    fun textAfterCursor(maxChars: Int): String
+
+    /** The selected text, or "". Needs [ModulePermissions.READ_TEXT]. */
+    fun selectedText(): String
+
+    /** Delete [count] characters before the cursor. Needs [ModulePermissions.TYPE_TEXT]. */
+    fun deleteTextBeforeCursor(count: Int)
+
+    /** Replace the selected text (or insert at the cursor). Needs [ModulePermissions.TYPE_TEXT]. */
+    fun replaceSelection(text: String)
+
+    /**
+     * Called every time a word is finished (space or punctuation). Return a replacement for the
+     * word, or null to leave it. Needs [ModulePermissions.READ_TYPING].
+     */
+    fun onWordFinished(handler: WordHandler)
+
+    /** The current clipboard text, or "". Needs [ModulePermissions.CLIPBOARD]. */
+    fun clipboardText(): String
+
+    /** Put [text] on the clipboard. Needs [ModulePermissions.CLIPBOARD]. */
+    fun setClipboardText(text: String)
+
+    /**
+     * Download [url] (HTTPS only) in the background; [callback] gets the body, or null on
+     * failure. Needs [ModulePermissions.INTERNET].
+     */
+    fun fetch(url: String, callback: FetchCallback)
+
+    /** Small private storage for this module (always allowed). */
+    val storage: ModuleStorage
+
+    /** Whether the user granted [permission] (see [ModulePermissions]). */
+    fun hasPermission(permission: String): Boolean
+}
+
+fun interface WordHandler {
+    /** [word] was just finished. Return its replacement, or null to keep it. */
+    fun onWord(word: String): String?
+}
+
+fun interface FetchCallback {
+    fun onResult(body: String?)
+}
+
+/** A tiny key-value store private to one module. */
+interface ModuleStorage {
+    fun get(key: String): String?
+    fun put(key: String, value: String?)
+}
+
+/**
+ * What a module may do. Modules list the permissions they need in index.json ("permissions"),
+ * and the user can turn each one off. Methods without a permission are always allowed.
+ */
+object ModulePermissions {
+    /** Add toolbar actions. */
+    const val TOOLBAR = "toolbar"
+    /** Type, delete and replace text. */
+    const val TYPE_TEXT = "typeText"
+    /** Read text around the cursor and the selection. */
+    const val READ_TEXT = "readText"
+    /** Be told about every word you finish typing (and replace it). */
+    const val READ_TYPING = "readTyping"
+    /** Read and change the clipboard. */
+    const val CLIPBOARD = "clipboard"
+    /** Download things from the internet. */
+    const val INTERNET = "internet"
+    /** Change how the keyboard looks. */
+    const val STYLE = "style"
+    /** Change keyboard values (height, key shape, ...) and hide tools. */
+    const val KEYBOARD = "keyboard"
+
+    val all = listOf(TOOLBAR, TYPE_TEXT, READ_TEXT, READ_TYPING, CLIPBOARD, INTERNET, STYLE, KEYBOARD)
 }
 
 /** Keys accepted by [ModuleHost.setValue]. */

@@ -30,6 +30,8 @@ class TypingAssist(
     var learningAllowed = true
     /** The field's input type, for auto-capitalization. */
     var inputType = 0
+    /** Modules (e.g. Text Expander) may replace a finished word. */
+    var wordHook: ((String) -> String?)? = null
 
     /** Shown in the toolbar while a word is being typed (null = show the tools). */
     var suggestions by mutableStateOf<Suggestions?>(null)
@@ -132,7 +134,10 @@ class TypingAssist(
         }
 
         var replacement = word
-        if (settings.autocorrect) {
+        val hooked = wordHook?.invoke(word)
+        if (hooked != null) {
+            replacement = hooked
+        } else if (settings.autocorrect) {
             val tapsCopy = taps.takeIf { it.size == word.length }?.toList()
             val s = if (suggestionsFor == word) suggestions else corrector?.suggest(word, tapsCopy)
             s?.autocorrect?.let { replacement = it }

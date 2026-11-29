@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.widget.Toast
@@ -527,6 +529,7 @@ private fun LazyListScope.touchPage(
 }
 
 private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    toolbarChips(settings, onChange)
     val allItems: () -> List<ToolbarItem> = {
         Tool.entries.map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
             m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
@@ -567,6 +570,33 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
                         leadingIcon = { Icon(tool.painter(false), null, Modifier.size(18.dp)) },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Toolbar chips: offer what you just copied / a screenshot you just took. */
+private fun LazyListScope.toolbarChips(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { SectionHeader("Pop-ups in the toolbar") }
+    item {
+        SwitchRow(GroupPosition.First, R.drawable.ms_content_paste, "Copied text",
+            "Show something you just copied in the toolbar, ready to paste",
+            settings.clipboardChip) { v -> onChange { it.copy(clipboardChip = v) } }
+    }
+    item {
+        val context = LocalContext.current
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) onChange { it.copy(screenshotChip = true) }
+            else Toast.makeText(context, "Pastaboard needs photo access to show new screenshots", Toast.LENGTH_SHORT).show()
+        }
+        SwitchRow(GroupPosition.Last, R.drawable.ms_add, "Screenshots",
+            "Show a screenshot you just took in the toolbar, ready to send. Needs photo access.",
+            settings.screenshotChip) { v ->
+            when {
+                !v -> onChange { it.copy(screenshotChip = false) }
+                context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED -> onChange { it.copy(screenshotChip = true) }
+                else -> launcher.launch(permission)
             }
         }
     }

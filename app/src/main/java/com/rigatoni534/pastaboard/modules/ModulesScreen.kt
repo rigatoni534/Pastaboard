@@ -2,9 +2,15 @@
 
 package com.rigatoni534.pastaboard.modules
 
-import android.content.Context
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +31,9 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -35,9 +43,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +63,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,48 +79,54 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.module.api.ModulePermissions
 import com.rigatoni534.pastaboard.settings.ExpressiveSwitch
+import com.rigatoni534.pastaboard.settings.Group
+import com.rigatoni534.pastaboard.settings.GroupPosition
+import com.rigatoni534.pastaboard.settings.SectionHeader
+import com.rigatoni534.pastaboard.ui.predictiveBackPreview
 import com.rigatoni534.pastaboard.ui.rememberPathPainter
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
-import com.rigatoni534.pastaboard.module.api.StyleScript
-import com.rigatoni534.pastaboard.ime.StyleSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.rememberSliderState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
 
-private enum class ShowFilter(val label: String) { All("All"), Installed("Installed"), Enabled("Turned on"), Available("Not installed") }
+private enum class ShowFilter(val label: String) {
+    All("All"), Installed("Installed"), Enabled("Turned on"), Updates("Updates"), Verified("Verified"), Available("Not installed"),
+}
 private enum class SortOrder(val label: String) { Name("Name"), Creator("Creator"), Updated("Recently updated") }
 
 /** A module shown in the list: what the repo offers and/or what's installed. */
 private data class ModuleRow(val manifest: ModuleManifest, val installed: InstalledModule?, val remote: ModuleManifest?) {
     val updateAvailable get() = installed != null && remote != null && compareVersions(remote.version, installed.manifest.version) > 0
+    val verified get() = (remote ?: manifest).verified
 }
 
+/** Plain-language description of each permission, for the install screen and the permission switches. */
+internal val PermissionInfo = mapOf(
+    ModulePermissions.TOOLBAR to ("Toolbar buttons" to "Add buttons to the keyboard's toolbar"),
+    ModulePermissions.TYPE_TEXT to ("Type and edit text" to "Type, delete and replace text in the box you're typing in"),
+    ModulePermissions.READ_TEXT to ("Read nearby text" to "Read the text around the cursor and what's selected"),
+    ModulePermissions.READ_TYPING to ("See what you type" to "Be told about each word you finish, and change it"),
+    ModulePermissions.CLIPBOARD to ("Clipboard" to "Read and change what you've copied"),
+    ModulePermissions.INTERNET to ("Internet" to "Download things from the internet"),
+    ModulePermissions.STYLE to ("Keyboard look" to "Change the keyboard's colors, shapes, fonts and animation"),
+    ModulePermissions.KEYBOARD to ("Keyboard settings" to "Change keyboard values like height, and hide tools"),
+)
+
 /**
- * Modules: add-ons that extend the keyboard. Top left manages repos (the cloud), top right filters
- * and sorts. Module code only ever runs in the keyboard; this screen just reads their info.
+ * Modules: add-ons that extend the keyboard. Search, filter and sort; install any version; verified
+ * modules (made by Pastaboard's developer) install directly, others need a typed confirmation.
+ * Module code only ever runs in the keyboard; this screen just reads their listings.
  */
 @Composable
 fun ModulesScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val remote = remember { mutableStateListOf<ModuleManifest>() }
     var loading by remember { mutableStateOf(false) }
     var failedRepos by remember { mutableStateOf<List<String>>(emptyList()) }
-    var show by rememberSaveable { mutableStateOf(ShowFilter.All) }
-    var sort by rememberSaveable { mutableStateOf(SortOrder.Name) }
-    var showFilter by remember { mutableStateOf(false) }
-    var showRepos by remember { mutableStateOf(false) }
+    var settingsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var infoFor by remember { mutableStateOf<String?>(null) }
-    var settingsFor by remember { mutableStateOf<String?>(null) }
-    var pendingInstall by remember { mutableStateOf<ModuleManifest?>(null) }
+    var confirm by remember { mutableStateOf<Pair<ModuleManifest, ModuleVersion?>?>(null) }
     val busy = remember { mutableStateListOf<String>() }
-    // Reading the version makes this screen recompose when modules or repos change.
     val version = ModuleStore.version
 
     fun refresh() {
@@ -127,47 +139,135 @@ fun ModulesScreen() {
             loading = false
         }
     }
-    LaunchedEffect(ModuleStore.repos()) { refresh() }
+    val repos = remember(version) { ModuleStore.repos() }
+    LaunchedEffect(repos) { refresh() }
 
-    fun doInstall(m: ModuleManifest) {
+    fun doInstall(m: ModuleManifest, v: ModuleVersion?) {
         busy += m.id
         scope.launch {
-            runCatching { ModuleStore.install(m) }
-                .onSuccess { Toast.makeText(context, "${m.name} installed", Toast.LENGTH_SHORT).show() }
+            runCatching { ModuleStore.install(m, v) }
+                .onSuccess { Toast.makeText(context, "${m.name} ${v?.version ?: m.version} installed", Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, "Couldn't install: ${it.message}", Toast.LENGTH_LONG).show() }
             busy -= m.id
         }
     }
 
-    fun install(m: ModuleManifest) {
-        if (!warningAccepted(context)) pendingInstall = m else doInstall(m)
+    /** Verified modules install straight away; others (first install only) need the phrase. */
+    fun install(m: ModuleManifest, v: ModuleVersion? = null) {
+        if (m.verified || ModuleStore.get(m.id) != null) doInstall(m, v) else confirm = m to v
     }
 
-    val rows = remember(version, remote.toList(), show, sort) {
+    val rows = remember(version, remote.toList()) {
         val installed = ModuleStore.all().associateBy { it.manifest.id }
         val byId = LinkedHashMap<String, ModuleRow>()
-        remote.forEach { m ->
-            // The first repo listing a module wins (official repo comes first).
-            if (m.id !in byId) byId[m.id] = ModuleRow(installed[m.id]?.manifest ?: m, installed[m.id], m)
-        }
+        remote.forEach { m -> if (m.id !in byId) byId[m.id] = ModuleRow(installed[m.id]?.manifest ?: m, installed[m.id], m) }
         installed.values.forEach { i -> if (i.manifest.id !in byId) byId[i.manifest.id] = ModuleRow(i.manifest, i, null) }
-        byId.values
-            .filter {
-                when (show) {
-                    ShowFilter.All -> true
-                    ShowFilter.Installed -> it.installed != null
-                    ShowFilter.Enabled -> it.installed?.enabled == true
-                    ShowFilter.Available -> it.installed == null
-                }
-            }
-            .sortedWith(
-                when (sort) {
-                    SortOrder.Name -> compareBy { it.manifest.name.lowercase() }
-                    SortOrder.Creator -> compareBy<ModuleRow> { it.manifest.creator.lowercase() }.thenBy { it.manifest.name.lowercase() }
-                    SortOrder.Updated -> compareByDescending { it.manifest.updated }
-                },
-            )
+        byId.values.toList()
     }
+
+    var backProgress by remember { mutableFloatStateOf(0f) }
+    PredictiveBackHandler(enabled = settingsFor != null) { progress ->
+        try {
+            progress.collect { backProgress = it.progress }
+            settingsFor = null
+        } finally {
+            backProgress = 0f
+        }
+    }
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        targetState = settingsFor,
+        transitionSpec = {
+            val forward = targetState != null
+            (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+                .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
+        },
+        label = "modulesPage",
+    ) { id ->
+        val module = id?.let { ModuleStore.get(it) }
+        if (module != null) {
+            ModuleSettingsPage(module, Modifier.predictiveBackPreview(backProgress), onBack = { settingsFor = null })
+        } else {
+            ModuleList(
+                rows = rows,
+                loading = loading,
+                failedRepos = failedRepos,
+                busy = busy,
+                onRefresh = ::refresh,
+                onInfo = { infoFor = it },
+                onInstall = { row -> install(row.remote ?: row.manifest) },
+                onUpdateAll = { rows.filter { it.updateAvailable }.forEach { r -> r.remote?.let { doInstall(it, null) } } },
+                onSettings = { settingsFor = it },
+            )
+        }
+    }
+
+    rows.firstOrNull { it.manifest.id == infoFor }?.let { row ->
+        ModuleInfoSheet(
+            row = row,
+            busy = row.manifest.id in busy,
+            onDismiss = { infoFor = null },
+            onInstall = { v -> install(row.remote ?: row.manifest, v) },
+            onUninstall = {
+                ModuleStore.uninstall(row.manifest.id)
+                infoFor = null
+            },
+            onSettings = {
+                infoFor = null
+                settingsFor = row.manifest.id
+            },
+        )
+    }
+    confirm?.let { (m, v) ->
+        PhraseConfirmDialog(m, onCancel = { confirm = null }) {
+            confirm = null
+            doInstall(m, v)
+        }
+    }
+}
+
+@Composable
+private fun ModuleList(
+    rows: List<ModuleRow>,
+    loading: Boolean,
+    failedRepos: List<String>,
+    busy: List<String>,
+    onRefresh: () -> Unit,
+    onInfo: (String) -> Unit,
+    onInstall: (ModuleRow) -> Unit,
+    onUpdateAll: () -> Unit,
+    onSettings: (String) -> Unit,
+) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var show by rememberSaveable { mutableStateOf(ShowFilter.All) }
+    var sort by rememberSaveable { mutableStateOf(SortOrder.Name) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showFilter by remember { mutableStateOf(false) }
+    var showRepos by remember { mutableStateOf(false) }
+
+    val visible = rows
+        .filter {
+            when (show) {
+                ShowFilter.All -> true
+                ShowFilter.Installed -> it.installed != null
+                ShowFilter.Enabled -> it.installed?.enabled == true
+                ShowFilter.Updates -> it.updateAvailable
+                ShowFilter.Verified -> it.verified
+                ShowFilter.Available -> it.installed == null
+            }
+        }
+        .filter { r ->
+            val q = query.trim()
+            q.isEmpty() || listOf(r.manifest.name, r.manifest.creator, r.manifest.description, r.manifest.id).any { it.contains(q, ignoreCase = true) }
+        }
+        .sortedWith(
+            when (sort) {
+                SortOrder.Name -> compareBy { it.manifest.name.lowercase() }
+                SortOrder.Creator -> compareBy<ModuleRow> { it.manifest.creator.lowercase() }.thenBy { it.manifest.name.lowercase() }
+                SortOrder.Updated -> compareByDescending { it.remote?.updated ?: it.manifest.updated }
+            },
+        )
+    val updates = rows.count { it.updateAvailable }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -208,9 +308,37 @@ fun ModulesScreen() {
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search modules") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ms_search), null) },
+                    trailingIcon = if (query.isNotEmpty()) ({
+                        IconButton(onClick = { query = "" }) { Icon(painterResource(R.drawable.ms_close), "Clear search") }
+                    }) else null,
+                    singleLine = true,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (updates > 0) {
+                item {
+                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "$updates update${if (updates == 1) "" else "s"} available",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Button(onClick = onUpdateAll) { Text("Update all") }
+                        }
+                    }
+                }
+            }
             if (loading && rows.isEmpty()) {
                 item { Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator() } }
             }
@@ -224,72 +352,38 @@ fun ModulesScreen() {
                     )
                 }
             }
-            if (!loading && rows.isEmpty()) {
+            if (!loading && visible.isEmpty()) {
                 item {
                     Text(
-                        if (show == ShowFilter.All) "No modules yet. Add a repo with the cloud button." else "Nothing matches this filter.",
+                        when {
+                            query.isNotBlank() -> "No modules match \"$query\"."
+                            show == ShowFilter.All -> "No modules yet. Add a repo with the cloud button."
+                            else -> "Nothing matches this filter."
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(24.dp),
                     )
                 }
             }
-            items(rows.toList(), key = { it.manifest.id }) { row ->
+            items(visible, key = { it.manifest.id }) { row ->
                 ModuleCard(
                     row = row,
                     busy = row.manifest.id in busy,
-                    onClick = { infoFor = row.manifest.id },
-                    onInstall = { install(row.remote ?: row.manifest) },
+                    onClick = { onInfo(row.manifest.id) },
+                    onInstall = { onInstall(row) },
                     onToggle = { ModuleStore.setEnabled(row.manifest.id, it) },
-                    onSettings = { settingsFor = row.manifest.id },
+                    onSettings = { onSettings(row.manifest.id) },
                 )
             }
             item {
-                TextButton(onClick = ::refresh, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onRefresh, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
                     Text(if (loading) "Refreshing…" else "Refresh")
                 }
             }
         }
     }
-
-    rows.firstOrNull { it.manifest.id == infoFor }?.let { row ->
-        ModuleInfoSheet(
-            row = row,
-            busy = row.manifest.id in busy,
-            onDismiss = { infoFor = null },
-            onInstall = { install(row.remote ?: row.manifest) },
-            onUninstall = {
-                ModuleStore.uninstall(row.manifest.id)
-                infoFor = null
-            },
-            onSettings = { settingsFor = row.manifest.id },
-        )
-    }
-    settingsFor?.let { id ->
-        ModuleStore.get(id)?.let { ModuleSettingsSheet(it) { settingsFor = null } }
-    }
     if (showRepos) RepoSheet { showRepos = false }
-    pendingInstall?.let { m ->
-        AlertDialog(
-            onDismissRequest = { pendingInstall = null },
-            icon = { Icon(painterResource(R.drawable.ms_extension), null) },
-            title = { Text("Modules can see what you type") },
-            text = {
-                Text(
-                    "A module is code that runs inside your keyboard. Like the keyboard itself, it can see " +
-                        "everything you type, including passwords. Only install modules from people you trust.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    acceptWarning(context)
-                    pendingInstall = null
-                    doInstall(m)
-                }) { Text("I understand, install") }
-            },
-            dismissButton = { TextButton(onClick = { pendingInstall = null }) { Text("Cancel") } },
-        )
-    }
 }
 
 @Composable
@@ -303,12 +397,9 @@ private fun MenuLabel(text: String) {
 }
 
 @Composable
-private fun ModuleIcon(manifest: ModuleManifest, size: Int = 48) {
+internal fun ModuleIcon(manifest: ModuleManifest, size: Int = 48) {
     Box(
-        Modifier
-            .size(size.dp)
-            .clip(MaterialShapes.Cookie9Sided.toShape())
-            .background(MaterialTheme.colorScheme.primaryContainer),
+        Modifier.size(size.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -318,6 +409,16 @@ private fun ModuleIcon(manifest: ModuleManifest, size: Int = 48) {
             modifier = Modifier.size((size / 2).dp),
         )
     }
+}
+
+@Composable
+private fun VerifiedBadge() {
+    Icon(
+        painterResource(R.drawable.ms_verified_fill),
+        "Verified: made by Pastaboard's developer",
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 6.dp).size(18.dp),
+    )
 }
 
 @Composable
@@ -337,32 +438,30 @@ private fun ModuleCard(
             ModuleIcon(m)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(m.name, style = MaterialTheme.typography.titleMediumEmphasized)
-                Text(
-                    "by ${m.creator} · v${m.version}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(m.name, style = MaterialTheme.typography.titleMediumEmphasized)
+                    if (row.verified) VerifiedBadge()
+                }
+                Text("by ${m.creator} · v${m.version}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     when {
                         error != null && row.installed?.enabled == true -> "Error: $error"
-                        !compatible -> "Needs Pastaboard ${m.supportedRange}"
                         row.updateAvailable -> "Update available: v${row.remote?.version}"
+                        !compatible && row.installed == null -> "Needs Pastaboard ${(row.remote ?: m).supportedRange}"
                         else -> "Pastaboard ${m.supportedRange}"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (error != null || !compatible) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    color = if (error != null || (!compatible && row.installed == null)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 )
             }
             Spacer(Modifier.width(8.dp))
             when {
                 busy -> LoadingIndicator(Modifier.size(36.dp))
                 row.installed == null -> FilledTonalButton(onClick = onInstall, enabled = compatible) { Text("Install") }
+                row.updateAvailable -> FilledTonalButton(onClick = onInstall) { Text("Update") }
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (m.settings.isNotEmpty()) {
-                        FilledTonalIconButton(onClick = onSettings) {
-                            Icon(painterResource(R.drawable.ms_settings), "${m.name} settings")
-                        }
+                    if (m.settings.isNotEmpty() || m.permissions.isNotEmpty()) {
+                        FilledTonalIconButton(onClick = onSettings) { Icon(painterResource(R.drawable.ms_settings), "${m.name} settings") }
                         Spacer(Modifier.width(4.dp))
                     }
                     ExpressiveSwitch(row.installed.enabled, onToggle)
@@ -377,53 +476,102 @@ private fun ModuleInfoSheet(
     row: ModuleRow,
     busy: Boolean,
     onDismiss: () -> Unit,
-    onInstall: () -> Unit,
+    onInstall: (ModuleVersion?) -> Unit,
     onUninstall: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    val listing = row.remote ?: row.manifest
     val m = row.manifest
     val error = ModuleStore.loadErrors[m.id]
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ModuleIcon(m, size = 64)
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(m.name, style = MaterialTheme.typography.headlineSmallEmphasized)
-                    Text("by ${m.creator}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (m.description.isNotBlank()) {
-                Text(m.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp))
-            }
-            Spacer(Modifier.height(16.dp))
-            InfoLine("Version", m.version + if (row.updateAvailable) "  (v${row.remote?.version} available)" else "")
-            InfoLine("Supports", "Pastaboard ${m.supportedRange}")
-            InfoLine("Module API", m.api.toString())
-            if (m.updated.isNotBlank()) InfoLine("Updated", m.updated)
-            InfoLine("Repo", Uri.parse(m.repo).host ?: m.repo)
-            if (m.actions.isNotEmpty()) InfoLine("Adds", m.actions.joinToString { it.label + " (toolbar)" })
-            InfoLine("Checksum", m.sha256.take(16) + "…", mono = true)
-            if (error != null) {
-                Text("Error: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-            }
-            Spacer(Modifier.height(20.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when {
-                    busy -> LoadingIndicator(Modifier.size(40.dp))
-                    row.installed == null -> Button(onClick = onInstall) { Text("Install") }
-                    row.updateAvailable -> Button(onClick = onInstall) { Text("Update") }
-                }
-                if (row.installed != null && m.settings.isNotEmpty()) {
-                    FilledTonalButton(onClick = onSettings) {
-                        Icon(painterResource(R.drawable.ms_settings), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Settings")
+        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp)) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ModuleIcon(m, size = 64)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(m.name, style = MaterialTheme.typography.headlineSmallEmphasized)
+                            if (row.verified) VerifiedBadge()
+                        }
+                        Text("by ${m.creator}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (row.installed != null) OutlinedButton(onClick = onUninstall) { Text("Uninstall") }
+                if (row.verified) {
+                    Text(
+                        "Verified: made by Pastaboard's developer.",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                if (listing.description.isNotBlank()) {
+                    Text(listing.description, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+                InfoLine("Installed", row.installed?.let { "v${it.manifest.version}" } ?: "No")
+                InfoLine("Latest", "v${listing.version}")
+                InfoLine("Supports", "Pastaboard ${listing.supportedRange}")
+                InfoLine("Repo", Uri.parse(listing.repo).host ?: listing.repo)
+                if (listing.actions.isNotEmpty()) InfoLine("Adds", listing.actions.joinToString { it.label })
+                if (error != null) {
+                    Text("Error: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+                }
+                Spacer(Modifier.height(16.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when {
+                        busy -> LoadingIndicator(Modifier.size(40.dp))
+                        row.installed == null -> Button(onClick = { onInstall(null) }) { Text("Install v${listing.version}") }
+                        row.updateAvailable -> Button(onClick = { onInstall(null) }) { Text("Update to v${listing.version}") }
+                    }
+                    if (row.installed != null) {
+                        FilledTonalButton(onClick = onSettings) {
+                            Icon(painterResource(R.drawable.ms_settings), null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Settings")
+                        }
+                        OutlinedButton(onClick = onUninstall) { Text("Uninstall") }
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            if (listing.permissions.isNotEmpty()) {
+                item { SectionHeader("Can do") }
+                items(listing.permissions) { p ->
+                    val (title, desc) = PermissionInfo[p] ?: (p to "")
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleSmall)
+                        if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (listing.versions.size > 1 || row.installed != null) {
+                item { SectionHeader("Versions") }
+                items(listing.versions, key = { it.version }) { v ->
+                    val isInstalled = row.installed?.manifest?.version == v.version
+                    val compatible = ModuleStore.isCompatible(listing.withVersion(v), ModuleStore.appVersion)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ms_history), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("v${v.version}" + if (v.updated.isNotBlank()) " · ${v.updated}" else "", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (!compatible) "Needs Pastaboard ${listing.withVersion(v).supportedRange}" else v.changes.ifBlank { "Pastaboard ${listing.withVersion(v).supportedRange}" },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (compatible) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        if (isInstalled) {
+                            Text("Installed", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            TextButton(onClick = { onInstall(v) }, enabled = compatible && !busy) { Text("Install") }
+                        }
+                    }
+                }
+            }
+            item {
+                InfoLine("Checksum", m.sha256.take(16) + "…", mono = true)
+                Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }
@@ -431,28 +579,83 @@ private fun ModuleInfoSheet(
 @Composable
 private fun InfoLine(label: String, value: String, mono: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium.let { if (mono) it.copy(fontFamily = FontFamily.Monospace) else it },
-        )
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(100.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium.let { if (mono) it.copy(fontFamily = FontFamily.Monospace) else it })
     }
 }
 
-/** Module settings, drawn from the module's declared settings (no module code runs here). */
+/**
+ * Unverified modules: show what the module does and can do, and make the user type a phrase so
+ * they've actually read it before it gets access to their keyboard.
+ */
 @Composable
-private fun ModuleSettingsSheet(module: InstalledModule, onDismiss: () -> Unit) {
+private fun PhraseConfirmDialog(m: ModuleManifest, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    val phrase = m.installPhrase
+    val matches = typed.trim().equals(phrase.trim(), ignoreCase = true)
+    AlertDialog(
+        onDismissRequest = onCancel,
+        icon = { Icon(painterResource(R.drawable.ms_extension), null) },
+        title = { Text("Install ${m.name}?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This module isn't verified. It's made by ${m.creator}, not Pastaboard's developer.", style = MaterialTheme.typography.bodyMedium)
+                if (m.description.isNotBlank()) Text(m.description, style = MaterialTheme.typography.bodyMedium)
+                if (m.permissions.isNotEmpty()) {
+                    Text(
+                        "It asks to: " + m.permissions.joinToString { (PermissionInfo[it]?.first ?: it).lowercase() } +
+                            ". Internet stays off until you turn it on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    "Modules run inside your keyboard and can see what you type. To confirm you've read this, type:",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(phrase, style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.primary)
+                OutlinedTextField(
+                    value = typed,
+                    onValueChange = { typed = it },
+                    singleLine = true,
+                    isError = typed.isNotEmpty() && !matches,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm, enabled = matches) { Text("Install") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/**
+ * A module's settings, full screen like Pastaboard's own settings: grouped into the sections the
+ * module declares, then its permissions. No module code runs here.
+ */
+@Composable
+private fun ModuleSettingsPage(module: InstalledModule, modifier: Modifier, onBack: () -> Unit) {
     val m = module.manifest
-    // Saved settings live in ModuleStore; reading its version redraws this sheet when one changes.
     val version = ModuleStore.version
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)),
-        sheetGesturesEnabled = false,
-    ) {
-        LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp)) {
+    val current = remember(version) { ModuleStore.get(m.id) } ?: module
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(m.name) },
+                subtitle = { Text("by ${m.creator} · v${m.version}") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") } },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             item {
-                Text("${m.name} settings", style = MaterialTheme.typography.headlineSmallEmphasized)
                 var tryText by remember { mutableStateOf("") }
                 OutlinedTextField(
                     value = tryText,
@@ -460,241 +663,67 @@ private fun ModuleSettingsSheet(module: InstalledModule, onDismiss: () -> Unit) 
                     label = { Text("Try your keyboard") },
                     supportingText = { Text("Changes show up in the keyboard right away") },
                     shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            items(m.settings, key = { it.key }) { s ->
-                val value = remember(version) { ModuleStore.get(m.id)?.setting(s.key) ?: s.default }
-                Column(Modifier.padding(vertical = 8.dp)) { SettingEditor(m.id, s, value) }
-            }
-            item {
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("Done") }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingTitle(s: ModuleSetting) {
-    Text(s.title, style = MaterialTheme.typography.titleMedium)
-    if (s.description.isNotBlank()) {
-        Text(s.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun SettingEditor(moduleId: String, s: ModuleSetting, value: String) {
-    fun save(v: String) = ModuleStore.setSetting(moduleId, s.key, v)
-    when (s.type) {
-        "section" -> Text(
-            s.title,
-            style = MaterialTheme.typography.titleSmallEmphasized,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        "toggle" -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { SettingTitle(s) }
-            ExpressiveSwitch(value == "true") { save(it.toString()) }
-        }
-        "choice" -> {
-            SettingTitle(s)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                s.options.forEach { option ->
-                    FilterChip(selected = value == option, onClick = { save(option) }, label = { Text(option) })
+            moduleSettingSections(current)
+            if (m.permissions.isNotEmpty()) {
+                item { SectionHeader("Permissions") }
+                item {
+                    Text(
+                        if (m.verified) "Verified module: everything it asks for is allowed. You can still turn things off."
+                        else "Turn off anything you don't want this module to do. Modules run inside the keyboard, so only use ones you trust.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                    )
                 }
-            }
-        }
-        "slider" -> {
-            val steps = if (s.step > 0f) (((s.max - s.min) / s.step).roundToInt() - 1).coerceAtLeast(0) else 0
-            val state = rememberSliderState(
-                value = (value.toFloatOrNull() ?: s.min).coerceIn(s.min, s.max),
-                steps = steps,
-                trackRange = s.min..s.max,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { SettingTitle(s) }
-                Text(formatNumber(state.value) + s.unit, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
-            Slider(
-                state = state,
-                onValueChange = { state.value = it },
-                onValueChangeFinished = { save(formatNumber(state.value)) },
-            )
-        }
-        "color" -> ColorEditor(s, value, ::save)
-        "code" -> CodeEditor(s, value, ::save)
-        else -> DebouncedTextField(s, value, ::save, monospace = false)
-    }
-}
-
-private fun formatNumber(v: Float): String =
-    if (v == v.roundToInt().toFloat()) v.roundToInt().toString() else "%.2f".format(v).trimEnd('0').trimEnd('.')
-
-private val QuickColors = listOf(
-    "", "#FFFFFFFF", "#FF000000", "#FF1B1B1F", "#FF2B2B33", "#FF6750A4", "#FF4A6CF7", "#FF00897B",
-    "#FF4CAF50", "#FFF9A825", "#FFFF7043", "#FFE53935", "#FFEC407A", "#FFB39DDB",
-)
-
-/** Swatches plus a hex field. An empty value means "use the theme". */
-@Composable
-private fun ColorEditor(s: ModuleSetting, value: String, save: (String) -> Unit) {
-    SettingTitle(s)
-    FlowRow(
-        Modifier.padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        QuickColors.forEach { hex ->
-            val selected = value.equals(hex, ignoreCase = true)
-            val color = StyleSheet.parseColor(hex)
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(if (selected) MaterialShapes.Cookie9Sided.toShape() else CircleShape)
-                    .background(color ?: MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, if (selected) MaterialShapes.Cookie9Sided.toShape() else CircleShape)
-                    .clickable { save(hex) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (hex.isEmpty()) Text("A", style = MaterialTheme.typography.labelMedium) // "Auto": follow the theme
-            }
-        }
-    }
-    var text by remember(value) { mutableStateOf(value) }
-    OutlinedTextField(
-        value = text,
-        onValueChange = {
-            text = it
-            if (it.isEmpty() || StyleSheet.parseColor(it) != null) save(it)
-        },
-        label = { Text("Hex color") },
-        placeholder = { Text("#RRGGBB, empty = theme") },
-        isError = text.isNotEmpty() && StyleSheet.parseColor(text) == null,
-        singleLine = true,
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-    )
-}
-
-/** Saves after you stop typing, so the keyboard doesn't reload on every keystroke. */
-@Composable
-private fun DebouncedTextField(s: ModuleSetting, value: String, save: (String) -> Unit, monospace: Boolean) {
-    var text by remember { mutableStateOf(value) }
-    LaunchedEffect(text) {
-        if (text != value) {
-            delay(600)
-            save(text)
-        }
-    }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        label = { Text(s.title) },
-        supportingText = if (s.description.isNotBlank()) ({ Text(s.description) }) else null,
-        textStyle = if (monospace) MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyLarge,
-        minLines = if (monospace) 12 else 1,
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-/** Styler Advanced's editor: Kotlin-style code, checked as you type (it's parsed, never run). */
-@Composable
-private fun CodeEditor(s: ModuleSetting, value: String, save: (String) -> Unit) {
-    var code by remember { mutableStateOf(value) }
-    val result = remember(code) { StyleScript.parse(code) }
-    LaunchedEffect(code) {
-        if (code != value) {
-            delay(800)
-            save(code)
-        }
-    }
-    SettingTitle(s)
-    OutlinedTextField(
-        value = code,
-        onValueChange = { code = it },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-        minLines = 14,
-        isError = result.errors.isNotEmpty(),
-        shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-    )
-    if (result.errors.isEmpty()) {
-        Text(
-            "✓ ${result.properties.size} style propert${if (result.properties.size == 1) "y" else "ies"}",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-    } else {
-        result.errors.take(6).forEach {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
-        }
-    }
-}
-
-/** Manage module repos: the official one plus any you add. */
-@Composable
-private fun RepoSheet(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    var input by remember { mutableStateOf("") }
-    val repos = remember(ModuleStore.version) { ModuleStore.repos() }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Text("Module repos", style = MaterialTheme.typography.headlineSmallEmphasized)
-            Text(
-                "Repos list modules you can install. Only add repos from people you trust: modules can see what you type.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-            )
-            repos.forEachIndexed { i, repo ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ms_cloud), null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (i == 0) "Official Pastaboard modules" else (Uri.parse(repo).host ?: repo), style = MaterialTheme.typography.titleMedium)
-                        Text(repo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                    }
-                    if (i > 0) {
-                        IconButton(onClick = { ModuleStore.removeRepo(repo) }) { Icon(painterResource(R.drawable.ms_delete), "Remove repo") }
+                m.permissions.forEachIndexed { i, p ->
+                    val (title, desc) = PermissionInfo[p] ?: (p to "")
+                    item(key = "perm_$p") {
+                        val position = groupPosition(i, m.permissions.size)
+                        val on = p in current.granted
+                        Group(position = position, onClick = { ModuleStore.setGranted(m.id, p, !on) }) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(title, style = MaterialTheme.typography.titleMedium)
+                                    if (desc.isNotBlank()) Text(desc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                ExpressiveSwitch(on) { ModuleStore.setGranted(m.id, p, it) }
+                            }
+                        }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text("Repo URL") },
-                placeholder = { Text("https://github.com/user/repo") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                "A GitHub repo URL, or a direct link to its index.json.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = {
-                    val added = ModuleStore.addRepo(input)
-                    if (added == null) Toast.makeText(context, "Repo URLs must start with https://", Toast.LENGTH_SHORT).show()
-                    else input = ""
-                },
-                enabled = input.isNotBlank(),
-                modifier = Modifier.align(Alignment.End),
-            ) { Text("Add repo") }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
-private fun warningAccepted(context: Context) =
-    context.getSharedPreferences("module_repos", Context.MODE_PRIVATE).getBoolean("warning_ok", false)
+/** The module's settings, split into its declared sections, each drawn as a group of cards. */
+private fun LazyListScope.moduleSettingSections(module: InstalledModule) {
+    val m = module.manifest
+    val sections = ArrayList<Pair<String, MutableList<ModuleSetting>>>()
+    m.settings.forEach { s ->
+        if (s.type == "section") sections += s.title to mutableListOf()
+        else {
+            if (sections.isEmpty()) sections += "Settings" to mutableListOf()
+            sections.last().second += s
+        }
+    }
+    sections.filter { it.second.isNotEmpty() }.forEach { (title, settings) ->
+        item(key = "section_$title") { SectionHeader(title) }
+        settings.forEachIndexed { i, s ->
+            item(key = s.key) {
+                val value = module.setting(s.key) ?: s.default
+                Group(position = groupPosition(i, settings.size)) { SettingEditor(m.id, s, value) }
+            }
+        }
+    }
+}
 
-private fun acceptWarning(context: Context) =
-    context.getSharedPreferences("module_repos", Context.MODE_PRIVATE).edit().putBoolean("warning_ok", true).apply()
+private fun groupPosition(index: Int, count: Int) = when {
+    count == 1 -> GroupPosition.Single
+    index == 0 -> GroupPosition.First
+    index == count - 1 -> GroupPosition.Last
+    else -> GroupPosition.Middle
+}

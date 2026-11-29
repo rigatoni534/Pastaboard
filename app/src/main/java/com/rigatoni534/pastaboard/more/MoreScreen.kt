@@ -77,7 +77,7 @@ private val Credits = listOf(
 
 /** More: about the project, feedback, and switching keyboards. */
 @Composable
-fun MoreScreen(onRunSetup: () -> Unit) {
+fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showCredits by rememberSaveable { mutableStateOf(false) }
@@ -162,6 +162,13 @@ fun MoreScreen(onRunSetup: () -> Unit) {
             }
 
             item { SectionHeader("Help") }
+            item {
+                Group(position = GroupPosition.Single, onClick = onOpenTour) {
+                    SettingTitle(R.drawable.ms_keyboard, "Keyboard tour")
+                    SettingSubtitle("A minute-long look at Pastaboard's tricks")
+                }
+            }
+            item { Spacer(Modifier.height(8.dp)) }
             item {
                 Group(position = GroupPosition.First, onClick = { openUrl(context, feedbackUrl(version)) }) {
                     SettingTitle(R.drawable.ms_feedback, "Send feedback")

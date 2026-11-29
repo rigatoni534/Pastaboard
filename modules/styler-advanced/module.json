@@ -2,7 +2,7 @@
   "id": "styler-advanced",
   "name": "Styler Advanced",
   "creator": "rigatoni534",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Style your keyboard with Kotlin-style code: every color, shape, font, spacing and press animation, per key if you like. The code is only read, never run, and mistakes are pointed out as you type.",
   "icon": "M193,481L348,636Q359,647 359,664Q359,681 348,692Q337,703 320,703Q303,703 292,692L108,508Q102,502 99.5,495Q97,488 97,480Q97,472 99.5,465Q102,458 108,452L292,268Q304,256 320.5,256Q337,256 349,268Q361,280 361,296.5Q361,313 349,325L193,481ZM767,479L612,324Q601,313 601,296Q601,279 612,268Q623,257 640,257Q657,257 668,268L852,452Q858,458 860.5,465Q863,472 863,480Q863,488 860.5,495Q858,502 852,508L668,692Q656,704 640,703.5Q624,703 612,691Q600,679 600,662.5Q600,646 612,634L767,479Z",
   "supports": {
@@ -14,11 +14,22 @@
   "actions": [],
   "settings": [
     {
+      "key": "s_code",
+      "title": "Style code",
+      "type": "section",
+      "default": ""
+    },
+    {
       "key": "code",
       "title": "Style code",
       "type": "code",
       "default": "// Styler Advanced: Kotlin-style code that Pastaboard reads (it never runs).\n// Change anything below and watch the keyboard update.\n\n// theme recolors everything you don't style below (suggestions, emoji, panels...)\ntheme {\n    seed = Color(0xFFB39DDB)\n}\n\nkeyboard {\n    background = Color(0xFF14121A)\n}\n\nkeys {\n    background = Color(0xFF2A2633)\n    foreground = Color(0xFFEDE7FF)\n    corner = 14.dp\n    pressedCorner = 22.dp\n    border { width = 1.dp; color = Color(0x33FFFFFF) }\n}\n\nsecondaryKeys { background = Color(0xFF3D3550) }\naccentKeys { background = Color(0xFFB39DDB); foreground = Color(0xFF14121A) }\n\nkey(\"space\") { label = \"pastaboard\" }\n\npress {\n    scale = 0.85f\n    rotation = -4f\n    spring(dampingRatio = 0.35f, stiffness = 700f)\n}\n\n// More ideas:\n// key(\"q\") { background = Color.Magenta; font = \"Lobster\" }\n// hints { color = Color(0xFFB39DDB); size = 9.sp }\n// toolbar { background = Color(0xFF14121A); icon = Color.White }\n",
       "description": "Blocks: theme, keyboard, keys, key(\"x\"), secondaryKeys, accentKeys, ghostKeys, hints, border, press, toolbar, preview."
     }
-  ]
+  ],
+  "verified": true,
+  "permissions": [
+    "style"
+  ],
+  "changes": "Verified; settings grouped into sections"
 }

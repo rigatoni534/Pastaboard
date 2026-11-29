@@ -60,6 +60,8 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.extras.TranslationExtra
+import com.rigatoni534.pastaboard.settings.ExpressiveSwitch
+import androidx.compose.foundation.layout.width
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.ui.MorphShape
 
@@ -73,7 +75,7 @@ private data class Step(
 private val steps = listOf(
     Step(
         "Welcome to Pastaboard",
-        "A Material 3 Expressive keyboard. Two quick steps and you're typing.",
+        "A Material 3 Expressive keyboard you can make completely your own. A few quick steps and you're typing.",
         R.drawable.ms_keyboard_fill,
         MaterialShapes.Cookie9Sided,
     ),
@@ -93,7 +95,7 @@ private val steps = listOf(
     ),
     Step(
         "Pick your extras",
-        "Optional downloads. You can change these any time in Settings.",
+        "All optional, and you can change them any time in Settings.",
         R.drawable.ms_download,
         MaterialShapes.Flower,
     ),
@@ -163,7 +165,19 @@ fun SetupScreen(
                     if (s == 3) {
                         Spacer(Modifier.height(20.dp))
                         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Column(Modifier.padding(20.dp)) { TranslationExtra(settings, onChange) }
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                TranslationExtra(settings, onChange)
+                                ExtraSwitch(
+                                    R.drawable.ms_bar_chart, "Typing stats",
+                                    "See how much you type each day. Only counts, kept on this phone.",
+                                    settings.statsEnabled,
+                                ) { v -> onChange { it.copy(statsEnabled = v) } }
+                                ExtraSwitch(
+                                    R.drawable.ms_touch_app, "Learn from my typing",
+                                    "Hitboxes adapt to where you tap. Only tap positions are saved, never text.",
+                                    settings.learnFromTyping,
+                                ) { v -> onChange { it.copy(learnFromTyping = v) } }
+                            }
                         }
                     }
                     if (s == 4) {
@@ -267,5 +281,18 @@ private fun MorphingHero(shape: RoundedPolygon, @DrawableRes icon: Int) {
                 modifier = Modifier.size(88.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun ExtraSwitch(icon: Int, title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        ExpressiveSwitch(checked, onChange)
     }
 }

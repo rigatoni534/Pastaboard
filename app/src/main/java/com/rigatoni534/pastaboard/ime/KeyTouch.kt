@@ -23,6 +23,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -52,6 +53,8 @@ class KeyRegistry {
         var repeat = false
         var pressPreview: String? = null
         var longPressPreview: String? = null
+        /** Horizontal swipes on this key (the space bar moves the caret): called with ±1 per step. */
+        var onSwipe: ((Int) -> Unit)? = null
     }
 
     val entries = LinkedHashMap<String, Entry>()
@@ -93,6 +96,8 @@ fun rememberKeyTouchModifier(
                     var longFired = false
                     var previewId = -1L
                     var done = false
+                    var dragX = 0f
+                    var swiped = false
                 }
                 val active = HashMap<PointerId, Active>()
 
@@ -126,7 +131,7 @@ fun rememberKeyTouchModifier(
                     a.job?.cancel()
                     registry.pressed.remove(a.entry.id)
                     previews?.hide(a.previewId)
-                    if (!commit) return
+                    if (!commit || a.swiped) return
                     val e = a.entry
                     when {
                         e.repeat -> Unit // already fired on press
@@ -193,6 +198,26 @@ fun rememberKeyTouchModifier(
                                 change.changedToUpIgnoreConsumed() -> {
                                     change.consume()
                                     active.remove(change.id)?.let { release(it, commit = true) }
+                                }
+                                change.pressed -> {
+                                    // Swipe along the space bar: one caret step per ~12dp.
+                                    val a = active[change.id] ?: continue
+                                    val onSwipe = a.entry.onSwipe ?: continue
+                                    if (a.done) continue
+                                    a.dragX += change.position.x - change.previousPosition.x
+                                    val step = 12.dp.toPx()
+                                    while (abs(a.dragX) >= step) {
+                                        val dir = if (a.dragX > 0) 1 else -1
+                                        a.dragX -= dir * step
+                                        if (!a.swiped) {
+                                            a.swiped = true
+                                            a.job?.cancel()
+                                            previews?.hide(a.previewId)
+                                        }
+                                        onSwipe(dir)
+                                        haptics?.tap()
+                                    }
+                                    change.consume()
                                 }
                             }
                         }

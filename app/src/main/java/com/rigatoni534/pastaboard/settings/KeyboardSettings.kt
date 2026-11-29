@@ -86,6 +86,12 @@ data class KeyboardSettings(
     /** Experimental, opt-in: apostrophes, commas and question marks added for you. */
     val autopunctuation: Boolean = false,
     val keyShape: KeyShape = KeyShape.Rounded,
+    /** Offer something you just copied in the toolbar. */
+    val clipboardChip: Boolean = true,
+    /** Quick settings shown on Home, in order (see QuickSetting ids in HomeScreen). */
+    val homeQuick: List<String> = listOf("theme", "popup", "autocorrect", "learn", "trainer"),
+    /** Offer a screenshot you just took in the toolbar (needs photo access). */
+    val screenshotChip: Boolean = false,
     /** Show the long-press character in each key's corner. */
     val keyHints: Boolean = true,
     /** Always-visible row of numbers above the letters. */
@@ -155,6 +161,10 @@ object SettingsRepository {
     private val DOUBLE_SPACE = booleanPreferencesKey("double_space_period")
     private val AUTOPUNCT = booleanPreferencesKey("autopunctuation")
     private val KEY_SHAPE = stringPreferencesKey("key_shape")
+    private val CLIP_CHIP = booleanPreferencesKey("clipboard_chip")
+    private val HOME_QUICK = stringPreferencesKey("home_quick")
+
+    private val SHOT_CHIP = booleanPreferencesKey("screenshot_chip")
     private val KEY_HINTS = booleanPreferencesKey("key_hints")
     private val NUMBER_ROW = booleanPreferencesKey("number_row")
     private val LONG_PRESS = intPreferencesKey("long_press_ms")
@@ -190,6 +200,10 @@ object SettingsRepository {
             autoCapitalize = p[AUTO_CAPS] ?: d.autoCapitalize,
             doubleSpacePeriod = p[DOUBLE_SPACE] ?: d.doubleSpacePeriod,
             autopunctuation = p[AUTOPUNCT] ?: d.autopunctuation,
+            clipboardChip = p[CLIP_CHIP] ?: d.clipboardChip,
+            homeQuick = p[HOME_QUICK]?.split(',')?.filter(String::isNotBlank) ?: d.homeQuick,
+
+            screenshotChip = p[SHOT_CHIP] ?: d.screenshotChip,
             keyShape = p[KEY_SHAPE]?.let { runCatching { KeyShape.valueOf(it) }.getOrNull() } ?: d.keyShape,
             keyHints = p[KEY_HINTS] ?: d.keyHints,
             numberRow = p[NUMBER_ROW] ?: d.numberRow,
@@ -235,6 +249,10 @@ object SettingsRepository {
             p[DOUBLE_SPACE] = new.doubleSpacePeriod
             p[AUTOPUNCT] = new.autopunctuation
             p[KEY_SHAPE] = new.keyShape.name
+            p[CLIP_CHIP] = new.clipboardChip
+            p[HOME_QUICK] = new.homeQuick.joinToString(",")
+
+            p[SHOT_CHIP] = new.screenshotChip
             p[KEY_HINTS] = new.keyHints
             p[NUMBER_ROW] = new.numberRow
             p[LONG_PRESS] = new.longPressMs

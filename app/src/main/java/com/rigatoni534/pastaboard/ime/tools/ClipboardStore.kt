@@ -4,7 +4,10 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -18,6 +21,9 @@ data class ClipItem(val text: String, val time: Long)
  */
 class ClipboardStore(private val context: Context) {
     val recent = mutableStateListOf<ClipItem>()
+    /** Something copied just now, offered in the toolbar until used, dismissed or a minute passes. */
+    var fresh by mutableStateOf<ClipItem?>(null)
+        private set
     val pinned = mutableStateListOf<ClipItem>()
 
     private val file = File(context.filesDir, "clipboard.json")
@@ -53,9 +59,24 @@ class ClipboardStore(private val context: Context) {
         val text = clip.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() } ?: return
         if (pinned.any { it.text == text }) return
         recent.removeAll { it.text == text }
-        recent.add(0, ClipItem(text, System.currentTimeMillis()))
+        val item = ClipItem(text, System.currentTimeMillis())
+        recent.add(0, item)
         while (recent.size > MaxRecent) recent.removeAt(recent.lastIndex)
+        // Only offer it if it was really just copied (not an old clip seen on startup).
+        if (stamp == 0L || System.currentTimeMillis() - stamp < 60_000) fresh = item
         save()
+    }
+
+    fun dismissFresh() {
+        fresh = null
+    }
+
+    /** Plain text on the clipboard right now (keyboards may read it while they're in use). */
+    fun currentText(): String =
+        runCatching { manager?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() }.getOrNull().orEmpty()
+
+    fun setText(text: String) {
+        manager?.setPrimaryClip(android.content.ClipData.newPlainText("Pastaboard", text))
     }
 
     fun pin(item: ClipItem) {

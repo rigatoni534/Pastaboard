@@ -1,5 +1,14 @@
 package com.rigatoni534.pastaboard.ime
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.core.view.inputmethod.EditorInfoCompat
+import androidx.core.view.inputmethod.InputConnectionCompat
+import androidx.core.view.inputmethod.InputContentInfoCompat
+import com.rigatoni534.pastaboard.ime.tools.FreshScreenshot
+import com.rigatoni534.pastaboard.ime.tools.ScreenshotWatcher
 import android.content.Intent
 import android.icu.text.BreakIterator
 import android.net.Uri
@@ -77,6 +86,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     private lateinit var clipboard: ClipboardStore
     private lateinit var assist: TypingAssist
     private lateinit var modules: ModuleRuntime
+    private lateinit var screenshots: ScreenshotWatcher
     /** Floating keyboard's bounds in window coordinates (null when docked). */
     private var floatingBounds: Rect? = null
     /** Password / incognito field: no letter model, no learning. */
@@ -100,10 +110,27 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             override fun textBeforeCursor(maxChars: Int): String =
                 currentInputConnection?.getTextBeforeCursor(maxChars, 0)?.toString() ?: ""
 
+            override fun textAfterCursor(maxChars: Int): String =
+                currentInputConnection?.getTextAfterCursor(maxChars, 0)?.toString() ?: ""
+
+            override fun selectedText(): String = currentInputConnection?.getSelectedText(0)?.toString() ?: ""
+
+            override fun deleteBefore(count: Int) {
+                currentInputConnection?.deleteSurroundingText(count, 0)
+            }
+
+            override fun clipboardText(): String = clipboard.currentText()
+
+            override fun setClipboardText(text: String) = clipboard.setText(text)
+
+            override val context: Context get() = this@PastaboardIME
+
             override fun showMessage(text: String) {
                 Toast.makeText(this@PastaboardIME, text, Toast.LENGTH_SHORT).show()
             }
         })
+        assist.wordHook = modules::transformWord
+        screenshots = ScreenshotWatcher(this)
         // (Re)load modules whenever they're installed, toggled or changed in the app.
         lifecycleScope.launch {
             snapshotFlow { ModuleStore.version }.collect { modules.reload(ModuleStore.appVersion) }
@@ -124,6 +151,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 learner.enabled = it.learnFromTyping && !sensitive
                 stats.enabled = it.statsEnabled && !sensitive
                 assist.settings = it
+                screenshots.setEnabled(it.screenshotChip)
                 if (floatingChanged) refreshInsets()
             }
         }
@@ -159,6 +187,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 autoCaps = assist.capsRequested,
                                 moduleItems = modules.items,
                                 style = style,
+                                screenshot = screenshots.fresh?.takeIf { settings.screenshotChip },
                                 actions = actions,
                             )
                         }
@@ -196,6 +225,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // Photo access may have been granted since the keyboard started.
+        screenshots.setEnabled(settings.screenshotChip)
         val options = info?.imeOptions ?: 0
         enterAction = if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) {
             EditorInfo.IME_ACTION_NONE
@@ -218,10 +249,16 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         moveTo(Lifecycle.State.RESUMED)
     }
 
+    /** Latest selection, for swiping the caret along the space bar. */
+    private var selStart = 0
+    private var selEnd = 0
+
     override fun onUpdateSelection(
         oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
         candidatesStart: Int, candidatesEnd: Int,
     ) {
+        selStart = newSelStart
+        selEnd = newSelEnd
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         textVersion++
         assist.refresh()
@@ -239,6 +276,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         // super.onDestroy() calls onFinishInputView(), so it must run before we mark DESTROYED.
         super.onDestroy()
         clipboard.stop()
+        screenshots.setEnabled(false)
         modules.unloadAll()
         moveTo(Lifecycle.State.DESTROYED)
         store.clear()
@@ -348,6 +386,24 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         override fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings) {
             lifecycleScope.launch { SettingsRepository.update(applicationContext, transform) }
         }
+
+        override fun insertScreenshot(screenshot: FreshScreenshot) {
+            screenshots.dismiss()
+            val ic = currentInputConnection ?: return
+            val info = currentInputEditorInfo
+            val accepts = info != null && EditorInfoCompat.getContentMimeTypes(info).any { ClipDescription.compareMimeTypes("image/png", it) }
+            if (accepts) {
+                val content = InputContentInfoCompat(screenshot.uri, ClipDescription("Screenshot", arrayOf("image/png")), null)
+                InputConnectionCompat.commitContent(ic, info, content, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
+            } else {
+                // This app can't take images from keyboards: copy it so it can be pasted instead.
+                getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newUri(contentResolver, "Screenshot", screenshot.uri))
+                Toast.makeText(this@PastaboardIME, "Screenshot copied. Paste it where you need it.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        override fun dismissScreenshot() = screenshots.dismiss()
 
         override fun runModuleAction(id: String) {
             modules.run(id)
@@ -464,6 +520,19 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                     } else {
                         ic.deleteSurroundingText(lastGraphemeLength(before), 0)
                     }
+                }
+            }
+            is Key.MoveCursor -> {
+                assist.onOtherKey()
+                val after = ic.getTextAfterCursor(4000, 0)?.length ?: 0
+                val maxPos = maxOf(selStart, selEnd) + after
+                if (key.select) {
+                    // Caps lock + swipe: keep the anchor, move the other end.
+                    ic.setSelection(selStart, (selEnd + key.steps).coerceIn(0, maxPos))
+                } else {
+                    val base = if (key.steps < 0) minOf(selStart, selEnd) else maxOf(selStart, selEnd)
+                    val pos = (base + key.steps).coerceIn(0, maxPos)
+                    ic.setSelection(pos, pos)
                 }
             }
             Key.Enter -> {

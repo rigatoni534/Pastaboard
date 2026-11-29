@@ -40,7 +40,12 @@ import androidx.compose.runtime.remember
 import android.content.pm.PackageInstaller
 import androidx.compose.runtime.LaunchedEffect
 import com.rigatoni534.pastaboard.home.HomeScreen
+import com.rigatoni534.pastaboard.update.UpdateBanner
+import com.rigatoni534.pastaboard.update.UpdateNotice
 import com.rigatoni534.pastaboard.update.Updater
+import com.rigatoni534.pastaboard.tour.TourScreen
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import com.rigatoni534.pastaboard.update.WhatsNewDialog
 import com.rigatoni534.pastaboard.update.releaseNoteFor
 import com.rigatoni534.pastaboard.modules.ModuleStore
@@ -108,7 +113,10 @@ class MainActivity : ComponentActivity() {
                                 onChange = ::change,
                                 onOpenKeyboardSettings = ::openKeyboardList,
                                 onShowPicker = ::showKeyboardPicker,
-                                onFinish = { change { it.copy(onboarded = true) } },
+                                onFinish = {
+                                    offerTour = true
+                                    change { it.copy(onboarded = true) }
+                                },
                             )
                         } else {
                             MainTabs(current, ::change)
@@ -174,7 +182,32 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun MainTabs(settings: KeyboardSettings, change: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
         var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+        var showTour by rememberSaveable { mutableStateOf(false) }
         val status = rememberImeStatus()
+        val scope = rememberCoroutineScope()
+        // Every time the app opens, look for a newer release (once per launch).
+        LaunchedEffect(Unit) { UpdateNotice.checkOnce(scope, ModuleStore.appVersion) }
+
+        if (showTour) {
+            TourScreen(onDone = { showTour = false })
+            return
+        }
+        if (offerTour) {
+            AlertDialog(
+                onDismissRequest = { offerTour = false },
+                icon = { Icon(painterResource(R.drawable.ms_keyboard), null) },
+                title = { Text("Take a quick tour?") },
+                text = { Text("Pastaboard has a few tricks other keyboards don't, like swiping the space bar and the toolbar. It takes about a minute.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        offerTour = false
+                        showTour = true
+                    }) { Text("Show me") }
+                },
+                dismissButton = { TextButton(onClick = { offerTour = false }) { Text("Maybe later") } },
+            )
+        }
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             bottomBar = {
                 ShortNavigationBar {
@@ -219,6 +252,7 @@ class MainActivity : ComponentActivity() {
                             onChange = change,
                             onSetup = { change { it.copy(onboarded = false) } },
                             onOpenTrainer = { tab = Tab.Train },
+                            onOpenModules = { tab = Tab.Modules },
                         )
                         Tab.Settings -> SettingsScreen(
                             settings = settings,
@@ -227,12 +261,20 @@ class MainActivity : ComponentActivity() {
                         )
                         Tab.Train -> TrainerScreen(keyPopup = settings.keyPopup)
                         Tab.Modules -> ModulesScreen()
-                        Tab.More -> MoreScreen(onRunSetup = { change { it.copy(onboarded = false) } })
+                        Tab.More -> MoreScreen(
+                            onRunSetup = { change { it.copy(onboarded = false) } },
+                            onOpenTour = { showTour = true },
+                        )
                     }
                 }
             }
         }
+        UpdateBanner(onUpdate = { tab = Tab.More })
+        }
     }
+
+    /** Set when setup finishes, so the tour is offered once. */
+    private var offerTour by mutableStateOf(false)
 
     companion object {
         const val EXTRA_REQUEST_MIC = "com.rigatoni534.pastaboard.REQUEST_MIC"

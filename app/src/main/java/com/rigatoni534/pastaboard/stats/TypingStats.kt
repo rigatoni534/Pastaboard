@@ -3,6 +3,7 @@ package com.rigatoni534.pastaboard.stats
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
+import java.time.LocalDate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -13,7 +14,17 @@ import androidx.compose.ui.platform.LocalContext
 import com.rigatoni534.pastaboard.ime.TouchObserver
 import com.rigatoni534.pastaboard.ime.TouchSample
 
-data class StatsSnapshot(val words: Long, val letters: Long, val typingMillis: Long)
+data class DayStats(val date: LocalDate, val words: Long, val letters: Long, val typingMillis: Long)
+
+data class StatsSnapshot(
+    val words: Long,
+    val letters: Long,
+    val typingMillis: Long,
+    /** The last 7 days, oldest first (today last). */
+    val days: List<DayStats> = emptyList(),
+) {
+    val today: DayStats? get() = days.lastOrNull()
+}
 
 /**
  * Opt-in typing stats: counts of words and letters plus active typing time. Only numbers are
@@ -67,10 +78,15 @@ class TypingStats(context: Context) : TouchObserver {
     /** Adds pending counts to storage. Call when the keyboard hides. */
     fun flush() {
         if (words == 0L && letters == 0L && millis == 0L) return
+        val day = "d:" + LocalDate.now()
         prefs.edit()
             .putLong(WORDS, prefs.getLong(WORDS, 0) + words)
             .putLong(LETTERS, prefs.getLong(LETTERS, 0) + letters)
             .putLong(MILLIS, prefs.getLong(MILLIS, 0) + millis)
+            // Per day too, so Home can show how much you type each day.
+            .putLong("$day:w", prefs.getLong("$day:w", 0) + words)
+            .putLong("$day:l", prefs.getLong("$day:l", 0) + letters)
+            .putLong("$day:m", prefs.getLong("$day:m", 0) + millis)
             .apply()
         words = 0; letters = 0; millis = 0; unsaved = 0
         lastKeyAt = 0L
@@ -87,7 +103,13 @@ class TypingStats(context: Context) : TouchObserver {
 
         fun read(context: Context): StatsSnapshot {
             val p = prefs(context)
-            return StatsSnapshot(p.getLong(WORDS, 0), p.getLong(LETTERS, 0), p.getLong(MILLIS, 0))
+            val today = LocalDate.now()
+            val days = (6 downTo 0).map { back ->
+                val date = today.minusDays(back.toLong())
+                val key = "d:$date"
+                DayStats(date, p.getLong("$key:w", 0), p.getLong("$key:l", 0), p.getLong("$key:m", 0))
+            }
+            return StatsSnapshot(p.getLong(WORDS, 0), p.getLong(LETTERS, 0), p.getLong(MILLIS, 0), days)
         }
 
         fun reset(context: Context) {
