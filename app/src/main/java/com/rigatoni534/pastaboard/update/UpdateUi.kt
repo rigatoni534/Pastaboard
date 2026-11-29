@@ -53,6 +53,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 
 /** Shown once after the app updates: what's new in this version. */
 @Composable
@@ -92,13 +95,11 @@ fun WhatsNewDialog(note: ReleaseNote, onDismiss: () -> Unit) {
     )
 }
 
-private sealed interface UpdateState {
-    data object Idle : UpdateState
-    data object Checking : UpdateState
-    data object UpToDate : UpdateState
-    data class Available(val release: Release) : UpdateState
-    data class Downloading(val release: Release) : UpdateState
-    data class Failed(val message: String) : UpdateState
+private sealed interface CheckState {
+    data object Idle : CheckState
+    data object Checking : CheckState
+    data object UpToDate : CheckState
+    data class Failed(val message: String) : CheckState
 }
 
 /** More → Updates: check GitHub for a newer release and install it in a couple of taps. */
@@ -106,74 +107,54 @@ private sealed interface UpdateState {
 fun UpdateCard(appVersion: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // If the launch check already found an update, start there.
-    var state by remember { mutableStateOf<UpdateState>(UpdateNotice.release?.let { UpdateState.Available(it) } ?: UpdateState.Idle) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    var check by remember { mutableStateOf<CheckState>(CheckState.Idle) }
+    val release = UpdateNotice.release
+    val downloading = UpdateNotice.progress
 
-    fun check() {
-        state = UpdateState.Checking
+    fun runCheck() {
+        check = CheckState.Checking
         scope.launch {
-            state = runCatching { Updater.latest() }.fold(
-                onSuccess = { r -> if (r != null && Updater.isNewer(r, appVersion)) UpdateState.Available(r) else UpdateState.UpToDate },
-                onFailure = { UpdateState.Failed("Couldn't reach GitHub. Check your connection.") },
-            )
-        }
-    }
-
-    fun install(release: Release) {
-        if (release.apkUrl == null) {
-            openPage(context, release.pageUrl)
-            return
-        }
-        if (!Updater.canInstall(context)) {
-            Toast.makeText(context, "Allow Pastaboard to install updates, then tap Update again", Toast.LENGTH_LONG).show()
-            Updater.openInstallPermission(context)
-            return
-        }
-        state = UpdateState.Downloading(release)
-        progress = 0f
-        scope.launch {
-            runCatching { Updater.download(context, release) { progress = it } }
-                .onSuccess { apk ->
-                    runCatching { Updater.install(context, apk) }
-                        .onFailure { state = UpdateState.Failed("Couldn't start the installer: ${it.message}") }
-                    state = UpdateState.Available(release)
-                }
-                .onFailure { state = UpdateState.Failed("Download failed: ${it.message}") }
+            check = when (UpdateNotice.checkNow(appVersion)) {
+                null -> CheckState.Failed("Couldn't reach GitHub. Check your connection.")
+                true -> CheckState.Idle
+                false -> CheckState.UpToDate
+            }
         }
     }
 
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
+            val error = UpdateNotice.error ?: (check as? CheckState.Failed)?.message
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ms_download), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Updates", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        when (val s = state) {
-                            UpdateState.Idle -> "You're on $appVersion"
-                            UpdateState.Checking -> "Checking GitHub…"
-                            UpdateState.UpToDate -> "You're up to date ($appVersion)"
-                            is UpdateState.Available -> "Version ${s.release.version} is available"
-                            is UpdateState.Downloading -> "Downloading ${s.release.version}… ${(progress * 100).toInt()}%"
-                            is UpdateState.Failed -> s.message
+                        when {
+                            downloading != null && release != null -> "Downloading ${release.version}… ${(downloading * 100).toInt()}%"
+                            error != null -> error
+                            release != null -> "Version ${release.version} is available"
+                            check == CheckState.Checking -> "Checking GitHub…"
+                            check == CheckState.UpToDate -> "You're up to date ($appVersion)"
+                            else -> "You're on $appVersion"
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (state is UpdateState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (state == UpdateState.Checking) LoadingIndicator(Modifier.size(32.dp))
+                if (check == CheckState.Checking) LoadingIndicator(Modifier.size(32.dp))
             }
-            when (val s = state) {
-                is UpdateState.Downloading -> {
+            when {
+                downloading != null -> {
                     Spacer(Modifier.height(12.dp))
-                    LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(progress = { downloading }, modifier = Modifier.fillMaxWidth())
                 }
-                is UpdateState.Available -> {
-                    if (s.release.notes.isNotBlank()) {
+                release != null -> {
+                    val notes = plainNotes(release.notes)
+                    if (notes.isNotBlank()) {
                         Text(
-                            s.release.notes.lines().filter { it.isNotBlank() }.take(4).joinToString("\n"),
+                            notes,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 4,
@@ -181,12 +162,12 @@ fun UpdateCard(appVersion: String) {
                         )
                     }
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { install(s.release) }) { Text("Update to ${s.release.version}") }
-                        TextButton(onClick = { openPage(context, s.release.pageUrl) }) { Text("Release notes") }
+                        Button(onClick = { UpdateNotice.install(context, release) }) { Text("Update to ${release.version}") }
+                        TextButton(onClick = { openPage(context, release.pageUrl) }) { Text("Release notes") }
                     }
                 }
                 else -> Row(Modifier.padding(top = 12.dp)) {
-                    FilledTonalButton(onClick = ::check, enabled = state != UpdateState.Checking) { Text("Check for updates") }
+                    FilledTonalButton(onClick = ::runCheck, enabled = check != CheckState.Checking) { Text("Check for updates") }
                 }
             }
         }
@@ -197,59 +178,122 @@ private fun openPage(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-/** Result of the update check that runs whenever the app opens. */
+/** Release notes from GitHub (Markdown) as a few lines of plain text. */
+private fun plainNotes(markdown: String): String =
+    markdown.lines()
+        .map { it.trim().removePrefix("#").removePrefix("#").removePrefix("#").trim().removePrefix("- ").removePrefix("* ").replace("**", "") }
+        .filter { it.isNotBlank() }
+        .take(6)
+        .joinToString("\n")
+
+/**
+ * The update check that runs every time the app opens, plus the download / install shared by the
+ * pop-up and the Updates card (so a download keeps going if you leave the screen).
+ */
 object UpdateNotice {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** A newer release, if there is one. */
     var release by mutableStateOf<Release?>(null)
         private set
+    /** "Later" was tapped; the pop-up comes back next time the app opens. */
     var dismissed by mutableStateOf(false)
-    private var checked = false
+    /** Download progress 0..1 while an update downloads. */
+    var progress by mutableStateOf<Float?>(null)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
 
-    fun checkOnce(scope: kotlinx.coroutines.CoroutineScope, appVersion: String) {
-        if (checked) return
-        checked = true
+    private var lastCheck = 0L
+    /** Waiting on "Allow installs from Pastaboard"; picks up again when you come back. */
+    private var wantsInstall = false
+
+    /** Called whenever the app comes to the front. */
+    fun onAppOpened(context: Context, appVersion: String) {
+        dismissed = false
+        val pending = release
+        if (wantsInstall && pending != null && Updater.canInstall(context)) install(context, pending)
+        // Don't ask GitHub again if we just did (its API limits how often you can).
+        if (System.currentTimeMillis() - lastCheck < 2 * 60_000) return
+        scope.launch { checkNow(appVersion) }
+    }
+
+    /** Returns true if an update is available, false if up to date, null if the check failed. */
+    suspend fun checkNow(appVersion: String): Boolean? {
+        lastCheck = System.currentTimeMillis()
+        val latest = runCatching { Updater.latest() }.getOrElse { return null }
+        release = latest?.takeIf { Updater.isNewer(it, appVersion) }
+        return release != null
+    }
+
+    fun install(context: Context, release: Release) {
+        val app = context.applicationContext
+        wantsInstall = false
+        error = null
+        if (release.apkUrl == null) {
+            openPage(context, release.pageUrl)
+            return
+        }
+        if (!Updater.canInstall(app)) {
+            wantsInstall = true
+            Toast.makeText(app, "Allow Pastaboard to install updates, then come back", Toast.LENGTH_LONG).show()
+            Updater.openInstallPermission(app)
+            return
+        }
+        if (progress != null) return
+        progress = 0f
         scope.launch {
-            runCatching { Updater.latest() }.getOrNull()
-                ?.takeIf { Updater.isNewer(it, appVersion) }
-                ?.let { release = it }
+            runCatching { Updater.download(app, release) { p -> scope.launch { progress = p } } }
+                .onSuccess { apk ->
+                    runCatching { Updater.install(app, apk) }.onFailure { error = "Couldn't start the installer: ${it.message}" }
+                }
+                .onFailure { error = "Download failed: ${it.message}" }
+            progress = null
         }
     }
 }
 
-/** Slides down from the top when a newer version is out. */
+/** Pops up whenever the app opens and a newer version is out: install it right there. */
 @Composable
-fun UpdateBanner(onUpdate: () -> Unit) {
-    val release = UpdateNotice.release
-    AnimatedVisibility(
-        visible = release != null && !UpdateNotice.dismissed,
-        enter = slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { -it } + fadeIn(),
-        exit = slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { -it } + fadeOut(),
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            shadowElevation = 8.dp,
-        ) {
-            Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(36.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painterResource(R.drawable.ms_download), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("New update available", style = MaterialTheme.typography.titleSmallEmphasized)
-                    Text("Version ${release?.version ?: ""}", style = MaterialTheme.typography.bodySmall)
-                }
-                TextButton(onClick = {
-                    UpdateNotice.dismissed = true
-                    onUpdate()
-                }) { Text("Update") }
-                IconButton(onClick = { UpdateNotice.dismissed = true }) {
-                    Icon(painterResource(R.drawable.ms_close), "Dismiss", Modifier.size(18.dp))
-                }
+fun UpdatePopup() {
+    val context = LocalContext.current
+    val release = UpdateNotice.release ?: return
+    val downloading = UpdateNotice.progress
+    if (UpdateNotice.dismissed && downloading == null) return
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        onDismissRequest = { if (downloading == null) UpdateNotice.dismissed = true },
+        icon = {
+            Box(
+                Modifier.size(64.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ms_download), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(32.dp))
             }
-        }
-    }
+        },
+        title = { Text("Update available", style = MaterialTheme.typography.headlineSmallEmphasized) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Version ${release.version} is ready to install.",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.primary,
+                )
+                val notes = plainNotes(release.notes)
+                if (notes.isNotBlank()) Text(notes, style = MaterialTheme.typography.bodyMedium, maxLines = 8)
+                if (downloading != null) {
+                    LinearWavyProgressIndicator(progress = { downloading }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                }
+                UpdateNotice.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.error) }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { UpdateNotice.install(context, release) }, enabled = downloading == null) {
+                Text(if (downloading != null) "Downloading… ${(downloading * 100).toInt()}%" else "Install")
+            }
+        },
+        dismissButton = {
+            if (downloading == null) TextButton(onClick = { UpdateNotice.dismissed = true }) { Text("Later") }
+        },
+    )
 }

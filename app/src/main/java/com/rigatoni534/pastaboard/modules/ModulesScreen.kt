@@ -2,9 +2,9 @@
 
 package com.rigatoni534.pastaboard.modules
 
+import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -84,7 +84,6 @@ import com.rigatoni534.pastaboard.settings.ExpressiveSwitch
 import com.rigatoni534.pastaboard.settings.Group
 import com.rigatoni534.pastaboard.settings.GroupPosition
 import com.rigatoni534.pastaboard.settings.SectionHeader
-import com.rigatoni534.pastaboard.ui.predictiveBackPreview
 import com.rigatoni534.pastaboard.ui.rememberPathPainter
 import kotlinx.coroutines.launch
 
@@ -165,28 +164,23 @@ fun ModulesScreen() {
         byId.values.toList()
     }
 
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler(enabled = settingsFor != null) { progress ->
-        try {
-            progress.collect { backProgress = it.progress }
-            settingsFor = null
-        } finally {
-            backProgress = 0f
-        }
-    }
     val motion = MaterialTheme.motionScheme
-    AnimatedContent(
-        targetState = settingsFor,
+    // Predictive back: swiping back shows the module list underneath.
+    PredictiveBackHost(
+        current = settingsFor,
+        backTarget = null,
+        enabled = settingsFor != null,
+        onBack = { settingsFor = null },
+        label = "modulesPage",
         transitionSpec = {
             val forward = targetState != null
             (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
         },
-        label = "modulesPage",
     ) { id ->
         val module = id?.let { ModuleStore.get(it) }
         if (module != null) {
-            ModuleSettingsPage(module, Modifier.predictiveBackPreview(backProgress), onBack = { settingsFor = null })
+            ModuleSettingsPage(module, Modifier, onBack = { settingsFor = null })
         } else {
             ModuleList(
                 rows = rows,

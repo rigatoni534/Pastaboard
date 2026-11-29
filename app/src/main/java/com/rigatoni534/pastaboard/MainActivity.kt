@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard
 
+import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
 import android.content.Intent
 import android.os.Bundle
@@ -34,13 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import android.content.pm.PackageInstaller
 import androidx.compose.runtime.LaunchedEffect
 import com.rigatoni534.pastaboard.home.HomeScreen
-import com.rigatoni534.pastaboard.update.UpdateBanner
+import com.rigatoni534.pastaboard.update.UpdatePopup
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.rigatoni534.pastaboard.update.UpdateNotice
 import com.rigatoni534.pastaboard.update.Updater
 import com.rigatoni534.pastaboard.tour.TourScreen
@@ -50,7 +52,6 @@ import com.rigatoni534.pastaboard.update.WhatsNewDialog
 import com.rigatoni534.pastaboard.update.releaseNoteFor
 import com.rigatoni534.pastaboard.modules.ModuleStore
 import com.rigatoni534.pastaboard.modules.ModulesScreen
-import com.rigatoni534.pastaboard.ui.predictiveBackPreview
 import com.rigatoni534.pastaboard.more.MoreScreen
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.SettingsRepository
@@ -184,9 +185,8 @@ class MainActivity : ComponentActivity() {
         var tab by rememberSaveable { mutableStateOf(Tab.Home) }
         var showTour by rememberSaveable { mutableStateOf(false) }
         val status = rememberImeStatus()
-        val scope = rememberCoroutineScope()
-        // Every time the app opens, look for a newer release (once per launch).
-        LaunchedEffect(Unit) { UpdateNotice.checkOnce(scope, ModuleStore.appVersion) }
+        // Every time the app opens (or comes back to the front), look for a newer release.
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, ModuleStore.appVersion) }
 
         if (showTour) {
             TourScreen(onDone = { showTour = false })
@@ -224,27 +224,16 @@ class MainActivity : ComponentActivity() {
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
-            // Predictive back: on any tab but Home, swiping back previews returning to Home.
-            var backProgress by remember { mutableFloatStateOf(0f) }
-            PredictiveBackHandler(enabled = tab != Tab.Home) { progress ->
-                try {
-                    progress.collect { backProgress = it.progress }
-                    tab = Tab.Home
-                } finally {
-                    backProgress = 0f
-                }
-            }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(bottom = padding.calculateBottomPadding())
-                    .predictiveBackPreview(backProgress),
-            ) {
-                AnimatedContent(
-                    targetState = tab,
-                    transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
-                    label = "tab",
-                ) { t ->
+            // Predictive back: on any tab but Home, swiping back shows Home underneath.
+            PredictiveBackHost(
+                current = tab,
+                backTarget = Tab.Home,
+                enabled = tab != Tab.Home,
+                onBack = { tab = Tab.Home },
+                modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+                label = "tab",
+                transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+            ) { t ->
                     when (t) {
                         Tab.Home -> HomeScreen(
                             settings = settings,
@@ -266,10 +255,9 @@ class MainActivity : ComponentActivity() {
                             onOpenTour = { showTour = true },
                         )
                     }
-                }
             }
         }
-        UpdateBanner(onUpdate = { tab = Tab.More })
+        UpdatePopup()
         }
     }
 

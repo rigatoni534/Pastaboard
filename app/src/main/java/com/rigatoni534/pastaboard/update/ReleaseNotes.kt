@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.3",
+        "Never miss an update",
+        listOf(
+            "Every time you open Pastaboard it checks for an update and pops up to install it right there",
+            "Swiping back now shows the screen you're going back to underneath, so you can see where you'll land",
+        ),
+    ),
+    ReleaseNote(
         "0.6.2",
         "Frosted glass everywhere",
         listOf(

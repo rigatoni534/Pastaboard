@@ -2,12 +2,12 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,7 +108,6 @@ import com.rigatoni534.pastaboard.ime.tools.asItem
 import com.rigatoni534.pastaboard.ime.tools.moduleActionId
 import com.rigatoni534.pastaboard.ime.tools.painter
 import com.rigatoni534.pastaboard.modules.ModuleStore
-import com.rigatoni534.pastaboard.ui.predictiveBackPreview
 import com.rigatoni534.pastaboard.stats.TypingStats
 import com.rigatoni534.pastaboard.text.UserWords
 import com.rigatoni534.pastaboard.touch.TouchModel
@@ -174,31 +173,25 @@ fun SettingsScreen(
 ) {
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = pageName?.let { SettingsPage.valueOf(it) }
-    // Predictive back: the page shrinks toward the settings home while you swipe.
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler(enabled = page != null) { progress ->
-        try {
-            progress.collect { backProgress = it.progress }
-            pageName = null
-        } finally {
-            backProgress = 0f
-        }
-    }
     val motion = MaterialTheme.motionScheme
 
-    AnimatedContent(
-        targetState = page,
+    // Predictive back: swiping back shows the settings home underneath.
+    PredictiveBackHost(
+        current = page,
+        backTarget = null,
+        enabled = page != null,
+        onBack = { pageName = null },
+        label = "settingsPage",
         transitionSpec = {
             val forward = targetState != null
             (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
         },
-        label = "settingsPage",
     ) { p ->
         if (p == null) {
             SettingsHome(settings, onChange) { pageName = it.name }
         } else {
-            SettingsPageScaffold(p.title, Modifier.predictiveBackPreview(backProgress), onBack = { pageName = null }) {
+            SettingsPageScaffold(p.title, Modifier, onBack = { pageName = null }) {
                 when (p) {
                     SettingsPage.Look -> lookPage(settings, onChange)
                     SettingsPage.Keys -> keysPage(settings, onChange)
