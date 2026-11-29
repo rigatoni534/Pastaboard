@@ -318,6 +318,8 @@ fun KeyboardRoot(
             hints = settings.keyHints,
             numberRow = settings.numberRow,
             longPressMs = settings.longPressMs.toLong(),
+            keyGap = settings.keyGap,
+            keyHeightFraction = settings.keyHeightFraction,
         ),
     ) {
         if (settings.floating) {

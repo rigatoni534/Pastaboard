@@ -141,6 +141,10 @@ data class KeyboardSettings(
     val backgroundY: Float = 0.5f,
     /** Frosted glass: keys show a blurred copy of the image behind them (0 = off, 1 = most blur). */
     val keyBlur: Float = 0f,
+    /** Space between keys side by side, in dp (smaller = wider keys). */
+    val keyGap: Float = DefaultKeyGap,
+    /** How much of each row the key fills top to bottom (the rest is the gap between rows). */
+    val keyHeightFraction: Float = DefaultKeyHeightFraction,
     val onboarded: Boolean = false,
 )
 
@@ -220,6 +224,8 @@ object SettingsRepository {
     private val BG_X = floatPreferencesKey("background_x")
     private val BG_Y = floatPreferencesKey("background_y")
     private val KEY_BLUR = floatPreferencesKey("key_blur")
+    private val KEY_GAP = floatPreferencesKey("key_gap")
+    private val KEY_HEIGHT_FRACTION = floatPreferencesKey("key_height_fraction")
 
     private fun read(p: Preferences): KeyboardSettings {
         val d = KeyboardSettings()
@@ -272,6 +278,8 @@ object SettingsRepository {
             backgroundX = p[BG_X] ?: d.backgroundX,
             backgroundY = p[BG_Y] ?: d.backgroundY,
             keyBlur = p[KEY_BLUR] ?: d.keyBlur,
+            keyGap = (p[KEY_GAP] ?: d.keyGap).coerceIn(MinKeyGap, MaxKeyGap),
+            keyHeightFraction = (p[KEY_HEIGHT_FRACTION] ?: d.keyHeightFraction).coerceIn(MinKeyHeightFraction, MaxKeyHeightFraction),
             onboarded = p[ONBOARDED] ?: d.onboarded,
         )
     }
@@ -332,7 +340,17 @@ object SettingsRepository {
             p[BG_X] = new.backgroundX
             p[BG_Y] = new.backgroundY
             p[KEY_BLUR] = new.keyBlur
+            p[KEY_GAP] = new.keyGap
+            p[KEY_HEIGHT_FRACTION] = new.keyHeightFraction
             p[ONBOARDED] = new.onboarded
         }
     }
 }
+
+/** Key size limits (Settings → Keys & typing → Key size). */
+const val DefaultKeyGap = 6f
+const val MinKeyGap = 1f
+const val MaxKeyGap = 14f
+const val DefaultKeyHeightFraction = 51f / 62f
+const val MinKeyHeightFraction = 0.62f
+const val MaxKeyHeightFraction = 0.96f

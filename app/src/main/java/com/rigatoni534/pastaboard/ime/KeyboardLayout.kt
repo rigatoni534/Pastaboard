@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaboard.ime
 
+import com.rigatoni534.pastaboard.settings.DefaultKeyHeightFraction
+import com.rigatoni534.pastaboard.settings.DefaultKeyGap
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -100,12 +102,14 @@ sealed interface Key {
 // Measured from Gboard on a 1080px-wide, 450dpi screen.
 private val BaseKeyHeight = 51.dp
 private val BaseRowGap = 11.dp
-internal val KeyGap: Dp @Composable get() = LocalStyleSheet.current.dp("key.gap") ?: 6.dp
+internal val KeyGap: Dp @Composable get() = LocalStyleSheet.current.dp("key.gap") ?: LocalKeyAppearance.current.keyGap.dp
 
 /** Keyboard height multiplier from the resize tool. */
 internal val LocalKeyScale = compositionLocalOf { 1f }
-internal val KeyHeight: Dp @Composable get() = BaseKeyHeight * LocalKeyScale.current
-internal val RowGap: Dp @Composable get() = LocalStyleSheet.current.dp("row.gap") ?: (BaseRowGap * LocalKeyScale.current)
+/** One row: a key plus the gap below it. Key size splits it between the two. */
+private val RowPitch: Dp @Composable get() = (BaseKeyHeight + BaseRowGap) * LocalKeyScale.current
+internal val KeyHeight: Dp @Composable get() = RowPitch * LocalKeyAppearance.current.keyHeightFraction
+internal val RowGap: Dp @Composable get() = LocalStyleSheet.current.dp("row.gap") ?: (RowPitch - KeyHeight)
 private val SidePad = 5.dp
 private val TopPad = 9.dp
 private val BottomPad = 14.dp
@@ -126,6 +130,10 @@ data class KeyAppearance(
     val hints: Boolean = true,
     val numberRow: Boolean = false,
     val longPressMs: Long = 300L,
+    /** Space between keys in a row, in dp. */
+    val keyGap: Float = DefaultKeyGap,
+    /** Share of each row the key fills top to bottom. */
+    val keyHeightFraction: Float = DefaultKeyHeightFraction,
 )
 
 internal val LocalKeyAppearance = staticCompositionLocalOf { KeyAppearance() }

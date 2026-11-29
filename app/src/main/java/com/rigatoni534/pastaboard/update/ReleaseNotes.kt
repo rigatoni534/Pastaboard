@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.4",
+        "Resize your keys",
+        listOf(
+            "New Key size settings: make keys wider or narrower and taller or shorter, without changing the keyboard's size",
+            "Keys & typing now has a live preview at the top",
+        ),
+    ),
+    ReleaseNote(
         "0.6.3",
         "Never miss an update",
         listOf(

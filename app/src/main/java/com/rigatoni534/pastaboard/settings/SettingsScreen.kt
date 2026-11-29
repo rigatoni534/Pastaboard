@@ -427,6 +427,7 @@ private fun LazyListScope.lookPage(settings: KeyboardSettings, onChange: ((Keybo
 }
 
 private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { KeyboardPreview(settings) }
     item { SectionHeader("Layout") }
     item {
         SwitchRow(GroupPosition.First, R.drawable.ms_dialpad, "Number row", "Always show 1–0 above the letters",
@@ -434,12 +435,13 @@ private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((Keybo
     }
     item {
         val height = rememberSliderState(value = settings.heightScale, steps = 13, trackRange = MinHeightScale..MaxHeightScale)
-        Group(position = GroupPosition.Last) {
+        Group(position = GroupPosition.Middle) {
             SettingTitle(R.drawable.ms_height, "Keyboard height")
             LabeledValue("Height", "${(height.value * 100).roundToInt()}%")
             Slider(state = height, onValueChange = { height.value = it }, onValueChangeFinished = { onChange { s -> s.copy(heightScale = height.value) } })
         }
     }
+    item { KeySizeItem(settings, onChange) }
 
     item { SectionHeader("Pressing keys") }
     item {
@@ -747,6 +749,41 @@ private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((Ke
 // ---- Pieces ----------------------------------------------------------------------------------------
 
 /**
+ * Key size: how wide keys are (by shrinking the gaps between them) and how tall they are within
+ * each row. The keyboard itself stays the same size; Keyboard height changes that.
+ */
+@Composable
+private fun KeySizeItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    // Width is shown as how much of its slot a key fills, so "more" means a bigger key.
+    fun widthOf(gap: Float) = (MaxKeyGap - gap) / (MaxKeyGap - MinKeyGap)
+    fun gapOf(width: Float) = MaxKeyGap - width * (MaxKeyGap - MinKeyGap)
+    val width = rememberSliderState(value = widthOf(settings.keyGap), trackRange = 0f..1f)
+    val height = rememberSliderState(value = settings.keyHeightFraction, trackRange = MinKeyHeightFraction..MaxKeyHeightFraction)
+    // Follow the setting when it changes elsewhere (like Reset).
+    LaunchedEffect(settings.keyGap) { width.value = widthOf(settings.keyGap) }
+    LaunchedEffect(settings.keyHeightFraction) { height.value = settings.keyHeightFraction }
+    val save by rememberUpdatedState(onChange)
+    fun commit() = save { it.copy(keyGap = gapOf(width.value), keyHeightFraction = height.value) }
+    val changed = settings.keyGap != DefaultKeyGap || settings.keyHeightFraction != DefaultKeyHeightFraction
+    Group(position = GroupPosition.Last) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                SettingTitle(R.drawable.ms_keyboard, "Key size")
+                SettingSubtitle("Bigger keys mean smaller gaps between them. The keyboard stays the same size.")
+            }
+            TextButton(enabled = changed, onClick = {
+                save { it.copy(keyGap = DefaultKeyGap, keyHeightFraction = DefaultKeyHeightFraction) }
+            }) { Text("Reset") }
+        }
+        Spacer(Modifier.height(8.dp))
+        LabeledValue("Width", "${(width.value * 100).roundToInt()}%")
+        Slider(state = width, onValueChange = { width.value = it }, onValueChangeFinished = { commit() })
+        LabeledValue("Height", "${(height.value * 100).roundToInt()}%")
+        Slider(state = height, onValueChange = { height.value = it }, onValueChangeFinished = { commit() })
+    }
+}
+
+/**
  * A keyboard-shaped frame showing the background as it will be framed: drag to move it, pinch to
  * zoom. Faint key outlines show where the keys will sit. Saves shortly after you stop.
  */
@@ -901,7 +938,10 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
             LocalShowPressPreview provides false,
             LocalKeyScale provides settings.heightScale,
             LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
-            LocalKeyAppearance provides KeyAppearance(settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong()),
+            LocalKeyAppearance provides KeyAppearance(
+                settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong(),
+                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction,
+            ),
         ) {
             Column {
                 Text(
