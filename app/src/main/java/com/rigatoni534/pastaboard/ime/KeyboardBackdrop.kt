@@ -5,17 +5,31 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,10 +37,62 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** A picture behind the keys, plus how much it's toned down and how see-through keys are over it. */
-data class KeyboardBackdrop(val image: ImageBitmap, val dim: Float, val keyOpacity: Float)
+const val MaxBackdropZoom = 5f
+
+/** Where the backdrop is drawn, so keys can line their frosted glass up with the picture behind them. */
+class BackdropArea {
+    var coords: LayoutCoordinates? by mutableStateOf(null)
+}
+
+/** A picture behind the keys, how it's framed, how much it's toned down, and how keys sit over it. */
+@Stable
+class KeyboardBackdrop(
+    val image: ImageBitmap,
+    /** Small blurred copy for frosted keys, or null when blur is off. */
+    val blurred: ImageBitmap?,
+    val dim: Float,
+    val keyOpacity: Float,
+    val zoom: Float,
+    val centerX: Float,
+    val centerY: Float,
+    val area: BackdropArea,
+) {
+    fun crop(areaW: Float, areaH: Float): Rect =
+        backdropCrop(image.width, image.height, areaW, areaH, zoom, centerX, centerY)
+}
 
 val LocalKeyboardBackdrop = compositionLocalOf<KeyboardBackdrop?> { null }
+
+/**
+ * The part of an [imgW]×[imgH] image (as 0..1 fractions) that fills an [areaW]×[areaH] area at
+ * [zoom], centered as close to ([cx], [cy]) as the image's edges allow.
+ */
+fun backdropCrop(imgW: Int, imgH: Int, areaW: Float, areaH: Float, zoom: Float, cx: Float, cy: Float): Rect {
+    if (areaW <= 0f || areaH <= 0f || imgW <= 0 || imgH <= 0) return Rect(0f, 0f, 1f, 1f)
+    val scale = max(areaW / imgW, areaH / imgH) * zoom.coerceIn(1f, MaxBackdropZoom)
+    val w = (areaW / scale / imgW).coerceAtMost(1f)
+    val h = (areaH / scale / imgH).coerceAtMost(1f)
+    val x = cx.coerceIn(w / 2, 1 - w / 2)
+    val y = cy.coerceIn(h / 2, 1 - h / 2)
+    return Rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+}
+
+/**
+ * Draws [img] so its [crop] fills an area of [areaSize]; [offset] is where this draw scope sits
+ * inside that area (keys use it to show just the bit behind them).
+ */
+fun DrawScope.drawBackdropImage(img: ImageBitmap, crop: Rect, areaSize: Size, offset: Offset = Offset.Zero) {
+    val fullW = areaSize.width / crop.width
+    val fullH = areaSize.height / crop.height
+    drawImage(
+        img,
+        srcOffset = IntOffset.Zero,
+        srcSize = IntSize(img.width, img.height),
+        dstOffset = IntOffset((-crop.left * fullW - offset.x).roundToInt(), (-crop.top * fullH - offset.y).roundToInt()),
+        dstSize = IntSize(fullW.roundToInt().coerceAtLeast(1), fullH.roundToInt().coerceAtLeast(1)),
+        filterQuality = FilterQuality.High,
+    )
+}
 
 /** The background image, copied (and shrunk) into the app's private storage. */
 object BackgroundImage {
@@ -65,6 +131,51 @@ object BackgroundImage {
         runCatching { BitmapFactory.decodeFile(file(context).path)?.asImageBitmap() }.getOrNull()
 }
 
+/**
+ * A tiny, heavily blurred copy of [src]. Scaled back up with filtering it reads as frosted glass,
+ * and it's cheap enough to draw under every key. More [amount] = smaller copy = more blur.
+ */
+internal fun blurBitmap(src: Bitmap, amount: Float): Bitmap {
+    val a = amount.coerceIn(0.05f, 1f)
+    val longest = (200 - 170 * a).roundToInt()
+    val f = longest.toFloat() / max(src.width, src.height)
+    val w = max(1, (src.width * f).roundToInt())
+    val h = max(1, (src.height * f).roundToInt())
+    val small = Bitmap.createScaledBitmap(src, w, h, true)
+    val px = IntArray(w * h)
+    small.getPixels(px, 0, w, 0, 0, w, h)
+    val tmp = IntArray(px.size)
+    repeat(3) {
+        boxPass(px, tmp, w, h, 2, horizontal = true)
+        boxPass(tmp, px, w, h, 2, horizontal = false)
+    }
+    return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+}
+
+private fun boxPass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+    val lines = if (horizontal) h else w
+    val len = if (horizontal) w else h
+    val n = 2 * r + 1
+    for (line in 0 until lines) {
+        for (i in 0 until len) {
+            var a = 0
+            var red = 0
+            var g = 0
+            var b = 0
+            for (k in -r..r) {
+                val j = (i + k).coerceIn(0, len - 1)
+                val p = if (horizontal) src[line * w + j] else src[j * w + line]
+                a += p ushr 24
+                red += (p shr 16) and 0xFF
+                g += (p shr 8) and 0xFF
+                b += p and 0xFF
+            }
+            val idx = if (horizontal) line * w + i else i * w + line
+            dst[idx] = ((a / n) shl 24) or ((red / n) shl 16) or ((g / n) shl 8) or (b / n)
+        }
+    }
+}
+
 /** Loads the background image when one is set (reloads whenever a new one is picked). */
 @Composable
 fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
@@ -72,24 +183,44 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
     val image by produceState<ImageBitmap?>(null, settings.backgroundImage) {
         value = if (settings.backgroundImage == 0L) null else withContext(Dispatchers.IO) { BackgroundImage.load(context) }
     }
-    val img = image ?: return null
-    return KeyboardBackdrop(img, settings.backgroundDim.coerceIn(0f, 0.9f), settings.keyOpacity.coerceIn(0.3f, 1f))
+    val img = image
+    val blurAmount = settings.keyBlur
+    val blurred by produceState<ImageBitmap?>(null, img, blurAmount) {
+        value = if (img == null || blurAmount <= 0.01f) null
+        else withContext(Dispatchers.Default) { runCatching { blurBitmap(img.asAndroidBitmap(), blurAmount).asImageBitmap() }.getOrNull() }
+    }
+    val area = remember { BackdropArea() }
+    if (img == null) return null
+    val dim = settings.backgroundDim.coerceIn(0f, 0.9f)
+    val opacity = settings.keyOpacity.coerceIn(0.3f, 1f)
+    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY) {
+        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area)
+    }
 }
 
-/** Draws [backdrop] cropped to fill, then a [scrim] wash on top so keys stay readable. */
+/** Draws [backdrop] framed as set, then a [scrim] wash on top so keys stay readable. */
 fun Modifier.keyboardBackdrop(backdrop: KeyboardBackdrop?, scrim: Color): Modifier {
     if (backdrop == null) return this
-    return drawBehind {
-        val img = backdrop.image
-        val scale = max(size.width / img.width, size.height / img.height)
-        val srcW = (size.width / scale).roundToInt().coerceIn(1, img.width)
-        val srcH = (size.height / scale).roundToInt().coerceIn(1, img.height)
-        drawImage(
-            img,
-            srcOffset = IntOffset((img.width - srcW) / 2, (img.height - srcH) / 2),
-            srcSize = IntSize(srcW, srcH),
-            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-        )
+    return onGloballyPositioned { backdrop.area.coords = it }
+        .drawBehind {
+            clipRect { drawBackdropImage(backdrop.image, backdrop.crop(size.width, size.height), size) }
+            drawRect(scrim.copy(alpha = backdrop.dim))
+        }
+}
+
+/** Frosted glass for one key: the blurred picture that sits right behind it. */
+@Composable
+fun Modifier.keyGlass(backdrop: KeyboardBackdrop?, scrim: Color): Modifier {
+    val blurred = backdrop?.blurred ?: return this
+    val pos = remember { mutableStateOf<Offset?>(null) }
+    return onGloballyPositioned { c ->
+        val area = backdrop.area.coords
+        pos.value = if (area != null && area.isAttached && c.isAttached) area.localPositionOf(c, Offset.Zero) else null
+    }.drawBehind {
+        val o = pos.value ?: return@drawBehind
+        val area = backdrop.area.coords?.takeIf { it.isAttached } ?: return@drawBehind
+        val areaSize = area.size.toSize()
+        drawBackdropImage(blurred, backdrop.crop(areaSize.width, areaSize.height), areaSize, o)
         drawRect(scrim.copy(alpha = backdrop.dim))
     }
 }

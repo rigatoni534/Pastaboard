@@ -116,6 +116,23 @@ import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import com.rigatoni534.pastaboard.ime.MaxBackdropZoom
+import com.rigatoni534.pastaboard.ime.backdropCrop
+import com.rigatoni534.pastaboard.ime.drawBackdropImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 
 private enum class SettingsPage(
     val title: String,
@@ -736,6 +753,82 @@ private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((Ke
 
 // ---- Pieces ----------------------------------------------------------------------------------------
 
+/**
+ * A keyboard-shaped frame showing the background as it will be framed: drag to move it, pinch to
+ * zoom. Faint key outlines show where the keys will sit. Saves shortly after you stop.
+ */
+@Composable
+private fun BackgroundCropEditor(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val backdrop = rememberKeyboardBackdrop(settings)
+    val colors = MaterialTheme.colorScheme
+    var zoom by remember(settings.backgroundImage) { mutableFloatStateOf(settings.backgroundZoom) }
+    var cx by remember(settings.backgroundImage) { mutableFloatStateOf(settings.backgroundX) }
+    var cy by remember(settings.backgroundImage) { mutableFloatStateOf(settings.backgroundY) }
+    val save by rememberUpdatedState(onChange)
+    LaunchedEffect(settings.backgroundImage) {
+        snapshotFlow { Triple(zoom, cx, cy) }.drop(1).collectLatest { (z, x, y) ->
+            delay(350)
+            save { it.copy(backgroundZoom = z, backgroundX = x, backgroundY = y) }
+        }
+    }
+    val aspect = LocalConfiguration.current.screenWidthDp / (290f * settings.heightScale)
+    val scrim = colors.surfaceContainer
+    val keyColor = colors.surfaceContainerHighest
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(aspect)
+            .clip(RoundedCornerShape(16.dp))
+            .background(scrim)
+            .pointerInput(backdrop?.image) {
+                val img = backdrop?.image ?: return@pointerInput
+                detectTransformGestures { _, pan, gestureZoom, _ ->
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    val z = (zoom * gestureZoom).coerceIn(1f, MaxBackdropZoom)
+                    val crop = backdropCrop(img.width, img.height, w, h, z, cx, cy)
+                    // Dragging the picture right brings more of its left side into view.
+                    val moved = backdropCrop(
+                        img.width, img.height, w, h, z,
+                        crop.center.x - pan.x / w * crop.width,
+                        crop.center.y - pan.y / h * crop.height,
+                    )
+                    zoom = z
+                    cx = moved.center.x
+                    cy = moved.center.y
+                }
+            }
+            .drawBehind {
+                val img = backdrop?.image ?: return@drawBehind
+                drawBackdropImage(img, backdropCrop(img.width, img.height, size.width, size.height, zoom, cx, cy), size)
+                drawRect(scrim.copy(alpha = backdrop.dim))
+                // Ghost keys: a toolbar strip, then four rows of ten.
+                val top = size.height * 0.17f
+                val gap = size.width * 0.012f
+                val rowH = (size.height - top - gap) / 4f
+                val keyW = (size.width - gap) / 10f
+                for (r in 0 until 4) for (c in 0 until 10) {
+                    drawRoundRect(
+                        keyColor.copy(alpha = 0.45f * backdrop.keyOpacity),
+                        topLeft = Offset(gap + c * keyW, top + r * rowH),
+                        size = Size(keyW - gap, rowH - gap),
+                        cornerRadius = CornerRadius(gap * 1.5f),
+                    )
+                }
+            },
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+        TextButton(
+            enabled = zoom != 1f || cx != 0.5f || cy != 0.5f,
+            onClick = {
+                zoom = 1f
+                cx = 0.5f
+                cy = 0.5f
+            },
+        ) { Text("Reset") }
+    }
+}
+
 /** Pick a photo for behind the keys, then tune how much it's toned down and how see-through keys are. */
 @Composable
 private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
@@ -745,7 +838,9 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
-                if (BackgroundImage.save(context, uri)) onChange { it.copy(backgroundImage = System.currentTimeMillis()) }
+                if (BackgroundImage.save(context, uri)) {
+                    onChange { it.copy(backgroundImage = System.currentTimeMillis(), backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f) }
+                }
                 else Toast.makeText(context, "Couldn't open that image", Toast.LENGTH_SHORT).show()
             }
         }
@@ -768,6 +863,12 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
         }
         AnimatedVisibility(visible = hasImage, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Group(position = GroupPosition.Middle) {
+                    SettingTitle(R.drawable.ms_image, "Move & crop")
+                    SettingSubtitle("Drag to move the picture, pinch to zoom in")
+                    Spacer(Modifier.height(10.dp))
+                    BackgroundCropEditor(settings, onChange)
+                }
                 val dim = rememberSliderState(value = settings.backgroundDim, trackRange = 0f..0.9f)
                 Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_dark_mode, "Tone down")
@@ -775,10 +876,17 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
                     Slider(state = dim, onValueChange = { dim.value = it }, onValueChangeFinished = { onChange { s -> s.copy(backgroundDim = dim.value) } })
                 }
                 val opacity = rememberSliderState(value = settings.keyOpacity, trackRange = 0.3f..1f)
-                Group(position = GroupPosition.Last) {
+                Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_keyboard, "Key opacity")
                     LabeledValue("Opacity", "${(opacity.value * 100).roundToInt()}%")
                     Slider(state = opacity, onValueChange = { opacity.value = it }, onValueChangeFinished = { onChange { s -> s.copy(keyOpacity = opacity.value) } })
+                }
+                val blur = rememberSliderState(value = settings.keyBlur, trackRange = 0f..1f)
+                Group(position = GroupPosition.Last) {
+                    SettingTitle(R.drawable.ms_auto_awesome, "Key blur")
+                    SettingSubtitle("Frosted glass: keys blur the picture behind them. Works best with lower key opacity.")
+                    LabeledValue("Blur", if (blur.value < 0.01f) "Off" else "${(blur.value * 100).roundToInt()}%")
+                    Slider(state = blur, onValueChange = { blur.value = it }, onValueChangeFinished = { onChange { s -> s.copy(keyBlur = blur.value) } })
                 }
             }
         }

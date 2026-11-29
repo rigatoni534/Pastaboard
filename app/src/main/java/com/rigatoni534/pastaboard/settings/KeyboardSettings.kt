@@ -135,6 +135,12 @@ data class KeyboardSettings(
     val backgroundDim: Float = 0.35f,
     /** Key opacity over a background image (0.3..1). */
     val keyOpacity: Float = 0.8f,
+    /** Background image framing: zoom (1 = just fills the keyboard) and the point it's centered on (0..1). */
+    val backgroundZoom: Float = 1f,
+    val backgroundX: Float = 0.5f,
+    val backgroundY: Float = 0.5f,
+    /** Frosted glass: keys show a blurred copy of the image behind them (0 = off, 1 = most blur). */
+    val keyBlur: Float = 0f,
     val onboarded: Boolean = false,
 )
 
@@ -210,6 +216,10 @@ object SettingsRepository {
     private val BG_IMAGE = longPreferencesKey("background_image")
     private val BG_DIM = floatPreferencesKey("background_dim")
     private val KEY_OPACITY = floatPreferencesKey("key_opacity")
+    private val BG_ZOOM = floatPreferencesKey("background_zoom")
+    private val BG_X = floatPreferencesKey("background_x")
+    private val BG_Y = floatPreferencesKey("background_y")
+    private val KEY_BLUR = floatPreferencesKey("key_blur")
 
     private fun read(p: Preferences): KeyboardSettings {
         val d = KeyboardSettings()
@@ -258,6 +268,10 @@ object SettingsRepository {
             backgroundImage = p[BG_IMAGE] ?: d.backgroundImage,
             backgroundDim = p[BG_DIM] ?: d.backgroundDim,
             keyOpacity = p[KEY_OPACITY] ?: d.keyOpacity,
+            backgroundZoom = p[BG_ZOOM] ?: d.backgroundZoom,
+            backgroundX = p[BG_X] ?: d.backgroundX,
+            backgroundY = p[BG_Y] ?: d.backgroundY,
+            keyBlur = p[KEY_BLUR] ?: d.keyBlur,
             onboarded = p[ONBOARDED] ?: d.onboarded,
         )
     }
@@ -314,6 +328,10 @@ object SettingsRepository {
             p[BG_IMAGE] = new.backgroundImage
             p[BG_DIM] = new.backgroundDim
             p[KEY_OPACITY] = new.keyOpacity
+            p[BG_ZOOM] = new.backgroundZoom
+            p[BG_X] = new.backgroundX
+            p[BG_Y] = new.backgroundY
+            p[KEY_BLUR] = new.keyBlur
             p[ONBOARDED] = new.onboarded
         }
     }

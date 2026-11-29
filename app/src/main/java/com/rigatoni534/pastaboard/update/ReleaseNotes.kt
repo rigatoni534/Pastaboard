@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.1",
+        "Frame your background",
+        listOf(
+            "Move and crop your background image: drag to move it, pinch to zoom",
+            "Key blur: keys can frost the picture behind them like glass",
+        ),
+    ),
+    ReleaseNote(
         "0.6.0",
         "Clipboard and backgrounds",
         listOf(

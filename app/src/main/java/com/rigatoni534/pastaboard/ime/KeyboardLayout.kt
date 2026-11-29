@@ -672,7 +672,9 @@ private fun KeyVisual(
         }
     }
     // Over a background image, keys let some of it show through.
-    val keyOpacity = LocalKeyboardBackdrop.current?.keyOpacity ?: 1f
+    val backdrop = LocalKeyboardBackdrop.current
+    val keyOpacity = backdrop?.keyOpacity ?: 1f
+    val glass = Modifier.keyGlass(backdrop, sheet.color("keyboard.background") ?: colors.surfaceContainer)
     val shownBackground = if (keyOpacity < 1f) background.copy(alpha = background.alpha * keyOpacity) else background
     val borderWidth = sheet.keyDp(id, style, "border.width")
     val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
@@ -690,6 +692,7 @@ private fun KeyVisual(
             }
             .then(if (shadow != null && shadow > 0.dp) Modifier.shadow(shadow, shape) else Modifier)
             .clip(shape)
+            .then(glass)
             .background(shownBackground)
             .then(if (borderWidth != null && borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier),
         contentAlignment = Alignment.Center,
