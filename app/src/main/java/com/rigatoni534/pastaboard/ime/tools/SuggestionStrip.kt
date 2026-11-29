@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime.tools
 
+import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,7 +48,7 @@ fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit) {
                     .fillMaxHeight()
                     .padding(horizontal = 2.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(if (isAuto) colors.secondaryContainer else colors.surfaceContainer)
+                    .frosted(if (isAuto) colors.secondaryContainer else colors.surfaceContainer)
                     .clickable(enabled = word.isNotEmpty()) {
                         haptics?.tap()
                         onPick(word)

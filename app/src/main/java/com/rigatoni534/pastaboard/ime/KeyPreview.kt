@@ -87,9 +87,10 @@ fun KeyPreviewBubble(state: KeyPreviewState) {
                     scaleX = scale.value
                     scaleY = scale.value
                     transformOrigin = TransformOrigin(0.5f, 1f)
-                },
+                }
+                .frostedBehind(RoundedCornerShape(18.dp)),
             shape = RoundedCornerShape(18.dp),
-            color = if (preview.alternate) colors.primary else LocalStyleSheet.current.color("preview.background") ?: colors.surfaceContainerHighest,
+            color = frostedColor(if (preview.alternate) colors.primary else LocalStyleSheet.current.color("preview.background") ?: colors.surfaceContainerHighest),
             contentColor = if (preview.alternate) colors.onPrimary else LocalStyleSheet.current.color("preview.foreground") ?: colors.onSurface,
             shadowElevation = 4.dp,
         ) {

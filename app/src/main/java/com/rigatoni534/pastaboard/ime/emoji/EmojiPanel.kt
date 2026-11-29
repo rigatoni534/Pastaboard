@@ -1,5 +1,8 @@
 package com.rigatoni534.pastaboard.ime.emoji
 
+import com.rigatoni534.pastaboard.ime.frosted
+import com.rigatoni534.pastaboard.ime.frostedBehind
+import com.rigatoni534.pastaboard.ime.frostedColor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -286,7 +289,7 @@ private fun CategoryTabs(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit
                 .width((right - left).coerceAtLeast(0.dp))
                 .height(34.dp)
                 .clip(CircleShape)
-                .background(colors.secondaryContainer),
+                .frosted(colors.secondaryContainer),
         )
         Row(Modifier.fillMaxSize()) {
             tabs.forEachIndexed { i, tab ->
@@ -414,9 +417,9 @@ private fun VariantsBubble(req: VariantRequest, onPick: (String) -> Unit) {
         content = {
             Surface(
                 shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = frostedColor(MaterialTheme.colorScheme.surfaceContainerHighest),
                 shadowElevation = 8.dp,
-                modifier = Modifier.graphicsLayer {
+                modifier = Modifier.frostedBehind(RoundedCornerShape(26.dp)).graphicsLayer {
                     scaleX = appear.value
                     scaleY = appear.value
                     alpha = ((appear.value - 0.5f) * 2f).coerceIn(0f, 1f)

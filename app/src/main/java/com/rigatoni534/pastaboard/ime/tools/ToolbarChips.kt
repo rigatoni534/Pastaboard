@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime.tools
 
+import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,7 +81,7 @@ private fun Chip(modifier: Modifier, onClick: () -> Unit, onDismiss: () -> Unit,
         modifier
             .height(38.dp)
             .clip(RoundedCornerShape(19.dp))
-            .background(colors.secondaryContainer)
+            .frosted(colors.secondaryContainer)
             .clickable {
                 haptics?.tap()
                 onClick()

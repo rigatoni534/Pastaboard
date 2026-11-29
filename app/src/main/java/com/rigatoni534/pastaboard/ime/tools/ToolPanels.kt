@@ -2,6 +2,9 @@
 
 package com.rigatoni534.pastaboard.ime.tools
 
+import com.rigatoni534.pastaboard.ime.frosted
+import com.rigatoni534.pastaboard.ime.frostedBehind
+import com.rigatoni534.pastaboard.ime.frostedColor
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -184,9 +187,10 @@ private fun ClipCard(
     val haptics = LocalKeyHaptics.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (pinned) colors.secondaryContainer else colors.surfaceContainerHighest,
+        color = frostedColor(if (pinned) colors.secondaryContainer else colors.surfaceContainerHighest),
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
+            .frostedBehind(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onClick = {
                     if (showActions) onShowActions(null) else {
@@ -355,7 +359,7 @@ fun VoicePanel(
             Modifier
                 .size(88.dp)
                 .clip(MorphShape(morph, shapeProgress, spin.value))
-                .background(if (listening) colors.primary else colors.primaryContainer)
+                .frosted(if (listening) colors.primary else colors.primaryContainer)
                 .clickable {
                     if (wantListening) {
                         wantListening = false
@@ -413,7 +417,7 @@ fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Keyb
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .background(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
+                        .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
                         .clickable { onChange { it.copy(themeMode = mode) } }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -430,7 +434,7 @@ fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Keyb
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .background(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
+                    .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
                     .clickable { onChange { it.copy(dynamicColor = true, amoled = false) } }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaboard.ime.tools
 
+import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -163,7 +164,7 @@ private fun ToolbarButton(
                     rotationZ = tilt
                 }
                 .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
-                .background(bg)
+                .frosted(bg)
                 .combinedClickable(
                     interactionSource = null,
                     indication = ripple(),
@@ -233,7 +234,7 @@ private fun ScallopButton(
                     .fillMaxSize()
                     .graphicsLayer { rotationZ = spin }
                     .clip(shape)
-                    .background(bg),
+                    .frosted(bg),
             )
             Icon(painter, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
         }
@@ -335,7 +336,7 @@ private fun ToolTile(tool: ToolbarItem, badge: Int?, highlighted: Boolean, onCli
                 Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest),
+                    .frosted(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -392,7 +393,7 @@ private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(colors.surfaceContainerHigh),
+            .frosted(colors.surfaceContainerHigh),
     ) {
         val slotPx = with(LocalDensity.current) { (maxWidth / order.size).toPx() }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -447,7 +448,7 @@ private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>
                         Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(if (isDragging) colors.primary else colors.secondaryContainer),
+                            .frosted(if (isDragging) colors.primary else colors.secondaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

@@ -5,6 +5,13 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.2",
+        "Frosted glass everywhere",
+        listOf(
+            "With a background picture and key blur on, the toolbar, suggestions, clipboard, menu, emoji tabs and key popups are frosted glass too",
+        ),
+    ),
+    ReleaseNote(
         "0.6.1",
         "Frame your background",
         listOf(

@@ -4,6 +4,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Path
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -81,7 +87,7 @@ fun backdropCrop(imgW: Int, imgH: Int, areaW: Float, areaH: Float, zoom: Float, 
  * Draws [img] so its [crop] fills an area of [areaSize]; [offset] is where this draw scope sits
  * inside that area (keys use it to show just the bit behind them).
  */
-fun DrawScope.drawBackdropImage(img: ImageBitmap, crop: Rect, areaSize: Size, offset: Offset = Offset.Zero) {
+fun DrawScope.drawBackdropImage(img: ImageBitmap, crop: Rect, areaSize: Size, offset: Offset = Offset.Zero, alpha: Float = 1f) {
     val fullW = areaSize.width / crop.width
     val fullH = areaSize.height / crop.height
     drawImage(
@@ -90,6 +96,7 @@ fun DrawScope.drawBackdropImage(img: ImageBitmap, crop: Rect, areaSize: Size, of
         srcSize = IntSize(img.width, img.height),
         dstOffset = IntOffset((-crop.left * fullW - offset.x).roundToInt(), (-crop.top * fullH - offset.y).roundToInt()),
         dstSize = IntSize(fullW.roundToInt().coerceAtLeast(1), fullH.roundToInt().coerceAtLeast(1)),
+        alpha = alpha,
         filterQuality = FilterQuality.High,
     )
 }
@@ -208,19 +215,61 @@ fun Modifier.keyboardBackdrop(backdrop: KeyboardBackdrop?, scrim: Color): Modifi
         }
 }
 
-/** Frosted glass for one key: the blurred picture that sits right behind it. */
+/**
+ * Frosted glass: the blurred picture that sits right behind this element. [alpha] fades it (for
+ * surfaces whose color animates in), and [shape] clips it when the element is not already clipped.
+ */
 @Composable
-fun Modifier.keyGlass(backdrop: KeyboardBackdrop?, scrim: Color): Modifier {
+fun Modifier.keyGlass(backdrop: KeyboardBackdrop?, scrim: Color, alpha: Float = 1f, shape: Shape? = null): Modifier {
     val blurred = backdrop?.blurred ?: return this
     val pos = remember { mutableStateOf<Offset?>(null) }
     return onGloballyPositioned { c ->
         val area = backdrop.area.coords
         pos.value = if (area != null && area.isAttached && c.isAttached) area.localPositionOf(c, Offset.Zero) else null
     }.drawBehind {
+        if (alpha <= 0.01f) return@drawBehind
         val o = pos.value ?: return@drawBehind
         val area = backdrop.area.coords?.takeIf { it.isAttached } ?: return@drawBehind
         val areaSize = area.size.toSize()
-        drawBackdropImage(blurred, backdrop.crop(areaSize.width, areaSize.height), areaSize, o)
-        drawRect(scrim.copy(alpha = backdrop.dim))
+        val draw: DrawScope.() -> Unit = {
+            drawBackdropImage(blurred, backdrop.crop(areaSize.width, areaSize.height), areaSize, o, alpha)
+            drawRect(scrim.copy(alpha = backdrop.dim * alpha))
+        }
+        if (shape == null) {
+            draw()
+        } else {
+            val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+            clipPath(path) { draw() }
+        }
     }
+}
+
+/** The keyboard's own background color, which the glass is toned toward. */
+@Composable
+private fun glassScrim(): Color =
+    LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer
+
+/**
+ * Background for any keyboard surface (chips, tiles, pills, buttons). Over a background image it
+ * turns to frosted glass when key blur is on and lets the picture through at the key opacity;
+ * otherwise it is a plain [color] background. Use after clipping to the surface's shape.
+ */
+@Composable
+fun Modifier.frosted(color: Color): Modifier {
+    val backdrop = LocalKeyboardBackdrop.current ?: return background(color)
+    return keyGlass(backdrop, glassScrim(), color.alpha).background(color.copy(alpha = color.alpha * backdrop.keyOpacity))
+}
+
+/** For a Surface: glass behind it, clipped to its [shape] so its shadow stays. */
+@Composable
+fun Modifier.frostedBehind(shape: Shape): Modifier {
+    val backdrop = LocalKeyboardBackdrop.current ?: return this
+    return keyGlass(backdrop, glassScrim(), shape = shape)
+}
+
+/** A Surface's color made see-through to match [frostedBehind]. */
+@Composable
+fun frostedColor(color: Color): Color {
+    val backdrop = LocalKeyboardBackdrop.current ?: return color
+    return color.copy(alpha = color.alpha * backdrop.keyOpacity)
 }

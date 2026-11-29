@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaboard.ime.tools
 
+import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -93,7 +94,7 @@ fun TranslateBar(
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .background(colors.secondaryContainer)
+                        .frosted(colors.secondaryContainer)
                         .clickable { reversed = !reversed }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
