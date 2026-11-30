@@ -67,16 +67,33 @@ def main():
 
     gradle = open(os.path.join(ROOT, "app", "build.gradle.kts"), encoding="utf-8").read()
     version = re.search(r'versionName = "([^"]+)"', gradle).group(1)
+    app_id = re.search(r'applicationId = "([^"]+)"', gradle).group(1)
+    # Pastaboard Experimental is its own app and never had a beta key: release key only.
+    experimental = app_id.endswith(".experimental")
     out_dir = os.path.join(ROOT, "app", "build", "outputs", "apk", "release")
     unsigned = os.path.join(out_dir, "app-release-unsigned.apk")
     if not os.path.exists(unsigned):
         sys.exit("Build it first: ./gradlew :app:assembleRelease")
-    signed = os.path.join(out_dir, f"Pastaboard-{version}.apk")
+    signed = os.path.join(out_dir, f"Pastaboard-Experimental-{version}.apk" if experimental else f"Pastaboard-{version}.apk")
+
+    # Make sure the APK really is this build (a failed build leaves the previous one behind).
+    badging = run([build_tool("aapt2"), "dump", "badging", unsigned])
+    found = re.search(r"package: name='([^']+)'.*?versionName='([^']*)'", badging)
+    if not found or found.group(1) != app_id or found.group(2) != version:
+        sys.exit(f"The built APK is {found.groups() if found else '?'}, but build.gradle.kts says {app_id} {version}. Build again.")
 
     # Gradle already aligns the APK (including 16 KB pages for native libraries); just check.
     run([build_tool("zipalign"), "-c", "-P", "16", "4", unsigned])
 
-    run([
+    if experimental:
+        sign = [
+            build_tool("apksigner"), "sign",
+            "--ks", release_ks, "--ks-pass", "file:" + release_pass, "--ks-key-alias", "pastaboard",
+            "--out", signed, unsigned,
+        ]
+    else:
+        sign = None
+    run(sign or [
         build_tool("apksigner"), "sign",
         # Oldest signer first: the beta key, for phones that can't do rotation (Android 8.x).
         "--ks", old_ks, "--ks-pass", "pass:android", "--ks-key-alias", "androiddebugkey", "--key-pass", "pass:android",
