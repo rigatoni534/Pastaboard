@@ -1,0 +1,169 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
+package com.rigatoni534.pastaboard.more
+
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.transfer.DataTransfer
+import com.rigatoni534.pastaboard.update.Updater
+import kotlinx.coroutines.launch
+
+/**
+ * More → Pastaboard Experimental: download the Experimental app (a separate app with new features
+ * first), then copy your data over to it.
+ */
+@Composable
+fun ExperimentalCard() {
+    val context = LocalContext.current
+    if (DataTransfer.isExperimentalApp(context)) return
+    val scope = rememberCoroutineScope()
+    var installed by remember { mutableStateOf(DataTransfer.isInstalled(context, DataTransfer.ExperimentalPackage)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { installed = DataTransfer.isInstalled(context, DataTransfer.ExperimentalPackage) }
+    var progress by remember { mutableStateOf<Float?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var copying by remember { mutableStateOf(false) }
+    var confirmCopy by remember { mutableStateOf(false) }
+
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        copying = false
+        when (result.resultCode) {
+            Activity.RESULT_OK -> status = "Your data is in Pastaboard Experimental now"
+            Activity.RESULT_FIRST_USER -> status = "Couldn't copy: ${result.data?.getStringExtra("error") ?: "something went wrong"}"
+            else -> Unit
+        }
+    }
+
+    fun download() {
+        if (!Updater.canInstall(context)) {
+            Toast.makeText(context, "Allow Pastaboard to install apps, then tap Download again", Toast.LENGTH_LONG).show()
+            Updater.openInstallPermission(context)
+            return
+        }
+        status = null
+        progress = 0f
+        scope.launch {
+            runCatching {
+                val release = Updater.latestExperimental() ?: error("There's no Experimental build yet")
+                val apk = Updater.download(context, release) { p -> scope.launch { progress = p } }
+                Updater.install(context, apk, DataTransfer.ExperimentalPackage)
+            }.onFailure { status = it.message ?: "Download failed" }
+            progress = null
+        }
+    }
+
+    fun copy() {
+        copying = true
+        status = null
+        scope.launch {
+            runCatching { importer.launch(DataTransfer.exportIntent(context)) }
+                .onFailure {
+                    copying = false
+                    status = "Couldn't copy: ${it.message}"
+                }
+        }
+    }
+
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(44.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colors.tertiary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ms_science_fill), null, tint = colors.onTertiary, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Pastaboard Experimental", style = MaterialTheme.typography.titleMedium, color = colors.onTertiaryContainer)
+                    Text(
+                        if (installed) "Installed. Copy your settings and learned typing over to it."
+                        else "Try new features before they're ready. It's a separate app, so this one stays as it is.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onTertiaryContainer,
+                    )
+                }
+            }
+            progress?.let {
+                Spacer(Modifier.height(12.dp))
+                LinearWavyProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
+            }
+            status?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onTertiaryContainer, modifier = Modifier.padding(top = 10.dp))
+            }
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (installed) {
+                    Button(onClick = { confirmCopy = true }, enabled = !copying) { Text(if (copying) "Copying…" else "Copy my data") }
+                    FilledTonalButton(onClick = {
+                        context.packageManager.getLaunchIntentForPackage(DataTransfer.ExperimentalPackage)?.let(context::startActivity)
+                    }) { Text("Open") }
+                } else {
+                    Button(onClick = ::download, enabled = progress == null) {
+                        Text(progress?.let { "Downloading… ${(it * 100).toInt()}%" } ?: "Download")
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmCopy) {
+        AlertDialog(
+            onDismissRequest = { confirmCopy = false },
+            title = { Text("Copy your data to Experimental?") },
+            text = {
+                Text(
+                    "Your settings, themes, background, learned words and touch data, stats, clipboard history and modules " +
+                        "are copied to Pastaboard Experimental, replacing what it has. Nothing changes here.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    confirmCopy = false
+                    copy()
+                }) { Text("Copy") }
+            },
+            dismissButton = { TextButton(onClick = { confirmCopy = false }) { Text("Cancel") } },
+        )
+    }
+}

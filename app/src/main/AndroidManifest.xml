@@ -13,6 +13,9 @@
     <queries>
         <!-- Translate tool hands text to Google Translate. -->
         <package android:name="com.google.android.apps.translate" />
+        <!-- Stable Pastaboard and Pastaboard Experimental find each other to copy data across. -->
+        <package android:name="com.rigatoni534.pastaboard" />
+        <package android:name="com.rigatoni534.pastaboard.experimental" />
         <!-- Voice typing uses the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -38,6 +41,30 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Receives data copied from stable Pastaboard (checks the sender's signature itself). -->
+        <activity
+            android:name=".transfer.ImportActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="com.rigatoni534.pastaboard.IMPORT_DATA" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hands the data zip to the other app, read-only and only for that one request. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.transfer"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/transfer_paths" />
+        </provider>
 
         <service
             android:name=".ime.PastaboardIME"

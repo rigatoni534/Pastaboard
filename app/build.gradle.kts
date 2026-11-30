@@ -13,8 +13,8 @@ android {
         applicationId = "com.rigatoni534.pastaboard"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.0.0"
+        versionCode = 15
+        versionName = "1.0.1"
 
         // Phones only. ML Kit's translation engine is ~16 MB per CPU type, so leaving out the
         // emulator (x86) builds roughly halves the APK.

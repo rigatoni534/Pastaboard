@@ -33,7 +33,17 @@ object Updater {
     const val ActionInstallStatus = "com.rigatoni534.pastaboard.INSTALL_STATUS"
 
     /** The newest published release (pre-releases included, so testers get test builds too). */
-    suspend fun latest(): Release? = withContext(Dispatchers.IO) {
+    suspend fun latest(): Release? =
+        releases { tag -> if (tag.startsWith("experimental")) null else Regex("\\d+\\.\\d+(\\.\\d+)?").find(tag)?.value }
+            .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+
+    /** The newest Pastaboard Experimental build (tags like "experimental-v12"; version "v12"). */
+    suspend fun latestExperimental(): Release? =
+        releases { tag -> tag.removePrefix("experimental-v").takeIf { tag.startsWith("experimental-v") && it.isNotEmpty() && it.all(Char::isDigit) }?.let { "v$it" } }
+            .maxByOrNull { it.version.removePrefix("v").toInt() }
+
+    /** Published releases whose tag [versionOf] understands. */
+    private suspend fun releases(versionOf: (String) -> String?): List<Release> = withContext(Dispatchers.IO) {
         val conn = URL(ReleasesApi).openConnection() as HttpURLConnection
         conn.setRequestProperty("Accept", "application/vnd.github+json")
         conn.connectTimeout = 15_000
@@ -44,7 +54,7 @@ object Updater {
             (0 until arr.length()).map { arr.getJSONObject(it) }
                 .filter { !it.optBoolean("draft") }
                 .mapNotNull { r ->
-                    val version = Regex("\\d+\\.\\d+(\\.\\d+)?").find(r.optString("tag_name"))?.value ?: return@mapNotNull null
+                    val version = versionOf(r.optString("tag_name")) ?: return@mapNotNull null
                     val assets = r.optJSONArray("assets")
                     val apk = assets?.let { a ->
                         (0 until a.length()).map { a.getJSONObject(it) }
@@ -52,7 +62,6 @@ object Updater {
                     }
                     Release(version, r.optString("name"), r.optString("body"), apk, r.optString("html_url"))
                 }
-                .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
         } finally {
             conn.disconnect()
         }
@@ -101,11 +110,14 @@ object Updater {
         )
     }
 
-    /** Starts installing [apk]; Android then shows its confirmation screen (see MainActivity). */
-    fun install(context: Context, apk: File) {
+    /**
+     * Starts installing [apk] (this app, or another of ours like Pastaboard Experimental); Android
+     * then shows its confirmation screen (see MainActivity).
+     */
+    fun install(context: Context, apk: File, packageName: String = context.packageName) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            .apply { setAppPackageName(context.packageName) }
+            .apply { setAppPackageName(packageName) }
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             session.openWrite("pastaboard.apk", 0, apk.length()).use { out ->
