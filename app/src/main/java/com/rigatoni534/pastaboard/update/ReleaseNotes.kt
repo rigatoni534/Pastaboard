@@ -19,6 +19,9 @@ val ReleaseNotes = listOf(
             "Welcome to Experimental: new features land here first, before they're ready for Pastaboard",
             "It's its own app and keyboard, so you can keep using stable Pastaboard alongside it",
             "Updates are numbered v1, v2, v3... and come from the Experimental channel only",
+        ),
+    ),
+    ReleaseNote(
         "1.0.1",
         "Try Experimental",
         listOf(
