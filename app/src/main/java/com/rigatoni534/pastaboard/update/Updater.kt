@@ -32,7 +32,7 @@ object Updater {
     private const val ReleasesApi = "https://api.github.com/repos/rigatoni534/Pastaboard/releases?per_page=10"
     const val ActionInstallStatus = "com.rigatoni534.pastaboard.INSTALL_STATUS"
 
-    /** The newest published release (pre-releases included, since Pastaboard is in beta). */
+    /** The newest published release (pre-releases included, so testers get test builds too). */
     suspend fun latest(): Release? = withContext(Dispatchers.IO) {
         val conn = URL(ReleasesApi).openConnection() as HttpURLConnection
         conn.setRequestProperty("Accept", "application/vnd.github+json")

@@ -162,8 +162,9 @@ fun TrainerScreen() {
                         fadeOut(motion.fastEffectsSpec())
                 },
                 label = "phrase",
-            ) { _ ->
-                PhraseText(phrase, TrainerSession.results)
+            ) { index ->
+                // The phrase animating away keeps its own text (and no live progress).
+                PhraseText(order[index % order.size], if (index == phraseIndex) TrainerSession.results else emptyList())
             }
             Spacer(Modifier.height(16.dp))
 

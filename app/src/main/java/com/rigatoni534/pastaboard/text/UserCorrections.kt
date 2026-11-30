@@ -8,7 +8,7 @@ import org.json.JSONObject
  * autocorrect should just do it. Also remembers autocorrections you undid, so they stop happening.
  * Stored only on this device, never in password fields.
  */
-class UserCorrections(context: Context) {
+class UserCorrections private constructor(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("user_corrections", Context.MODE_PRIVATE)
     /** typed (lowercase) -> fixed word (lowercase) -> times */
     private val fixes = HashMap<String, HashMap<String, Int>>()
@@ -72,9 +72,17 @@ class UserCorrections(context: Context) {
         prefs.edit().putString(KeyFixes, o.toString()).putStringSet(KeyRejected, rejected.toSet()).apply()
     }
 
-    private companion object {
-        const val KeyFixes = "fixes"
-        const val KeyRejected = "rejected"
-        const val MaxEntries = 500
+    /** How many typos you've taught it. */
+    val size: Int @Synchronized get() = fixes.size
+
+    companion object {
+        private const val KeyFixes = "fixes"
+        private const val KeyRejected = "rejected"
+        private const val MaxEntries = 500
+        @Volatile private var shared: UserCorrections? = null
+
+        /** The one copy shared by the keyboard and the app. */
+        fun get(context: Context): UserCorrections =
+            shared ?: synchronized(this) { shared ?: UserCorrections(context.applicationContext).also { shared = it } }
     }
 }

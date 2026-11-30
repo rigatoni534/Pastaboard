@@ -3,7 +3,6 @@ package com.rigatoni534.pastaboard.ime.tools
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -77,7 +76,7 @@ class ClipboardStore(private val context: Context) {
     fun capture() {
         val clip = runCatching { manager?.primaryClip }.getOrNull() ?: return
         val desc = clip.description
-        val stamp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else 0L
+        val stamp = desc.timestamp
         if (stamp != 0L && stamp == lastSeenTimestamp) return
         lastSeenTimestamp = stamp
         if (!enabled || isSensitive(desc)) return

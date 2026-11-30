@@ -3,6 +3,7 @@ package com.rigatoni534.pastaboard
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -159,7 +160,7 @@ class MainActivity : ComponentActivity() {
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     @Suppress("DEPRECATION")
-                    (intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))?.let { startActivity(it) }
+                    intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let(::launchInstallerConfirmation)
                 }
                 PackageInstaller.STATUS_SUCCESS -> Unit
                 else -> Toast.makeText(
@@ -174,6 +175,22 @@ class MainActivity : ComponentActivity() {
             intent.removeExtra(EXTRA_REQUEST_MIC)
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    /**
+     * Any app can start this activity, so only open the confirmation screen if it really belongs
+     * to the system's package installer, and never pass on access to files or links.
+     */
+    private fun launchInstallerConfirmation(confirm: Intent) {
+        val target = packageManager.resolveActivity(confirm, 0)?.activityInfo ?: return
+        val system = target.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
+        if (!system || target.packageName == packageName) return
+        confirm.removeFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
+        )
+        confirm.setClassName(target.packageName, target.name)
+        runCatching { startActivity(confirm) }
     }
 
     private fun openKeyboardList() = startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))

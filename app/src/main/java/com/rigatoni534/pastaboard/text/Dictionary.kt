@@ -93,12 +93,13 @@ class Dictionary private constructor(
 }
 
 /** Words the user kept (by undoing an autocorrection or tapping their own spelling). On-device only. */
-class UserWords(context: Context) {
+class UserWords private constructor(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("user_words", Context.MODE_PRIVATE)
     private val words: MutableSet<String> = prefs.getStringSet(KEY, emptySet())!!.toMutableSet()
 
     operator fun contains(word: String) = word.lowercase() in words
 
+    @Synchronized
     fun add(word: String) {
         if (word.length < 2 || !words.add(word.lowercase())) return
         prefs.edit().putStringSet(KEY, words.toSet()).apply()
@@ -106,12 +107,18 @@ class UserWords(context: Context) {
 
     val size: Int get() = words.size
 
+    @Synchronized
     fun clear() {
         words.clear()
         prefs.edit().remove(KEY).apply()
     }
 
-    private companion object {
-        const val KEY = "words"
+    companion object {
+        private const val KEY = "words"
+        @Volatile private var shared: UserWords? = null
+
+        /** The one copy shared by the keyboard and the app. */
+        fun get(context: Context): UserWords =
+            shared ?: synchronized(this) { shared ?: UserWords(context.applicationContext).also { shared = it } }
     }
 }

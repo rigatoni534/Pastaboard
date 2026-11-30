@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "1.0.0",
+        "Pastaboard 1.0",
+        listOf(
+            "Out of beta! Thanks for testing every build",
+            "Clearing learned words in Privacy & data now really clears them, and clears your autocorrect fixes too",
+            "Installing updates is safer: only the system installer can be opened from an update",
+            "Smaller fixes and polish all over",
+        ),
+    ),
+    ReleaseNote(
         "0.6.6",
         "Spammer",
         listOf(

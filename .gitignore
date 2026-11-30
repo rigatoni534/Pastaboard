@@ -9,3 +9,8 @@ build/
 /captures/
 .externalNativeBuild/
 .cxx/
+
+# Release signing (keys live outside the repo)
+/keystore.properties
+*.jks
+*.keystore

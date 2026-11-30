@@ -13,8 +13,8 @@ android {
         applicationId = "com.rigatoni534.pastaboard"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.6.6-beta"
+        versionCode = 14
+        versionName = "1.0.0"
 
         // Phones only. ML Kit's translation engine is ~16 MB per CPU type, so leaving out the
         // emulator (x86) builds roughly halves the APK.
@@ -26,9 +26,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // TEMPORARY: signed with the debug key so optimized builds can be tested on-device.
-            // Replace with a real release keystore before publishing to the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            // Built unsigned, then signed with the release key (and its rotation from the beta key)
+            // by tools/sign_release.py. See that file for where the keys live.
         }
     }
 

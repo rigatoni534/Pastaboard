@@ -46,8 +46,8 @@ class TypingAssist(
     var capsRequested by mutableStateOf(false)
         private set
 
-    private val userWords = UserWords(context)
-    private val userFixes = UserCorrections(context)
+    private val userWords = UserWords.get(context)
+    private val userFixes = UserCorrections.get(context)
 
     /** A finished word we keep an eye on, in case you go back and fix it. */
     private class RecentWord(

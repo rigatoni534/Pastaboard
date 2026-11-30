@@ -109,6 +109,7 @@ import com.rigatoni534.pastaboard.ime.tools.moduleActionId
 import com.rigatoni534.pastaboard.ime.tools.painter
 import com.rigatoni534.pastaboard.modules.ModuleStore
 import com.rigatoni534.pastaboard.stats.TypingStats
+import com.rigatoni534.pastaboard.text.UserCorrections
 import com.rigatoni534.pastaboard.text.UserWords
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
@@ -730,15 +731,28 @@ private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((Ke
     item { SectionHeader("Learned data") }
     item {
         val context = LocalContext.current
-        val learned = remember { UserWords(context) }
-        var count by remember { mutableIntStateOf(learned.size) }
+        val learned = remember { UserWords.get(context) }
+        val fixes = remember { UserCorrections.get(context) }
+        var words by remember { mutableIntStateOf(learned.size) }
+        var fixCount by remember { mutableIntStateOf(fixes.size) }
         Group(position = GroupPosition.First) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    SettingTitle(R.drawable.ms_text_fields, "Learned words")
-                    SettingSubtitle(if (count == 0) "Words you keep by undoing a correction" else "$count word${if (count == 1) "" else "s"} kept on this phone")
+                    SettingTitle(R.drawable.ms_text_fields, "Learned words and fixes")
+                    SettingSubtitle(
+                        if (words == 0 && fixCount == 0) "Words you keep by undoing a correction, and typos you fix yourself"
+                        else "$words word${if (words == 1) "" else "s"} and $fixCount fix${if (fixCount == 1) "" else "es"} kept on this phone",
+                    )
                 }
-                TextButton(onClick = { learned.clear(); count = 0 }, enabled = count > 0) { Text("Clear") }
+                TextButton(
+                    onClick = {
+                        learned.clear()
+                        fixes.clear()
+                        words = 0
+                        fixCount = 0
+                    },
+                    enabled = words > 0 || fixCount > 0,
+                ) { Text("Clear") }
             }
         }
     }

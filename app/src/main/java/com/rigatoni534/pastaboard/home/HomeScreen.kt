@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaboard.home
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -278,7 +279,7 @@ private fun DayBar(day: DayStats, maxWords: Long, isToday: Boolean, modifier: Mo
                 .background(if (isToday) colors.primary else colors.primaryContainer),
         )
         Text(
-            day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+            day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, LocalConfiguration.current.locales[0] ?: Locale.getDefault()),
             style = MaterialTheme.typography.labelMedium,
             color = if (isToday) colors.primary else colors.onSurfaceVariant,
         )
