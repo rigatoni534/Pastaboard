@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "0.6.6",
+        "Spammer",
+        listOf(
+            "New module: Spammer types something over and over until you tap it again (get it in Modules)",
+            "With tap to quick paste on, the clipboard stays open after pasting and sending",
+        ),
+    ),
+    ReleaseNote(
         "0.6.5",
         "Smarter touch",
         listOf(

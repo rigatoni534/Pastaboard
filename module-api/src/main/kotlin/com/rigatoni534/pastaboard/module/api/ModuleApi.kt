@@ -102,6 +102,18 @@ interface ModuleHost {
 
     /** Whether the user granted [permission] (see [ModulePermissions]). */
     fun hasPermission(permission: String): Boolean
+
+    // ---- Added in Pastaboard 0.6.6 (set "supports.min" to 0.6.6 to use these) ----------------
+
+    /**
+     * Run [task] on the keyboard's main thread after [delayMs] milliseconds (clamped to
+     * 16..60000). Pending tasks are cancelled when the keyboard closes or the module unloads, so
+     * a repeating task should check whether it's still meant to be running.
+     */
+    fun runLater(delayMs: Long, task: Runnable)
+
+    /** Press the text field's action key: Send, Go, Search, or a plain Enter. Needs [ModulePermissions.TYPE_TEXT]. */
+    fun pressEnter()
 }
 
 fun interface WordHandler {

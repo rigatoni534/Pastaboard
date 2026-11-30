@@ -287,7 +287,8 @@ fun KeyboardRoot(
                             onPaste = actions::commitText,
                             onQuickPaste = {
                                 actions.quickPaste(it)
-                                panel = Panel.None
+                                // With tap to quick paste on, stay open so you can send several in a row.
+                                if (!quick.onTap) panel = Panel.None
                             },
                             onOpenSettings = actions::openSettings,
                         )

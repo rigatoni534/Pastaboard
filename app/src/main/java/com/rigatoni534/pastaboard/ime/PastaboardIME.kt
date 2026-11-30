@@ -127,6 +127,13 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             override fun showMessage(text: String) {
                 Toast.makeText(this@PastaboardIME, text, Toast.LENGTH_SHORT).show()
             }
+
+            override fun pressEnter() {
+                when (enterAction) {
+                    EditorInfo.IME_ACTION_NONE, EditorInfo.IME_ACTION_UNSPECIFIED -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                    else -> currentInputConnection?.performEditorAction(enterAction)
+                }
+            }
         })
         assist.wordHook = modules::transformWord
         assist.onRelabel = { sample, key, weight -> learner.relabel(sample, key, weight) }
@@ -275,6 +282,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        // Anything a module was repeating (like Spammer) stops when the keyboard closes.
+        modules.cancelTimers()
         learner.clear()
         stats.flush()
         TouchModel.save()

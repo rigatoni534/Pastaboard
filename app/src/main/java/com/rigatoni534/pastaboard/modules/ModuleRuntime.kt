@@ -56,6 +56,8 @@ class ModuleRuntime(private val bridge: Bridge) {
         fun clipboardText(): String
         fun setClipboardText(text: String)
         fun showMessage(text: String)
+        /** The field's action key (Send / Go / Enter). */
+        fun pressEnter()
         val context: Context
     }
 
@@ -76,6 +78,8 @@ class ModuleRuntime(private val bridge: Bridge) {
     /** Class loaders are reused while a module's file is unchanged (settings changes reload often). */
     private val loaders = HashMap<String, Pair<Long, ClassLoader>>()
     private val loaded = ArrayList<PastaboardModule>()
+    /** Tags every [ModuleHost.runLater] task so they can all be cancelled at once. */
+    private val timerToken = Any()
 
     fun reload(appVersion: String) {
         unloadAll()
@@ -123,7 +127,11 @@ class ModuleRuntime(private val bridge: Bridge) {
         return true
     }
 
+    /** Cancels every pending [ModuleHost.runLater] task (the keyboard closed). */
+    fun cancelTimers() = mainHandler.removeCallbacksAndMessages(timerToken)
+
     fun unloadAll() {
+        cancelTimers()
         loaded.forEach { runCatching { it.onUnload() } }
         loaded.clear()
         handlers.clear()
@@ -225,6 +233,21 @@ class ModuleRuntime(private val bridge: Bridge) {
 
             override fun getSetting(key: String): String? = ModuleStore.get(moduleId)?.setting(key)
             override fun showMessage(text: String) = bridge.showMessage(text.take(200))
+
+            override fun runLater(delayMs: Long, task: Runnable) {
+                val at = android.os.SystemClock.uptimeMillis() + delayMs.coerceIn(16L, 60_000L)
+                mainHandler.postAtTime({
+                    try {
+                        task.run()
+                    } catch (t: Throwable) {
+                        bridge.showMessage("Module error: ${t.message ?: t.javaClass.simpleName}")
+                    }
+                }, timerToken, at)
+            }
+
+            override fun pressEnter() {
+                if (allowed(ModulePermissions.TYPE_TEXT)) bridge.pressEnter()
+            }
 
             override fun setStyle(property: String, value: String) {
                 if (StyleKeys.isKnown(property) && allowed(ModulePermissions.STYLE)) style[property] = value.take(200)

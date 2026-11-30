@@ -1,0 +1,99 @@
+{
+  "id": "spammer",
+  "name": "Spammer",
+  "creator": "rigatoni534",
+  "version": "1.0.0",
+  "description": "A toolbar button that types something over and over until you tap it again. Spam your own text, the selected text, your clipboard or the last word you typed, as fast as you like, and optionally press Send after each one.",
+  "icon": "M274,760L308,794Q320,806 319.5,822Q319,838 308,850Q296,862 279.5,862.5Q263,863 251,851L148,748Q142,742 139.5,735Q137,728 137,720Q137,712 139.5,705Q142,698 148,692L251,589Q263,577 279.5,577.5Q296,578 308,590Q319,602 319.5,618Q320,634 308,646L274,680L680,680Q680,680 680,680Q680,680 680,680L680,560Q680,543 691.5,531.5Q703,520 720,520Q737,520 748.5,531.5Q760,543 760,560L760,680Q760,713 736.5,736.5Q713,760 680,760L274,760ZM686,280L280,280Q280,280 280,280Q280,280 280,280L280,400Q280,417 268.5,428.5Q257,440 240,440Q223,440 211.5,428.5Q200,417 200,400L200,280Q200,247 223.5,223.5Q247,200 280,200L686,200L652,166Q640,154 640.5,138Q641,122 652,110Q664,98 680.5,97.5Q697,97 709,109L812,212Q818,218 820.5,225Q823,232 823,240Q823,248 820.5,255Q818,262 812,268L709,371Q697,383 680.5,382.5Q664,382 652,370Q641,358 640.5,342Q640,326 652,314L686,280Z",
+  "supports": {
+    "min": "0.6.6",
+    "max": ""
+  },
+  "api": 1,
+  "entry": "com.rigatoni534.pastaboard.modules.spammer.SpammerModule",
+  "verified": true,
+  "permissions": [
+    "toolbar",
+    "typeText",
+    "readText",
+    "clipboard"
+  ],
+  "actions": [
+    {
+      "id": "spam",
+      "label": "Spammer",
+      "icon": "M274,760L308,794Q320,806 319.5,822Q319,838 308,850Q296,862 279.5,862.5Q263,863 251,851L148,748Q142,742 139.5,735Q137,728 137,720Q137,712 139.5,705Q142,698 148,692L251,589Q263,577 279.5,577.5Q296,578 308,590Q319,602 319.5,618Q320,634 308,646L274,680L680,680Q680,680 680,680Q680,680 680,680L680,560Q680,543 691.5,531.5Q703,520 720,520Q737,520 748.5,531.5Q760,543 760,560L760,680Q760,713 736.5,736.5Q713,760 680,760L274,760ZM686,280L280,280Q280,280 280,280Q280,280 280,280L280,400Q280,417 268.5,428.5Q257,440 240,440Q223,440 211.5,428.5Q200,417 200,400L200,280Q200,247 223.5,223.5Q247,200 280,200L686,200L652,166Q640,154 640.5,138Q641,122 652,110Q664,98 680.5,97.5Q697,97 709,109L812,212Q818,218 820.5,225Q823,232 823,240Q823,248 820.5,255Q818,262 812,268L709,371Q697,383 680.5,382.5Q664,382 652,370Q641,358 640.5,342Q640,326 652,314L686,280Z"
+    }
+  ],
+  "settings": [
+    {
+      "key": "s_what",
+      "title": "What to spam",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "source",
+      "title": "Spam",
+      "type": "choice",
+      "default": "Text below",
+      "options": [
+        "Text below",
+        "Selected text",
+        "Clipboard",
+        "Last word"
+      ]
+    },
+    {
+      "key": "text",
+      "title": "Text",
+      "type": "text",
+      "default": "spam",
+      "description": "Used when Spam is set to Text below. Write \n for a new line."
+    },
+    {
+      "key": "separator",
+      "title": "Between each one",
+      "type": "choice",
+      "default": "Space",
+      "options": [
+        "Space",
+        "New line",
+        "Nothing"
+      ]
+    },
+    {
+      "key": "s_how",
+      "title": "How",
+      "type": "section",
+      "default": ""
+    },
+    {
+      "key": "interval",
+      "title": "Time between each one",
+      "type": "slider",
+      "min": 50,
+      "max": 2000,
+      "step": 50,
+      "default": "300",
+      "unit": "ms"
+    },
+    {
+      "key": "send",
+      "title": "Press Send after each one",
+      "type": "toggle",
+      "default": "false",
+      "description": "Sends every copy as its own message in chat apps"
+    },
+    {
+      "key": "limit",
+      "title": "Stop after (0 = only when you tap it again)",
+      "type": "slider",
+      "min": 0,
+      "max": 1000,
+      "step": 10,
+      "default": "0"
+    }
+  ],
+  "changes": "First release"
+}
