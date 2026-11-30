@@ -16,7 +16,7 @@ import com.rigatoni534.pastaboard.ime.TouchSample
  */
 object TrainerSession : TouchObserver {
     /** Put in the trainer field's private IME options so the keyboard knows it's training. */
-    const val FieldMarker = "com.rigatoni534.pastaboard.trainer"
+    const val FieldMarker = com.rigatoni534.pastaboard.BuildConfig.APPLICATION_ID + ".trainer"
 
     /** The phrase to type, or null when the Train screen isn't open. */
     var phrase by mutableStateOf<String?>(null)

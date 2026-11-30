@@ -55,7 +55,8 @@ object ModuleStore {
     fun init(context: Context) {
         if (dir != null) return
         appContext = context.applicationContext
-        appVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "0.0.0"
+        // Experimental builds are numbered v1, v2...; modules compare against the stable version they're based on.
+        appVersion = com.rigatoni534.pastaboard.AppChannel.baseVersion
         dir = File(context.filesDir, "modules").apply { mkdirs() }
         runCatching {
             val arr = JSONArray(File(dir, "installed.json").readText())

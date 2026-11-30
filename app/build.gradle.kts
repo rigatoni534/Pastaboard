@@ -10,11 +10,15 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.rigatoni534.pastaboard"
+        // Experimental channel: its own app next to the stable one, numbered v1, v2, v3...
+        applicationId = "com.rigatoni534.pastaboard.experimental"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.0.0"
+        versionCode = 1
+        versionName = "v1"
+        buildConfigField("String", "CHANNEL", "\"experimental\"")
+        // The stable version this branch is built on: modules check compatibility against it.
+        buildConfigField("String", "BASE_VERSION", "\"1.0.0\"")
 
         // Phones only. ML Kit's translation engine is ~16 MB per CPU type, so leaving out the
         // emulator (x86) builds roughly halves the APK.
@@ -38,6 +42,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

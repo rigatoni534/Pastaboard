@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun WhatsNewOnUpdate() {
         val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
-        val current = ModuleStore.appVersion
+        val current = AppChannel.displayVersion
         var note by remember {
             mutableStateOf(
                 if (prefs.getString("last_seen_version", null) != current) releaseNoteFor(current) else null,
@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
         var showTour by rememberSaveable { mutableStateOf(false) }
         val status = rememberImeStatus()
         // Every time the app opens (or comes back to the front), look for a newer release.
-        LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, ModuleStore.appVersion) }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }
 
         if (showTour) {
             TourScreen(onDone = { showTour = false })
