@@ -151,10 +151,8 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
 
             item { SectionHeader("Updates") }
             item { UpdateCard(version) }
-            if (!DataTransfer.isExperimentalApp(context)) {
-                item { Spacer(Modifier.height(2.dp)) }
-                item { ExperimentalCard() }
-            }
+            item { Spacer(Modifier.height(2.dp)) }
+            item { ExperimentalCard() }
             item { Spacer(Modifier.height(2.dp)) }
             item {
                 var showNotes by rememberSaveable { mutableStateOf(false) }

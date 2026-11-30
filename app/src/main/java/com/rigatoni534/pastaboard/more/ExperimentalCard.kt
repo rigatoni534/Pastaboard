@@ -50,16 +50,20 @@ import com.rigatoni534.pastaboard.update.Updater
 import kotlinx.coroutines.launch
 
 /**
- * More → Pastaboard Experimental: download the Experimental app (a separate app with new features
- * first), then copy your data over to it.
+ * More → Pastaboard Experimental. In stable Pastaboard: download the Experimental app (a separate
+ * app with new features first), then copy your data over to it. In Experimental: which build you're
+ * on, and copying your data back to stable Pastaboard.
  */
 @Composable
 fun ExperimentalCard() {
     val context = LocalContext.current
-    if (DataTransfer.isExperimentalApp(context)) return
+    val inExperimental = DataTransfer.isExperimentalApp(context)
+    val other = DataTransfer.otherApp(context)
+    val otherName = if (inExperimental) "Pastaboard" else "Pastaboard Experimental"
     val scope = rememberCoroutineScope()
-    var installed by remember { mutableStateOf(DataTransfer.isInstalled(context, DataTransfer.ExperimentalPackage)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { installed = DataTransfer.isInstalled(context, DataTransfer.ExperimentalPackage) }
+    var installed by remember { mutableStateOf(DataTransfer.isInstalled(context, other)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { installed = DataTransfer.isInstalled(context, other) }
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
     var progress by remember { mutableStateOf<Float?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var copying by remember { mutableStateOf(false) }
@@ -68,13 +72,23 @@ fun ExperimentalCard() {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         copying = false
         when (result.resultCode) {
-            Activity.RESULT_OK -> status = "Your data is in Pastaboard Experimental now"
+            Activity.RESULT_OK -> status = "Your data is in $otherName now"
             Activity.RESULT_FIRST_USER -> status = "Couldn't copy: ${result.data?.getStringExtra("error") ?: "something went wrong"}"
             else -> Unit
         }
     }
 
     fun download() {
+        if (inExperimental) {
+            // Stable Pastaboard: its newest full release.
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/rigatoni534/Pastaboard/releases/latest"))
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
         if (!Updater.canInstall(context)) {
             Toast.makeText(context, "Allow Pastaboard to install apps, then tap Download again", Toast.LENGTH_LONG).show()
             Updater.openInstallPermission(context)
@@ -118,8 +132,13 @@ fun ExperimentalCard() {
                 Column(Modifier.weight(1f)) {
                     Text("Pastaboard Experimental", style = MaterialTheme.typography.titleMedium, color = colors.onTertiaryContainer)
                     Text(
-                        if (installed) "Installed. Copy your settings and learned typing over to it."
-                        else "Try new features before they're ready. It's a separate app, so this one stays as it is.",
+                        when {
+                            inExperimental && installed ->
+                                "You're on Experimental $version, where new features land first. Copy your data back to Pastaboard any time."
+                            inExperimental -> "You're on Experimental $version, where new features land first. Pastaboard itself isn't installed."
+                            installed -> "Installed. Copy your settings and learned typing over to it."
+                            else -> "Try new features before they're ready. It's a separate app, so this one stays as it is."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onTertiaryContainer,
                     )
@@ -134,13 +153,15 @@ fun ExperimentalCard() {
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (installed) {
-                    Button(onClick = { confirmCopy = true }, enabled = !copying) { Text(if (copying) "Copying…" else "Copy my data") }
+                    Button(onClick = { confirmCopy = true }, enabled = !copying) {
+                        Text(if (copying) "Copying…" else if (inExperimental) "Copy my data to Pastaboard" else "Copy my data")
+                    }
                     FilledTonalButton(onClick = {
-                        context.packageManager.getLaunchIntentForPackage(DataTransfer.ExperimentalPackage)?.let(context::startActivity)
-                    }) { Text("Open") }
+                        context.packageManager.getLaunchIntentForPackage(other)?.let(context::startActivity)
+                    }) { Text(if (inExperimental) "Open Pastaboard" else "Open") }
                 } else {
                     Button(onClick = ::download, enabled = progress == null) {
-                        Text(progress?.let { "Downloading… ${(it * 100).toInt()}%" } ?: "Download")
+                        Text(progress?.let { "Downloading… ${(it * 100).toInt()}%" } ?: if (inExperimental) "Get Pastaboard" else "Download")
                     }
                 }
             }
@@ -150,11 +171,11 @@ fun ExperimentalCard() {
     if (confirmCopy) {
         AlertDialog(
             onDismissRequest = { confirmCopy = false },
-            title = { Text("Copy your data to Experimental?") },
+            title = { Text(if (inExperimental) "Copy your data to Pastaboard?" else "Copy your data to Experimental?") },
             text = {
                 Text(
                     "Your settings, themes, background, learned words and touch data, stats, clipboard history and modules " +
-                        "are copied to Pastaboard Experimental, replacing what it has. Nothing changes here.",
+                        "are copied to $otherName, replacing what it has. Nothing changes here.",
                 )
             },
             confirmButton = {

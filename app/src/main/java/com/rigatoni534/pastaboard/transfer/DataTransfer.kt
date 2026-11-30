@@ -43,13 +43,16 @@ object DataTransfer {
 
     fun isExperimentalApp(context: Context) = context.packageName == ExperimentalPackage
 
+    /** The other Pastaboard: Experimental from stable, stable from Experimental. */
+    fun otherApp(context: Context) = if (isExperimentalApp(context)) StablePackage else ExperimentalPackage
+
     fun isInstalled(context: Context, pkg: String): Boolean =
         runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
     // ---- Stable side -------------------------------------------------------------------------
 
-    /** Zips this app's data and returns an intent that opens Experimental's import screen with it. */
-    suspend fun exportIntent(context: Context): Intent = withContext(Dispatchers.IO) {
+    /** Zips this app's data and returns an intent that opens the other app's import screen with it. */
+    suspend fun exportIntent(context: Context, target: String = otherApp(context)): Intent = withContext(Dispatchers.IO) {
         val dataDir = context.filesDir.parentFile!!
         val dir = File(context.cacheDir, "transfer").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
@@ -68,7 +71,7 @@ object DataTransfer {
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.transfer", zip)
         Intent(ActionImport)
-            .setClassName(ExperimentalPackage, ImportActivity::class.java.name)
+            .setClassName(target, ImportActivity::class.java.name)
             .setDataAndType(uri, "application/zip")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

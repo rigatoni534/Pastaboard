@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v3",
+        "Experimental in More",
+        listOf(
+            "More now shows the Pastaboard Experimental card here too, with the build you're on",
+            "Copy your data back to Pastaboard, or jump over to it, from that card",
+        ),
+    ),
+    ReleaseNote(
         "v2",
         "Bring your data",
         listOf(
