@@ -34,7 +34,17 @@ object Updater {
     const val ActionInstallStatus = "com.rigatoni534.pastaboard.INSTALL_STATUS"
 
     /** The newest published release (pre-releases included, so testers get test builds too). */
-    suspend fun latest(): Release? = withContext(Dispatchers.IO) {
+    suspend fun latest(): Release? =
+        // Each app only sees its own channel's releases (stable "vX.Y.Z", Experimental "experimental-vN").
+        releases(::versionOf).maxWithOrNull { a, b -> compare(a.version, b.version) }
+
+    /** The newest Pastaboard Experimental build (tags like "experimental-v12"; version "v12"). */
+    suspend fun latestExperimental(): Release? =
+        releases { tag -> tag.removePrefix("experimental-v").takeIf { tag.startsWith("experimental-v") && it.isNotEmpty() && it.all(Char::isDigit) }?.let { "v$it" } }
+            .maxByOrNull { it.version.removePrefix("v").toInt() }
+
+    /** Published releases whose tag [versionOf] understands. */
+    private suspend fun releases(versionOf: (String) -> String?): List<Release> = withContext(Dispatchers.IO) {
         val conn = URL(ReleasesApi).openConnection() as HttpURLConnection
         conn.setRequestProperty("Accept", "application/vnd.github+json")
         conn.connectTimeout = 15_000
@@ -53,7 +63,6 @@ object Updater {
                     }
                     Release(version, r.optString("name"), r.optString("body"), apk, r.optString("html_url"))
                 }
-                .maxWithOrNull { a, b -> compare(a.version, b.version) }
         } finally {
             conn.disconnect()
         }
@@ -118,11 +127,14 @@ object Updater {
         )
     }
 
-    /** Starts installing [apk]; Android then shows its confirmation screen (see MainActivity). */
-    fun install(context: Context, apk: File) {
+    /**
+     * Starts installing [apk] (this app, or another of ours like Pastaboard Experimental); Android
+     * then shows its confirmation screen (see MainActivity).
+     */
+    fun install(context: Context, apk: File, packageName: String = context.packageName) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            .apply { setAppPackageName(context.packageName) }
+            .apply { setAppPackageName(packageName) }
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             session.openWrite("pastaboard.apk", 0, apk.length()).use { out ->

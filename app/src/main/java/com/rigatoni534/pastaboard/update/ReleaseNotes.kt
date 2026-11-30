@@ -5,12 +5,25 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v2",
+        "Bring your data",
+        listOf(
+            "Copy your data from Pastaboard: open Pastaboard, go to More, and tap Copy my data under Pastaboard Experimental",
+            "Everything from Pastaboard 1.0.1",
+        ),
+    ),
+    ReleaseNote(
         "v1",
         "Pastaboard Experimental",
         listOf(
             "Welcome to Experimental: new features land here first, before they're ready for Pastaboard",
             "It's its own app and keyboard, so you can keep using stable Pastaboard alongside it",
             "Updates are numbered v1, v2, v3... and come from the Experimental channel only",
+        "1.0.1",
+        "Try Experimental",
+        listOf(
+            "New in More: download Pastaboard Experimental, a separate app where new features land first",
+            "Copy your settings, themes, learned typing, touch data, clipboard and modules over to it in one tap",
         ),
     ),
     ReleaseNote(
