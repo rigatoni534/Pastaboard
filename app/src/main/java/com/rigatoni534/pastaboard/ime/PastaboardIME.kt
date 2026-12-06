@@ -97,6 +97,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         haptics = KeyHaptics(this)
         TouchModel.init(this)
+        com.rigatoni534.pastaboard.ime.emoji.EmojiFont.init(this)
         stats = TypingStats(this)
         clipboard = ClipboardStore(this).also { it.start() }
         assist = TypingAssist(this, lifecycleScope) { currentInputConnection }

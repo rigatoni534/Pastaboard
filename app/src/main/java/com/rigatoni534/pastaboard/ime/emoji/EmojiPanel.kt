@@ -1,9 +1,26 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.rigatoni534.pastaboard.ime.emoji
 
 import com.rigatoni534.pastaboard.ime.frosted
 import com.rigatoni534.pastaboard.ime.frostedBehind
 import com.rigatoni534.pastaboard.ime.frostedColor
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import androidx.graphics.shapes.toPath
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -83,11 +100,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val Columns = 9
 private const val RecentName = "Recently used"
 private val TabsHeight = 44.dp
-private val EmojiTextStyle = TextStyle(fontSize = 26.sp)
-private val VariantTextStyle = TextStyle(fontSize = 28.sp)
+/** Roomy cells: about 8 across on a phone, more on wider screens. */
+private val MinCell = 46.dp
+private val EmojiTextStyle = EmojiFont.style(27.sp)
+private val VariantTextStyle = EmojiFont.style(28.sp)
 
 internal sealed interface GridItem {
     data class Header(val title: String) : GridItem
@@ -125,10 +143,11 @@ internal fun rememberEmojiPanelState(): EmojiPanelState {
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val state = remember { EmojiPanelState(gridState, scope) }
-    val categories by produceState(EmojiData.peek()) { value = EmojiData.load(context) }
+    val noto = EmojiFont.ready
+    val categories by produceState(EmojiData.peek(), noto) { value = EmojiData.load(context) }
     LaunchedEffect(categories) {
         val cats = categories ?: return@LaunchedEffect
-        val (items, tabs) = buildGrid(cats, EmojiRecents(context).get())
+        val (items, tabs) = withContext(Dispatchers.Default) { buildGrid(cats, EmojiRecents(context).get()) }
         state.items = items
         state.tabs = tabs
         state.loaded = true
@@ -179,9 +198,19 @@ internal fun EmojiPanel(
                 Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) { LoadingIndicator() }
             } else {
                 val items = state.items
+                val press = remember { PressState() }
+                val markerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                val pressColor = MaterialTheme.colorScheme.secondaryContainer
+                val pressPath = remember { MaterialShapes.Cookie9Sided.toPath().asComposePath() }
+                val scope = rememberCoroutineScope()
+                val haptics = LocalKeyHaptics.current
+                val motion = MaterialTheme.motionScheme
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(Columns),
+                    columns = GridCells.Adaptive(MinCell),
                     state = state.gridState,
+                    contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 ) {
                     items(
@@ -193,14 +222,24 @@ internal fun EmojiPanel(
                         when (val item = items[i]) {
                             is GridItem.Header -> Text(
                                 item.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 4.dp),
+                                style = MaterialTheme.typography.labelLargeEmphasized,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 8.dp, top = if (i == 0) 8.dp else 18.dp, bottom = 6.dp),
                             )
                             is GridItem.Cell -> EmojiCell(
+                                index = i,
                                 emoji = item.emoji,
-                                onPick = ::pick,
+                                press = press,
+                                markerColor = markerColor,
+                                pressColor = pressColor,
+                                pressPath = pressPath,
+                                onPick = { e ->
+                                    haptics?.tap()
+                                    pick(e)
+                                    scope.launch { press.bounce(i, motion.fastSpatialSpec()) }
+                                },
                                 onShowVariants = { emoji, cell ->
+                                    haptics?.longPress()
                                     val panel = panelCoords[0]
                                     if (panel != null && cell.isAttached) {
                                         variants = VariantRequest(emoji, panel.localBoundingBoxOf(cell))
@@ -329,70 +368,119 @@ private fun CategoryTabs(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * Which cell is pressed and how squished it is. One for the whole grid, so cells don't each carry
+ * their own animation and coroutine (that made fast scrolling stutter).
+ */
+@Stable
+private class PressState {
+    var index by mutableIntStateOf(-1)
+    val scale = Animatable(1f)
+    /** The soft shape behind a held emoji (0 = hidden, 1 = full). */
+    val glow = Animatable(0f)
+
+    suspend fun down(i: Int) {
+        index = i
+        scale.snapTo(1f)
+        glow.snapTo(0f)
+        coroutineScope {
+            launch { glow.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 900f)) }
+            launch { scale.animateTo(0.86f, spring(stiffness = 900f)) }
+        }
+    }
+
+    suspend fun up(i: Int) {
+        if (index != i) return
+        coroutineScope {
+            launch { glow.animateTo(0f, spring(stiffness = 600f)) }
+            launch { scale.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 700f)) }
+        }
+    }
+
+    suspend fun bounce(i: Int, spec: FiniteAnimationSpec<Float>) {
+        index = i
+        scale.snapTo(0.72f)
+        coroutineScope {
+            launch { glow.animateTo(0f, spring(stiffness = 500f)) }
+            launch { scale.animateTo(1f, spec) }
+        }
+    }
+}
+
 @Composable
 private fun EmojiCell(
+    index: Int,
     emoji: Emoji,
+    press: PressState,
+    markerColor: Color,
+    pressColor: Color,
+    pressPath: Path,
     onPick: (String) -> Unit,
     onShowVariants: (Emoji, LayoutCoordinates) -> Unit,
 ) {
-    val haptics = LocalKeyHaptics.current
-    val scope = rememberCoroutineScope()
-    val scale = remember { Animatable(1f) }
-    val motion = MaterialTheme.motionScheme
     val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val hasVariants = emoji.variants.isNotEmpty()
-    val markerColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val scope = rememberCoroutineScope()
+    val currentEmoji by rememberUpdatedState(emoji)
 
     Box(
         Modifier
             .aspectRatio(1f)
             .onPlaced { coords[0] = it }
-            .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-            }
-            .then(
-                if (hasVariants) {
-                    Modifier.drawBehind {
-                        // Corner triangle, like Gboard, marking emojis that have skin tones / genders.
-                        val s = 7.dp.toPx()
-                        val pad = 3.dp.toPx()
-                        val path = Path().apply {
-                            moveTo(size.width - pad, size.height - pad - s)
-                            lineTo(size.width - pad, size.height - pad)
-                            lineTo(size.width - pad - s, size.height - pad)
-                            close()
+            .drawWithCache {
+                val s = size.minDimension
+                val shapePath = Path().apply {
+                    addPath(pressPath)
+                    transform(Matrix().apply { scale(s, s) })
+                }
+                val left = (size.width - s) / 2
+                val top = (size.height - s) / 2
+                val marker = Path().apply {
+                    val m = 6.dp.toPx()
+                    val pad = 5.dp.toPx()
+                    moveTo(size.width - pad, size.height - pad - m)
+                    lineTo(size.width - pad, size.height - pad)
+                    lineTo(size.width - pad - m, size.height - pad)
+                    close()
+                }
+                onDrawBehind {
+                    if (press.index == index) {
+                        val g = press.glow.value
+                        if (g > 0.01f) {
+                            withTransform({
+                                translate(left, top)
+                                scale(g, g, Offset(s / 2, s / 2))
+                                rotate(90f * (1f - g), Offset(s / 2, s / 2))
+                            }) { drawPath(shapePath, pressColor.copy(alpha = pressColor.alpha * g)) }
                         }
-                        drawPath(path, markerColor)
                     }
-                } else {
-                    Modifier
-                },
-            )
-            .combinedClickable(
-                interactionSource = null,
-                indication = ripple(bounded = false, radius = 22.dp),
-                onClick = {
-                    haptics?.tap()
-                    onPick(emoji.base)
-                    scope.launch {
-                        scale.snapTo(0.75f)
-                        scale.animateTo(1f, motion.fastSpatialSpec())
-                    }
-                },
-                onLongClick = if (hasVariants) {
-                    {
-                        haptics?.longPress()
-                        coords[0]?.let { onShowVariants(emoji, it) }
-                    }
-                } else {
-                    null
-                },
-            ),
+                    // Corner triangle, like Gboard, marking emojis that have skin tones / genders.
+                    if (hasVariants) drawPath(marker, markerColor)
+                }
+            }
+            .graphicsLayer {
+                val sc = if (press.index == index) press.scale.value else 1f
+                scaleX = sc
+                scaleY = sc
+            }
+            .pointerInput(emoji) {
+                detectTapGestures(
+                    onPress = {
+                        scope.launch { press.down(index) }
+                        tryAwaitRelease()
+                        scope.launch { press.up(index) }
+                    },
+                    onTap = { onPick(currentEmoji.base) },
+                    onLongPress = if (hasVariants) {
+                        { coords[0]?.let { onShowVariants(currentEmoji, it) } }
+                    } else {
+                        null
+                    },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(emoji.base, style = EmojiTextStyle)
+        BasicText(emoji.base, style = EmojiTextStyle, maxLines = 1)
     }
 }
 
@@ -426,14 +514,15 @@ private fun VariantsBubble(req: VariantRequest, onPick: (String) -> Unit) {
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 },
             ) {
-                Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     rows.forEach { row ->
                         Row {
                             row.forEach { v ->
                                 Box(
                                     Modifier
+                                        .padding(2.dp)
                                         .size(cell)
-                                        .clip(CircleShape)
+                                        .clip(MaterialShapes.Cookie6Sided.toShape())
                                         .combinedClickable(onClick = { onPick(v) }),
                                     contentAlignment = Alignment.Center,
                                 ) {

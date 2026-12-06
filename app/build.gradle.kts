@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.savedstate.ktx)
     implementation(libs.androidx.emoji2.emojipicker)
+    implementation(libs.androidx.emoji2)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.graphics.shapes)

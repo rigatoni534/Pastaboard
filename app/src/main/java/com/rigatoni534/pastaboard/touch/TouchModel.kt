@@ -9,9 +9,19 @@ import androidx.compose.ui.geometry.Rect
 import org.json.JSONObject
 import java.io.File
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sqrt
+
+/**
+ * A manual fix for one key's hitbox, for when learning went wrong on just that key.
+ * [locked] ignores what was learned for it (and stops learning it); [dx]/[dy] move its center and
+ * [scale] grows or shrinks its touch area, in key widths/heights.
+ */
+data class KeyOverride(val locked: Boolean = false, val dx: Float = 0f, val dy: Float = 0f, val scale: Float = 1f) {
+    val isDefault get() = !locked && dx == 0f && dy == 0f && scale == 1f
+}
 
 /** A key's on-screen rectangle, identified by its model key (e.g. "q", ","). */
 data class KeyGeom(val key: String, val rect: Rect)
@@ -69,6 +79,7 @@ object TouchModel {
     private var letters: LetterModel? = null
     private val priors = HashMap<String, TouchEstimate>()
     private val keys = HashMap<String, Stats>()
+    private val overrides = HashMap<String, KeyOverride>()
     private var gN = 0f; private var gRx = 0f; private var gRy = 0f // global residual vs priors
     private var dirty = 0
 
@@ -97,6 +108,14 @@ object TouchModel {
     fun prior(key: String): TouchEstimate = priors[key] ?: Default
 
     fun estimate(key: String): TouchEstimate {
+        val o = overrides[key] ?: return learned(key)
+        val base = if (o.locked) prior(key) else learned(key)
+        val s2 = o.scale * o.scale
+        return TouchEstimate(base.mx + o.dx, base.my + o.dy, base.vx * s2, base.vy * s2, base.cxy * s2)
+    }
+
+    /** What learning alone says about [key], before any manual override. */
+    fun learned(key: String): TouchEstimate {
         val p = prior(key)
         val rx = gRx / (gN + GlobalPriorWeight)
         val ry = gRy / (gN + GlobalPriorWeight)
@@ -155,6 +174,7 @@ object TouchModel {
 
     /** Records that a tap at normalized offset [d] (from [key]'s center) was meant for [key]. */
     fun addSample(key: String, d: Offset, weight: Float = 1f) {
+        if (overrides[key]?.locked == true) return
         // Ignore wild taps (probably not aimed at this key at all).
         if (d.x * d.x + d.y * d.y > 2.5f * 2.5f) return
         val s = keys.getOrPut(key) { Stats() }
@@ -170,8 +190,61 @@ object TouchModel {
         if (++dirty >= 25) save()
     }
 
+    // ---- Manual fixes for single keys ----------------------------------------------------------------
+
+    fun override(key: String): KeyOverride = overrides[key] ?: KeyOverride()
+
+    /** Keys that have a manual fix. */
+    val overriddenKeys: Set<String> get() = overrides.keys
+
+    /** Taps learned for [key] (0 if none). */
+    fun samplesFor(key: String): Int = keys[key]?.n?.toInt() ?: 0
+
+    fun setOverride(key: String, o: KeyOverride) {
+        val fixed = o.copy(
+            dx = o.dx.coerceIn(-MaxNudge, MaxNudge),
+            dy = o.dy.coerceIn(-MaxNudge, MaxNudge),
+            scale = o.scale.coerceIn(MinScale, MaxScale),
+        )
+        if (fixed.isDefault) overrides.remove(key) else overrides[key] = fixed
+        version++
+        save()
+    }
+
+    /** Forgets what was learned for one key only; the rest of the keyboard keeps its learning. */
+    fun resetKey(key: String) {
+        val s = keys.remove(key) ?: return
+        // Take this key's share back out of the global bias too (as far as it still adds up).
+        if (s.n > 0f) {
+            val p = prior(key)
+            val rx = s.sx - s.n * p.mx
+            val ry = s.sy - s.n * p.my
+            gRx = if (abs(rx) >= abs(gRx)) 0f else gRx - rx
+            gRy = if (abs(ry) >= abs(gRy)) 0f else gRy - ry
+            gN = (gN - s.n).coerceAtLeast(0f)
+        }
+        version++
+        save()
+    }
+
+    /** Removes the manual fix and the learning for one key: it starts fresh from the defaults. */
+    fun restoreKey(key: String) {
+        overrides.remove(key)
+        if (key in keys) {
+            resetKey(key)
+        } else {
+            version++
+            save()
+        }
+    }
+
+    const val MaxNudge = 0.45f
+    const val MinScale = 0.5f
+    const val MaxScale = 1.8f
+
     fun reset() {
         keys.clear()
+        overrides.clear()
         gN = 0f; gRx = 0f; gRy = 0f
         version++
         save()
@@ -183,6 +256,11 @@ object TouchModel {
         .put("format", "pastaboard-touch-1")
         .put("global", JSONObject().put("n", gN).put("rx", gRx).put("ry", gRy))
         .put("keys", JSONObject().apply { keys.forEach { (k, s) -> put(k, s.toJson()) } })
+        .put("overrides", JSONObject().apply {
+            overrides.forEach { (k, o) ->
+                put(k, JSONObject().put("locked", o.locked).put("dx", o.dx).put("dy", o.dy).put("scale", o.scale))
+            }
+        })
         .toString(2)
 
     /** Replaces the user's model with an exported one. Returns false if the file isn't valid. */
@@ -190,6 +268,7 @@ object TouchModel {
         val o = JSONObject(json)
         require(o.optString("format") == "pastaboard-touch-1")
         keys.clear()
+        overrides.clear()
         readUserModel(o)
         version++
         save()
@@ -213,6 +292,17 @@ object TouchModel {
             gN = it.optDouble("n").toFloat(); gRx = it.optDouble("rx").toFloat(); gRy = it.optDouble("ry").toFloat()
         }
         o.optJSONObject("keys")?.let { ks -> ks.keys().forEach { k -> keys[k] = Stats.fromJson(ks.getJSONObject(k)) } }
+        o.optJSONObject("overrides")?.let { os ->
+            os.keys().forEach { k ->
+                val j = os.getJSONObject(k)
+                overrides[k] = KeyOverride(
+                    locked = j.optBoolean("locked"),
+                    dx = j.optDouble("dx", 0.0).toFloat(),
+                    dy = j.optDouble("dy", 0.0).toFloat(),
+                    scale = j.optDouble("scale", 1.0).toFloat(),
+                )
+            }
+        }
     }
 
     /** A baked-in export becomes each key's starting point (blended with the default). */

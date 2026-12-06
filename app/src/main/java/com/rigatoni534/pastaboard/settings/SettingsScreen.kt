@@ -557,6 +557,19 @@ private fun LazyListScope.touchPage(
             "Draw each key's learned touch area on the keyboard all the time, so you can watch it adapt",
             settings.alwaysShowHitboxes) { v -> onChange { it.copy(alwaysShowHitboxes = v) } }
     }
+    item { SectionHeader("Fix a key") }
+    item {
+        var open by rememberSaveable { mutableStateOf(false) }
+        val fixed = TouchModel.version.let { TouchModel.overriddenKeys.size }
+        Group(position = GroupPosition.Single, onClick = { open = true }) {
+            SettingTitle(R.drawable.ms_tune, "Fix one key")
+            SettingSubtitle(
+                if (fixed == 0) "One key acting up? Reset, lock or adjust just that key instead of starting over"
+                else "$fixed key${if (fixed == 1) " has" else "s have"} a manual fix · tap to change",
+            )
+        }
+        if (open) KeyFixSheet(onDismiss = { open = false })
+    }
     item { SectionHeader("Your touch data") }
     item { TouchDataButtons() }
 }
