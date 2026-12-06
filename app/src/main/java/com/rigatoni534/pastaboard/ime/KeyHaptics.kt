@@ -30,6 +30,19 @@ class KeyHaptics(context: Context) {
         if (soundVolume > 0f) audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, soundVolume)
     }
 
+    private var lastTick = 0L
+
+    /**
+     * One step of a drag (the caret moving along the space bar): the same vibration as typing a
+     * key, without the click sound, and spaced out so fast drags tick instead of buzzing.
+     */
+    fun tick() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastTick < maxOf(MinTickGapMs, durationMs + 12L)) return
+        lastTick = now
+        vibrate(intensity, durationMs)
+    }
+
     fun longPress() = vibrate((intensity * 1.3f).coerceAtMost(1f), (durationMs * 1.6f).toInt())
 
     /** Plays a sample (used by the settings sliders). */
@@ -42,5 +55,7 @@ class KeyHaptics(context: Context) {
         v.vibrate(VibrationEffect.createOneShot(ms.toLong(), amplitude))
     }
 }
+
+private const val MinTickGapMs = 35L
 
 val LocalKeyHaptics = staticCompositionLocalOf<KeyHaptics?> { null }

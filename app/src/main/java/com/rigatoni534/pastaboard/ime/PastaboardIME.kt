@@ -554,11 +554,17 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 val maxPos = maxOf(selStart, selEnd) + after
                 if (key.select) {
                     // Caps lock + swipe: keep the anchor, move the other end.
-                    ic.setSelection(selStart, (selEnd + key.steps).coerceIn(0, maxPos))
+                    val end = (selEnd + key.steps).coerceIn(0, maxPos)
+                    ic.setSelection(selStart, end)
+                    selEnd = end
                 } else {
                     val base = if (key.steps < 0) minOf(selStart, selEnd) else maxOf(selStart, selEnd)
                     val pos = (base + key.steps).coerceIn(0, maxPos)
                     ic.setSelection(pos, pos)
+                    // The app reports the new selection a moment later; a quick swipe sends steps
+                    // faster than that, so count from where we just put the caret.
+                    selStart = pos
+                    selEnd = pos
                 }
             }
             Key.Enter -> {

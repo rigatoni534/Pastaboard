@@ -116,6 +116,29 @@ import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import com.rigatoni534.pastaboard.ime.BackgroundPreset
+import com.rigatoni534.pastaboard.ime.BackgroundPresets
+import com.rigatoni534.pastaboard.ime.PresetPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.LaunchedEffect
@@ -892,34 +915,82 @@ private fun BackgroundCropEditor(settings: KeyboardSettings, onChange: ((Keyboar
     }
 }
 
-/** Pick a photo for behind the keys, then tune how much it's toned down and how see-through keys are. */
+/**
+ * Behind the keys: a ready-made scene or shape pattern, or one of your photos. Then tune how much
+ * it's toned down and how see-through keys are.
+ */
 @Composable
 private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hasImage = settings.backgroundImage != 0L
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val palette = remember(colors, dark) { PresetPalette.from(colors, dark) }
+    var applying by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
                 if (BackgroundImage.save(context, uri)) {
-                    onChange { it.copy(backgroundImage = System.currentTimeMillis(), backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f) }
+                    onChange {
+                        it.copy(backgroundImage = System.currentTimeMillis(), backgroundPreset = "",
+                            backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f)
+                    }
                 }
                 else Toast.makeText(context, "Couldn't open that image", Toast.LENGTH_SHORT).show()
             }
         }
     }
+    fun applyPreset(preset: BackgroundPreset) {
+        applying = preset.id
+        scope.launch {
+            val ok = BackgroundPresets.apply(context, preset, palette)
+            applying = null
+            if (ok) {
+                onChange {
+                    it.copy(
+                        backgroundImage = System.currentTimeMillis(), backgroundPreset = preset.id,
+                        backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f,
+                        // Ready-made scenes are already soft: don't wash them out as much as a photo.
+                        backgroundDim = if (it.backgroundPreset.isEmpty()) 0.15f else it.backgroundDim,
+                    )
+                }
+            } else {
+                Toast.makeText(context, "Couldn't make that background", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    // Shape patterns follow your theme colors (and scenes switch between day and night).
+    val current = BackgroundPreset.byId(settings.backgroundPreset)
+    LaunchedEffect(current, palette) {
+        if (current != null && hasImage && BackgroundPresets.isStale(context, current, palette)) applyPreset(current)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Group(position = if (hasImage) GroupPosition.First else GroupPosition.Single) {
-            SettingTitle(R.drawable.ms_wallpaper, "Background image")
-            SettingSubtitle(if (hasImage) "Your picture shows behind the keys" else "Put one of your photos behind the keys")
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_wallpaper, "Ready-made")
+            SettingSubtitle("Nature scenes, and Expressive shapes in your theme colors")
+            Spacer(Modifier.height(12.dp))
+            PresetRow("Nature", BackgroundPreset.entries.filter { !it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
+            Spacer(Modifier.height(10.dp))
+            PresetRow("Shapes", BackgroundPreset.entries.filter { it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
+        }
+        Group(position = if (hasImage) GroupPosition.Middle else GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_image, "Your photo")
+            SettingSubtitle(
+                when {
+                    !hasImage -> "Put one of your photos behind the keys"
+                    current != null -> "Showing ${current.label}"
+                    else -> "Your picture shows behind the keys"
+                },
+            )
             Row(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                    Text(if (hasImage) "Change" else "Choose image")
+                    Text(if (hasImage && current == null) "Change" else "Choose image")
                 }
                 if (hasImage) {
                     OutlinedButton(onClick = {
                         BackgroundImage.clear(context)
-                        onChange { it.copy(backgroundImage = 0L) }
+                        onChange { it.copy(backgroundImage = 0L, backgroundPreset = "") }
                     }) { Text("Remove") }
                 }
             }
@@ -956,6 +1027,97 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     }
 }
 
+
+/** A labeled, sideways-scrolling row of ready-made backgrounds. */
+@Composable
+private fun PresetRow(
+    title: String,
+    presets: List<BackgroundPreset>,
+    palette: PresetPalette,
+    selected: String,
+    applying: String?,
+    onPick: (BackgroundPreset) -> Unit,
+) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 34.dp, bottom = 6.dp),
+    )
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 34.dp, end = 4.dp),
+    ) {
+        items(presets.size) { i ->
+            val preset = presets[i]
+            PresetThumb(preset, palette, preset.id == selected, preset.id == applying) { onPick(preset) }
+        }
+    }
+}
+
+/**
+ * One ready-made background, drawn small. The selected one rounds into a squircle, wiggles, and
+ * gets a check in a cookie shape.
+ */
+@Composable
+private fun PresetThumb(preset: BackgroundPreset, palette: PresetPalette, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val thumb by produceState<ImageBitmap?>(null, preset, if (preset.shapes) palette else palette.dark) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { BackgroundPresets.render(preset, palette, 320, 220).asImageBitmap() }.getOrNull()
+        }
+    }
+    val corner by animateDpAsState(if (selected) 30.dp else 14.dp, motion.defaultSpatialSpec(), label = "thumbCorner")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, motion.fastSpatialSpec(), label = "thumbScale")
+    val tilt = remember { Animatable(0f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            tilt.snapTo(-6f)
+            tilt.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 400f))
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(width = 108.dp, height = 76.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = tilt.value
+                }
+                .clip(RoundedCornerShape(corner))
+                .background(colors.surfaceContainerHighest)
+                .then(if (selected) Modifier.border(3.dp, colors.primary, RoundedCornerShape(corner)) else Modifier)
+                .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            thumb?.let { Image(it, contentDescription = preset.label, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+            if (busy) LoadingIndicator(Modifier.size(36.dp))
+            else if (selected) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(24.dp)
+                        .clip(MaterialShapes.Cookie4Sided.toShape())
+                        .background(colors.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ms_check), null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        Text(
+            preset.label,
+            style = if (selected) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
+            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
 
 /** A live, tappable keyboard in the current theme, font, shape and height. */
 @Composable
