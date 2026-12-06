@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v5**, based on stable 1.0.1.
+**Current version: Experimental v6**, based on stable 1.0.1.
 **Download:** [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
 
@@ -59,8 +59,10 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
   ones zip between them.
 - **Pixel-style setup.** A welcome screen with shapes you can poke, a wavy progress bar, shape heroes
   you can tap and spin, and confetti at the end.
-- **More expressive everywhere.** Settings groups and rows react when you press them, and rows stagger
-  in when a page opens.
+- **More expressive everywhere.** Settings groups and rows react when you press them, and rows on Home, More
+  and every settings page spring in one after another when they open.
+- **Smoother motion.** Tabs fade through and their icons bounce, typing stats count up, keys fade back after a
+  press, toolbar buttons squish, and suggestions slide into place.
 
 ## Everything from stable Pastaboard
 
@@ -132,10 +134,10 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 - **Not guaranteed to work.** New features in this branch get less testing than stable releases, and some
   haven't been tried on a real phone yet.
-- **v4 and v5 are signed with a temporary key.** v5 updates over v4, but neither **can update over v3 or earlier
-  Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The next build
-  signed with the usual key won't update over v4 or v5 either.
-- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 and v5.** Stable 1.0.1 only
+- **v4, v5 and v6 are signed with a temporary key.** Each updates over the one before, but none **can update over
+  v3 or earlier Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The
+  next build signed with the usual key won't update over these either.
+- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v6.** Stable 1.0.1 only
   accepts data from an app signed with its own key. Copying from stable *into* Experimental works.
 - **Noto Color Emoji makes the app about 10 MB bigger.** Noto is only used in the picker; the emoji you send
   look however the app you send them to shows them.

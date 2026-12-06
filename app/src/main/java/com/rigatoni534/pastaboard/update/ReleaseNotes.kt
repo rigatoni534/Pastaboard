@@ -5,6 +5,18 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v6",
+        "Smoother everywhere",
+        listOf(
+            "Rows on Home, More and every settings page spring in one after another",
+            "Switching tabs fades through with a little growth, and the tab icons bounce",
+            "Typing stats count up and the week's bars grow in",
+            "Keys fade back softly after you press them, toolbar buttons squish, and suggestions slide into place",
+            "Home's shapes stay up by the title instead of crossing the text below",
+            "Fixes: spinning shapes no longer get clipped flat, the Experimental card isn't glaring in dark mode, and the theme buttons look like one group",
+        ),
+    ),
+    ReleaseNote(
         "v5",
         "Fixes and real photos",
         listOf(

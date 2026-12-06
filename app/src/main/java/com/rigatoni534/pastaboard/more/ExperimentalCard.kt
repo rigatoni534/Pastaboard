@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.more
 
+import com.rigatoni534.pastaboard.ui.theme.accentCard
+import com.rigatoni534.pastaboard.ui.theme.onAccentCard
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -119,7 +121,9 @@ fun ExperimentalCard() {
     }
 
     val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+    val cardColor = colors.accentCard
+    val onCard = colors.onAccentCard
+    Surface(shape = RoundedCornerShape(24.dp), color = cardColor, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -130,7 +134,7 @@ fun ExperimentalCard() {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Pastaboard Experimental", style = MaterialTheme.typography.titleMedium, color = colors.onTertiaryContainer)
+                    Text("Pastaboard Experimental", style = MaterialTheme.typography.titleMedium, color = onCard)
                     Text(
                         when {
                             inExperimental && installed ->
@@ -140,7 +144,7 @@ fun ExperimentalCard() {
                             else -> "Try new features before they're ready. It's a separate app, so this one stays as it is."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onTertiaryContainer,
+                        color = onCard,
                     )
                 }
             }
@@ -149,7 +153,7 @@ fun ExperimentalCard() {
                 LinearWavyProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
             }
             status?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onTertiaryContainer, modifier = Modifier.padding(top = 10.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = onCard, modifier = Modifier.padding(top = 10.dp))
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (installed) {

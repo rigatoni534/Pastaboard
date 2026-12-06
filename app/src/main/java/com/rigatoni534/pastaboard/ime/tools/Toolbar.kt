@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.ime.tools
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -150,7 +152,18 @@ private fun ToolbarButton(
         label = "toolBg",
     )
     val ultra = LocalUltraExpressive.current
-    val scale by animateFloatAsState(if (active) (if (ultra) 1.15f else 1.08f) else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "toolScale")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    // Squishes while held, then springs to its on (slightly bigger) or off size.
+    val scale by animateFloatAsState(
+        when {
+            pressed -> 0.84f
+            active -> if (ultra) 1.15f else 1.08f
+            else -> 1f
+        },
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "toolScale",
+    )
     // Active buttons morph from a circle to a rounded square (Expressive toggle shape).
     val corner by animateDpAsState(if (active) 12.dp else 20.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "toolCorner")
     val tilt by animateFloatAsState(if (active && ultra) -8f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "toolTilt")
@@ -166,7 +179,7 @@ private fun ToolbarButton(
                 .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                 .frosted(bg)
                 .combinedClickable(
-                    interactionSource = null,
+                    interactionSource = interaction,
                     indication = ripple(),
                     onClick = {
                         haptics?.tap()
@@ -210,7 +223,9 @@ private fun ScallopButton(
     val tint = sheet.color("toolbar.omniIcon") ?: if (active) colors.onPrimary else colors.onPrimaryContainer
     // The scallop turns a notch when its tool opens (further with Ultra Expressive).
     val spin by animateFloatAsState(if (active) (if (ultra) 90f else 30f) else 0f, motion.defaultSpatialSpec(), label = "omniSpin")
-    val scale by animateFloatAsState(if (active) 1.08f else 1f, motion.fastSpatialSpec(), label = "omniScale")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.86f else if (active) 1.08f else 1f, motion.fastSpatialSpec(), label = "omniScale")
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
@@ -220,7 +235,7 @@ private fun ScallopButton(
                     scaleY = scale
                 }
                 .combinedClickable(
-                    interactionSource = null,
+                    interactionSource = interaction,
                     indication = null,
                     onClick = {
                         haptics?.tap()

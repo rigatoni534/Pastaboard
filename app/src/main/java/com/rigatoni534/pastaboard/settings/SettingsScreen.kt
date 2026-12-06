@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import androidx.compose.foundation.lazy.LazyItemScope
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
 import android.content.pm.PackageManager
@@ -360,11 +361,37 @@ private fun SettingsPageScaffold(title: String, modifier: Modifier, onBack: () -
             )
         },
     ) { padding ->
+        val entrance = rememberEntrance()
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            content = content,
-        )
+        ) {
+            // Every row on every page springs in after the one above it.
+            EntranceListScope(this, entrance).content()
+        }
+    }
+}
+
+/** Wraps each item of a list in [springIn], counting them in order. */
+private class EntranceListScope(private val base: LazyListScope, private val entrance: Entrance) : LazyListScope by base {
+    private var next = 0
+
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        val index = next++
+        val e = entrance
+        base.item(key, contentType) { Box(Modifier.springIn(e, index)) { content() } }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        val first = next
+        next += count
+        val e = entrance
+        base.items(count, key, contentType) { i -> Box(Modifier.springIn(e, first + i)) { itemContent(i) } }
     }
 }
 

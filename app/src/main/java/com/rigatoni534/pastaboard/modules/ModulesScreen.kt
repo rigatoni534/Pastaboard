@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.modules
 
+import com.rigatoni534.pastaboard.ui.theme.accentCard
+import com.rigatoni534.pastaboard.ui.theme.onAccentCard
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.net.Uri
 import android.widget.Toast
@@ -321,7 +323,12 @@ private fun ModuleList(
             }
             if (updates > 0) {
                 item {
-                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.accentCard,
+                        contentColor = MaterialTheme.colorScheme.onAccentCard,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 "$updates update${if (updates == 1) "" else "s"} available",

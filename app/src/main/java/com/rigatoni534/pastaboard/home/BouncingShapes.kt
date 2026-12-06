@@ -81,6 +81,11 @@ fun BouncingShapes(
     interactive: Boolean = false,
     /** Called when a tap lands on a shape (for a haptic tick). */
     onPoke: (() -> Unit)? = null,
+    /**
+     * Below this fraction of the height, shapes fade out as they drift down, so they stay behind
+     * a title instead of crossing the text and cards underneath (1 = never fade).
+     */
+    fadeFrom: Float = 1f,
 ) {
     val ultra = LocalUltraExpressive.current
     val max = LocalUltraMax.current
@@ -179,6 +184,8 @@ fun BouncingShapes(
     ) {
         // Reading the frame clock makes this redraw every frame; nothing to draw before the first one.
         if (frame == 0L) return@Canvas
+        val fadeStart = size.height * fadeFrom
+        val fadeLength = size.height * 0.3f
         floaters.forEach { f ->
             val path = f.path ?: return@forEach
             val half = f.sizePx / 2
@@ -188,7 +195,11 @@ fun BouncingShapes(
             translate(f.x - half, f.y - half) {
                 rotate(f.angle, pivot = Offset(half, half)) {
                     scale(sx, sy, pivot = Offset(half, half)) {
-                        drawPath(path, palette[f.colorIndex].copy(alpha = if (f.fast) 0.7f else 0.55f))
+                        val base = if (f.fast) 0.5f else 0.55f
+                        // Fade by where it is: full above fadeFrom, a faint 15% once well below it.
+                        val below = ((f.y - fadeStart) / fadeLength).coerceIn(0f, 1f)
+                        val eased = below * below * (3 - 2 * below)
+                        drawPath(path, palette[f.colorIndex].copy(alpha = base * (1f - 0.85f * eased)))
                     }
                 }
             }

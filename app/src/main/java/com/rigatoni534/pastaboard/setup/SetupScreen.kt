@@ -217,6 +217,17 @@ private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
             interactive = true,
             onPoke = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
         )
+        // A soft wash behind the greeting, so shapes drifting under it don't fight the text.
+        val surface = MaterialTheme.colorScheme.surface
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0.45f to surface.copy(alpha = 0f),
+                    0.72f to surface.copy(alpha = 0.82f),
+                    1f to surface.copy(alpha = 0.9f),
+                ),
+            ),
+        )
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 20.dp),
         ) {

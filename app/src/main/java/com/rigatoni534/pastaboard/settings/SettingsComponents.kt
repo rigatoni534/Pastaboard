@@ -68,6 +68,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,6 +98,39 @@ import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import com.rigatoni534.pastaboard.ui.theme.googleFontFamily
 import kotlin.math.roundToInt
+
+/**
+ * When a screen opened, so its rows can spring in one after another. Rows that scroll into view
+ * later just appear, so scrolling back up doesn't replay the entrance.
+ */
+internal class Entrance {
+    val start = android.os.SystemClock.uptimeMillis()
+    val playing get() = android.os.SystemClock.uptimeMillis() - start < 900
+}
+
+@Composable
+internal fun rememberEntrance() = remember { Entrance() }
+
+/** Slides and fades a row in, [index] steps after the screen opened (see [Entrance]). */
+@Composable
+internal fun Modifier.springIn(entrance: Entrance, index: Int): Modifier {
+    val appear = remember { Animatable(if (entrance.playing) 0f else 1f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        if (appear.value < 1f) {
+            kotlinx.coroutines.delay(index.coerceAtMost(10) * 40L)
+            appear.animateTo(1f, spatial)
+        }
+    }
+    return graphicsLayer {
+        val v = appear.value
+        alpha = v.coerceIn(0f, 1f)
+        translationY = (1f - v) * 28.dp.toPx()
+        val sc = 0.95f + 0.05f * v
+        scaleX = sc
+        scaleY = sc
+    }
+}
 
 /** Android 16-style grouped list: big outer corners, small inner corners. */
 internal enum class GroupPosition { First, Middle, Last, Single }
@@ -186,6 +220,11 @@ internal fun ThemeModeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                // Unselected options get their own visible container, so it reads as one button group.
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             ) {
                 Icon(
                     painterResource(if (checked) iconFilled(icon) else icon),
