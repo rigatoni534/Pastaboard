@@ -72,6 +72,8 @@ class TypingAssist(
     /** original word, inserted text, what followed it — so backspace can undo an autocorrection. */
     private var lastCorrection: Triple<String, String, String>? = null
     private var lastSpaceAt = 0L
+    /** The space after the last word was put there by picking a suggestion, not typed. */
+    private var autoSpace = false
     private var job: Job? = null
 
     val learnedWordCount: Int get() = userWords.size
@@ -97,6 +99,7 @@ class TypingAssist(
     }
 
     fun reset() {
+        autoSpace = false
         settleRecent()
         lastLength = -1
         lastCursor = -1
@@ -159,6 +162,31 @@ class TypingAssist(
             return true
         }
         lastSpaceAt = if (separator == " ") now else 0L
+        val autoSpaced = autoSpace
+        autoSpace = false
+        if (word.isEmpty() && correctionAllowed) {
+            // Punctuation right after a picked suggestion goes against the word: "hello, " not "hello ,".
+            val punct = separator.length == 1 && separator[0] in ".,!?;:"
+            if (punct && autoSpaced && before.endsWith(" ") && before.dropLast(1).lastOrNull()?.isLetterOrDigit() == true) {
+                val sep = questionMark(before.dropLast(1), separator)
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText("$sep ", 1)
+                ic.endBatchEdit()
+                finish()
+                return true
+            }
+            // Enter / send at the end of a question adds the question mark.
+            if (separator == "" && settings.autopunctuation) {
+                val trimmed = before.trimEnd(' ')
+                if (trimmed.lastOrNull()?.isLetterOrDigit() == true && Autopunct.isQuestion(Autopunct.currentSentence(trimmed))) {
+                    ic.beginBatchEdit()
+                    ic.deleteSurroundingText(before.length - trimmed.length, 0)
+                    ic.commitText("?", 1)
+                    ic.endBatchEdit()
+                }
+            }
+        }
         if (word.isEmpty() || !correctionAllowed) {
             finish()
             return false
@@ -178,15 +206,20 @@ class TypingAssist(
 
         var extraBefore = "" // text to put before the word (", " before "but")
         var deleteBefore = 0 // characters before the word to replace
-        if (settings.autopunctuation && separator == " ") {
-            Autopunct.contractions[replacement.lowercase()]?.let { replacement = Corrector.matchCase(it, replacement) }
+        var sep = separator
+        if (settings.autopunctuation) {
+            Autopunct.fixWord(replacement)?.let { replacement = it }
             val sentenceBefore = Autopunct.currentSentence(before.dropLast(word.length))
-            if (Autopunct.introComma(sentenceBefore, replacement)) replacement += ","
-            if (Autopunct.commaBeforeBut(sentenceBefore, replacement)) {
-                val spaces = before.dropLast(word.length).takeLastWhile { it == ' ' }.length
-                deleteBefore = spaces
-                extraBefore = ", "
+            if (separator == " ") {
+                if (Autopunct.introComma(sentenceBefore, replacement)) replacement += ","
+                if (Autopunct.commaBeforeBut(sentenceBefore, replacement)) {
+                    val spaces = before.dropLast(word.length).takeLastWhile { it == ' ' }.length
+                    deleteBefore = spaces
+                    extraBefore = ", "
+                }
             }
+            // A period (or enter) at the end of a question becomes a question mark.
+            if ((separator == "." || separator == "") && Autopunct.isQuestion("$sentenceBefore$replacement")) sep = "?"
         }
 
         // Watch this word for a while in case you come back and fix it.
@@ -198,21 +231,22 @@ class TypingAssist(
             lastCursor = cursor
         }
 
-        if (replacement == word && extraBefore.isEmpty()) {
+        if (replacement == word && extraBefore.isEmpty() && sep == separator) {
             finish()
             return false
         }
         ic.beginBatchEdit()
         ic.deleteSurroundingText(word.length + deleteBefore, 0)
-        ic.commitText(extraBefore + replacement + separator, 1)
+        ic.commitText(extraBefore + replacement + sep, 1)
         ic.endBatchEdit()
-        lastCorrection = Triple(word, extraBefore + replacement, separator).takeIf { replacement != word }
+        lastCorrection = Triple(word, extraBefore + replacement, sep).takeIf { replacement != word }
         finish()
         return true
     }
 
     /** Backspace right after an autocorrection puts your word back (and remembers it). */
     fun onBackspace(): Boolean {
+        autoSpace = false
         val (original, inserted, separator) = lastCorrection ?: return false
         lastCorrection = null
         val ic = connection() ?: return false
@@ -249,7 +283,12 @@ class TypingAssist(
         }
         lastSpaceAt = SystemClock.uptimeMillis()
         finish()
+        autoSpace = true
     }
+
+    /** [separator], or "?" if it's a period ending a question (with autopunctuation on). */
+    private fun questionMark(textBefore: String, separator: String): String =
+        if (settings.autopunctuation && separator == "." && Autopunct.isQuestion(Autopunct.currentSentence(textBefore))) "?" else separator
 
     // ---- Learning from fixes made after the word was finished ----------------------------------
 

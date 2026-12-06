@@ -1,6 +1,7 @@
 package com.rigatoni534.pastaboard.text
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,7 +19,19 @@ class Dictionary private constructor(
     /** Indices sorted by lowercase spelling, for prefix completion. */
     private val sorted: IntArray,
     val shortcuts: Map<String, String>,
+    /** Lowercase keys of words that are only ever written with capitals (names, places, "TV"). */
+    private val capitalOnly: Set<String>,
 ) {
+    /**
+     * How [word] is always written when it's a name or similar ("paris" -> "Paris", "tv" -> "TV"),
+     * or null if it can also be written in lowercase.
+     */
+    fun properSpelling(word: String): String? {
+        val key = word.lowercase()
+        if (key !in capitalOnly) return null
+        return byLower[key]?.let { words[it] }
+    }
+
     /** The dictionary spelling of [word] (e.g. "i" -> null, "paris" -> "Paris"), or null if unknown. */
     fun lookup(word: String): String? = byLower[word.lowercase()]?.let { words[it] }
 
@@ -60,22 +73,24 @@ class Dictionary private constructor(
             }
         }
 
-        private fun parse(context: Context): Dictionary {
+        private fun parse(context: Context): Dictionary =
+            context.assets.open("dict_en.tsv").bufferedReader().useLines(::fromLines)
+
+        /** Builds a dictionary from dict_en.tsv lines (also used by tests). */
+        internal fun fromLines(lines: Sequence<String>): Dictionary {
             val words = ArrayList<String>(165_000)
             val freqs = ArrayList<Int>(165_000)
             val offensive = ArrayList<Boolean>(165_000)
             val shortcuts = HashMap<String, String>()
-            context.assets.open("dict_en.tsv").bufferedReader().useLines { lines ->
-                lines.forEach { line ->
-                    if (line.isEmpty()) return@forEach
-                    val parts = line.split('\t')
-                    if (line[0] == '>') {
-                        shortcuts[parts[0].substring(1).lowercase()] = parts[1]
-                    } else {
-                        words += parts[0]
-                        freqs += parts.getOrNull(1)?.toIntOrNull() ?: 0
-                        offensive += parts.getOrNull(2) == "o"
-                    }
+            lines.forEach { line ->
+                if (line.isEmpty()) return@forEach
+                val parts = line.split('\t')
+                if (line[0] == '>') {
+                    shortcuts[parts[0].substring(1).lowercase()] = parts[1]
+                } else {
+                    words += parts[0]
+                    freqs += parts.getOrNull(1)?.toIntOrNull() ?: 0
+                    offensive += parts.getOrNull(2) == "o"
                 }
             }
             val byLower = HashMap<String, Int>(words.size * 2)
@@ -85,16 +100,20 @@ class Dictionary private constructor(
                 if (existing == null || freqs[i] > freqs[existing]) byLower[key] = i
             }
             val sorted = words.indices.sortedBy { words[it].lowercase() }.toIntArray()
+            // Keys with a capitalized spelling, minus those that also have a lowercase one.
+            val capitalOnly = HashSet<String>()
+            words.forEach { w -> if (w != w.lowercase()) capitalOnly += w.lowercase() }
+            words.forEach { w -> if (w == w.lowercase()) capitalOnly -= w }
             return Dictionary(
-                words.toTypedArray(), freqs.toIntArray(), offensive.toBooleanArray(), byLower, sorted, shortcuts,
+                words.toTypedArray(), freqs.toIntArray(), offensive.toBooleanArray(), byLower, sorted, shortcuts, capitalOnly,
             )
         }
     }
 }
 
 /** Words the user kept (by undoing an autocorrection or tapping their own spelling). On-device only. */
-class UserWords private constructor(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("user_words", Context.MODE_PRIVATE)
+class UserWords internal constructor(private val prefs: SharedPreferences) {
+    private constructor(context: Context) : this(context.applicationContext.getSharedPreferences("user_words", Context.MODE_PRIVATE))
     private val words: MutableSet<String> = prefs.getStringSet(KEY, emptySet())!!.toMutableSet()
 
     operator fun contains(word: String) = word.lowercase() in words
@@ -106,6 +125,15 @@ class UserWords private constructor(context: Context) {
     }
 
     val size: Int get() = words.size
+
+    /** Everything you've added, A to Z. */
+    @Synchronized
+    fun all(): List<String> = words.sorted()
+
+    @Synchronized
+    fun remove(word: String) {
+        if (words.remove(word.lowercase())) prefs.edit().putStringSet(KEY, words.toSet()).apply()
+    }
 
     @Synchronized
     fun clear() {

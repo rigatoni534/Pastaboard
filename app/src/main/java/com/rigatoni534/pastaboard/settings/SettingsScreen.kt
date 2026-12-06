@@ -548,10 +548,25 @@ private fun LazyListScope.textPage(settings: KeyboardSettings, onChange: ((Keybo
         SwitchRow(GroupPosition.Last, R.drawable.ms_space_bar, "Double-space period", "Tap space twice to end a sentence",
             settings.doubleSpacePeriod) { v -> onChange { it.copy(doubleSpacePeriod = v) } }
     }
+    item { SectionHeader("Your words") }
+    item {
+        val context = LocalContext.current
+        var open by rememberSaveable { mutableStateOf(false) }
+        val counts = remember(open) { UserWords.get(context).size to UserCorrections.get(context).size }
+        Group(position = GroupPosition.Single, onClick = { open = true }) {
+            SettingTitle(R.drawable.ms_notes, "Personal dictionary")
+            SettingSubtitle(
+                if (counts.first == 0 && counts.second == 0) "Add words, shortcuts like omw → On my way!, and words autocorrect should never use"
+                else "${counts.first} word${if (counts.first == 1) "" else "s"} · ${counts.second} shortcut${if (counts.second == 1) "" else "s"} and fixes",
+            )
+        }
+        if (open) DictionarySheet(onDismiss = { open = false })
+    }
     item { SectionHeader("Experimental") }
     item {
         SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Autopunctuation",
-            "Adds apostrophes (cant → can't), commas after words like \"yes\" and before \"but\", and question marks for questions",
+            "Apostrophes (dont → don't) and a capital I; commas after openers like \"yes\" or \"by the way\" and before \"but\"; " +
+                "and question marks for questions when you double-space, type a period, or press send",
             settings.autopunctuation) { v -> onChange { it.copy(autopunctuation = v) } }
     }
 }
