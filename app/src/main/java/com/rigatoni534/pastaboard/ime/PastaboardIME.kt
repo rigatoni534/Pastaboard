@@ -252,6 +252,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         trainerField = info?.privateImeOptions?.contains(TrainerSession.FieldMarker) == true
         assist.settings = settings
         assist.inputType = info?.inputType ?: 0
+        // Search boxes and address bars don't want a "?" added when you press enter.
+        assist.questionOnEnter = enterAction != EditorInfo.IME_ACTION_SEARCH && enterAction != EditorInfo.IME_ACTION_GO
         assist.correctionAllowed = allowsCorrection(info) && !trainerField
         assist.learningAllowed = !sensitive
         assist.reset()

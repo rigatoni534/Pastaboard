@@ -463,7 +463,7 @@ private fun EmojiCell(
                 scaleX = sc
                 scaleY = sc
             }
-            .pointerInput(emoji) {
+            .pointerInput(emoji, index) {
                 detectTapGestures(
                     onPress = {
                         scope.launch { press.down(index) }

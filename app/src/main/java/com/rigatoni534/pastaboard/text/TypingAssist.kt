@@ -31,6 +31,8 @@ class TypingAssist(
     var learningAllowed = true
     /** The field's input type, for auto-capitalization. */
     var inputType = 0
+    /** Autopunctuation may end a question with "?" when enter / send is pressed (not in search boxes). */
+    var questionOnEnter = true
     /** Modules (e.g. Text Expander) may replace a finished word. */
     var wordHook: ((String) -> String?)? = null
     /**
@@ -177,7 +179,7 @@ class TypingAssist(
                 return true
             }
             // Enter / send at the end of a question adds the question mark.
-            if (separator == "" && settings.autopunctuation) {
+            if (separator == "" && settings.autopunctuation && questionOnEnter) {
                 val trimmed = before.trimEnd(' ')
                 if (trimmed.lastOrNull()?.isLetterOrDigit() == true && Autopunct.isQuestion(Autopunct.currentSentence(trimmed))) {
                     ic.beginBatchEdit()
@@ -219,7 +221,7 @@ class TypingAssist(
                 }
             }
             // A period (or enter) at the end of a question becomes a question mark.
-            if ((separator == "." || separator == "") && Autopunct.isQuestion("$sentenceBefore$replacement")) sep = "?"
+            if ((separator == "." || separator == "" && questionOnEnter) && Autopunct.isQuestion("$sentenceBefore$replacement")) sep = "?"
         }
 
         // Watch this word for a while in case you come back and fix it.
