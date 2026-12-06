@@ -5,71 +5,113 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 
 **Website:** https://rigatoni534.github.io/Pastaboard · **Download:** [GitHub Releases](https://github.com/rigatoni534/Pastaboard/releases)
 
-> [!NOTE]
-> Pastaboard is in beta. Beta builds are signed with a development key, so you'll need to
-> uninstall the beta before installing the first stable release.
+**Current version: 1.0.1** (stable). This is the `main` branch, the stable version of Pastaboard.
+New features are tried out first in [Pastaboard Experimental](https://github.com/rigatoni534/Pastaboard/tree/experimental),
+on the `experimental` branch.
 
 ## Features
 
-Latest: **beta 0.2.0**
-
 ### Keyboard
 
-- **Familiar, full-size layout.** QWERTY plus number and symbol pages. Key sizes and gaps are measured from Gboard, and every row lines up on one grid.
-- **Hold for symbols.** Each key shows its alternate in the corner. Holding a key pops a preview bubble showing what will be typed, and it's typed when you let go.
-- **Key previews, hold-to-repeat backspace, and shift / caps lock** (double-tap shift).
-- **A smarter enter key** that becomes search, send, next or done depending on the text field.
-- **Dialer numpad** for number and phone-number fields.
-- **Emoji picker** with recently used emoji and skin-tone / gender variants on long-press. Its category tabs sit in the toolbar.
-- **Expressive motion.** Keys change shape when pressed, icons go from outlined to filled when active, and panels spring in.
+- **Full-size QWERTY layout** with number and symbol pages, plus an optional **number row**.
+- **Hold for symbols.** Each key shows its alternate in the corner. Hold a key to get it.
+- **Key previews**, hold-to-repeat backspace, and shift / caps lock (double-tap shift).
+- **A context-aware enter key** that becomes search, send, next or done depending on the text field.
+- **Space bar swipe** moves the cursor. With caps lock on, it selects text instead.
+- **Dialer numpad** for number and phone fields.
+- **Emoji picker** with recently used emoji and skin-tone and gender variants on long-press.
+- **Expressive motion.** Keys change shape when pressed and panels spring in. There's also a hidden
+  **Ultra Expressive** mode.
+- **Sounds and vibration**, with separate settings for strength and duration.
+
+### Typing help
+
+- **Autocorrect and suggestions** from a built-in English dictionary.
+- **Learns your fixes.** When you correct a word, autocorrect remembers. When you undo a correction,
+  it stops making that one.
+- **Autopunctuation (experimental, opt-in)** adds apostrophes to contractions and question marks to questions.
 
 ### Smart touch
 
-- **Dynamic hitboxes.** Each key has an oval-shaped touch area learned from where you actually tap. Taps in the gaps between keys go to the most likely key.
-- **Built-in letter model.** A small model of English letter patterns settles close calls at key edges (after "q", an edge tap between u and i becomes "u"). A tap in the middle of a key is never overridden.
-- **Learn from my typing (opt-in, off by default).** Learns from single-backspace corrections and finished words. Only tap positions on each key are stored, never text. Always off in password and incognito fields.
-- **Touch trainer** that labels each tap with the letter you were meant to type and draws your hitboxes live.
+- **Dynamic hitboxes.** Each key has an oval-shaped touch area learned from where you actually tap.
+  Taps in the gaps between keys go to the most likely key.
+- **Built-in letter model** to settle close calls at key edges. A tap in the middle of a key is never overridden.
+- **Learn from my typing (opt-in, off by default).** It learns from corrections, including ones you
+  make later in the text. Only tap positions are stored, never text.
+- **Touch trainer** on the real keyboard, and an option to **always show hitboxes**.
 - **Export, import and reset** your touch data.
 
 ### Toolbar
 
-- **Customizable.** Open the menu to add, remove and drag-reorder tools (up to six), and pick one for the **right slot**, which stays visible even when the emoji tabs or the translate or resize bar take over the toolbar.
-- **Clipboard:** your last five copies plus pinned items. Copies apps mark as sensitive (like passwords) are skipped.
-- **Voice typing:** words appear as you speak, and it keeps listening until you tap stop.
-- **Translate:** on-device translation between English and the language you download. Without the download, it hands your text to Google Translate.
-- **Floating keyboard:** drag it anywhere on screen.
-- **Resize:** drag to set the keyboard height (70–140%).
-- **Undo**, **quick themes** and a shortcut to **settings**.
+- **Customizable.** You choose up to six tools, drag them into any order, and keep one in a right-hand slot.
+- **Clipboard:** history with count and age limits, pinned items, quick paste, chips for new copies,
+  and an option to copy screenshots automatically. Copies that apps mark as sensitive are skipped.
+- **Voice typing**, **on-device translation**, **floating keyboard**, **resize** (70–140%), **undo**,
+  **quick themes** and **settings**.
+
+### Modules
+
+- A **Modules** tab with verified add-ons: Text Expander, Date & Time, Case Converter, Calculator,
+  Word Counter, Kaomoji, Fancy Text, Define, Styler, Styler Advanced, Spammer and Share.
+- Search, update, or install an older version of any module, and choose **permissions per module**.
 
 ### Look and feel
 
-- **Your colors.** Material You wallpaper colors, ten preset themes, or a custom color with eight palette styles and three contrast levels.
-- **Pure black** option for AMOLED screens; light, dark or system theme.
-- **Any Google Font,** or the system font.
-- **Vibration** with separate strength and duration.
+- **24 theme presets**, Material You wallpaper colors, or a custom color with palette styles and contrast levels.
+- **Background photo** that you can move and crop, with tone and key-opacity settings, **frosted
+  key blur**, and optional frosted glass everywhere.
+- **Key size settings** with a live preview, plus key shapes.
+- **Pure black** mode for AMOLED screens; light, dark or follow the system.
+- **Any Google Font**, or the system font.
 
 ### App
 
-- **Home:** keyboard status, quick settings, and opt-in typing stats (words, letters, typing time).
-- **Settings**, **Train** (the touch trainer) and **More** (about, send feedback, change keyboard).
-- **Guided setup**, including a step to choose optional downloads like translation.
+- **Home** with keyboard status, daily stats, modules and quick settings.
+- **Guided setup** and a **keyboard tour**.
+- **In-app updates.** It checks GitHub Releases, shows what's new, and installs the update.
+- **Predictive back** gestures.
+- **More** has About, feedback, and a button to download Pastaboard Experimental and copy your data to it.
+
+## Limitations
+
+- **English only.** The dictionary, autocorrect, autopunctuation and letter model are English.
+  Translation covers English and one language you download.
+- **QWERTY only.** There are no other layouts and no glide (swipe) typing.
+- **ARM phones only.** The APK includes `arm64-v8a` and `armeabi-v7a`, not x86.
+- **Android 8.0 (API 26) or newer.**
+- Autopunctuation is still experimental, and its rules are simple. It can miss questions or add a
+  comma where you didn't want one.
+- Voice typing uses the phone's speech recognizer, so how well it works (and whether it works offline)
+  depends on the device.
+- Updating from a beta needs a build signed with the release key. Builds you sign yourself can't update
+  an official install.
 
 ## Install
 
-1. Download the latest APK from [Releases](https://github.com/rigatoni534/Pastaboard/releases) and install it.
+1. Download the latest `Pastaboard-x.y.z.apk` from [Releases](https://github.com/rigatoni534/Pastaboard/releases) and install it.
 2. Open Pastaboard and follow the setup to turn the keyboard on and switch to it.
 
-Requires Android 8.0 (API 26) or newer.
+After that, Pastaboard checks for updates itself.
+
+## Permissions
+
+| Permission | Used for |
+|---|---|
+| Vibrate | Key vibration |
+| Microphone | Voice typing, only while the voice panel is open |
+| Install packages | Installing updates and Pastaboard Experimental |
+| Photos | Picking a keyboard background and auto-copying screenshots |
+| Internet | Update checks, the module store and translation model downloads |
 
 ## Privacy
 
-- **Your typing never leaves your phone.** Pastaboard only goes online to download extras you choose, like translation models; translating itself runs on the device.
-- Learning from your typing is **opt-in** and stores only tap offsets for each key, never what you type.
-- In password and incognito fields, learning and typing stats are off and the letter model isn't used.
+- **Your typing never leaves your phone.** Pastaboard only goes online to check for updates, browse
+  modules and download extras you choose. Translation runs on the device.
+- Learning from your typing is **opt-in** and only stores tap offsets per key, never what you type.
+- In password and incognito fields, learning and stats are off and the letter model isn't used.
 - Typing stats are opt-in and store counts only.
 - Clipboard history stays on the device and skips copies marked sensitive.
-- The microphone is only used while the voice typing panel is open.
-- Touch data can be exported, imported or reset from settings.
+- Modules only get the permissions you give them.
 
 ## Building from source
 
@@ -89,11 +131,16 @@ sdk.dir=C:/Users/you/AppData/Local/Android/Sdk
 
 ```sh
 ./gradlew assembleDebug      # debug build
-./gradlew assembleRelease    # optimized build (currently signed with the debug key)
+./gradlew assembleRelease    # optimized build, unsigned (see below)
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Then open Pastaboard on the device and run the setup.
+
+**Signing a release.** Release builds come out unsigned. `python tools/sign_release.py` signs them with the
+release key, including the key-rotation lineage from the old beta key. The keys are kept outside the repo,
+and `keystore.properties` points to them; see the script for details. Builds signed with any other key can't
+update an installed official release.
 
 **Tech stack:** Kotlin 2.4, Jetpack Compose (BOM 2026.11.01), Material 3 Expressive (`material3` 1.5.0),
 AGP 9.5, DataStore, [MaterialKolor](https://github.com/jordond/MaterialKolor) for seed-color schemes,
@@ -116,9 +163,17 @@ app/src/main/java/com/rigatoni534/pastaboard/
   setup/        First-run setup wizard
   home/, more/, stats/   Home tab, More tab, opt-in typing stats
   extras/       Optional downloads (translation)
+  text/         Dictionary, autocorrect, suggestions, autopunctuation
+  modules/      Module store, installer and runtime
+  tour/         Keyboard tour
+  transfer/     Copying data to Pastaboard Experimental
+  update/       In-app update checks and release notes
   ui/           Theme (colors, fonts, presets) and shape helpers
 app/src/main/assets/char_lm.bin    Built-in letter model (19 KB)
 tools/build_char_lm.py             Rebuilds the letter model
+tools/build_dictionary.py          Rebuilds the word list
+tools/package_module.py            Packages a module for the module store
+tools/sign_release.py              Signs release builds with the release key
 index.html                         Project website (GitHub Pages, built with MDUI)
 ```
 
