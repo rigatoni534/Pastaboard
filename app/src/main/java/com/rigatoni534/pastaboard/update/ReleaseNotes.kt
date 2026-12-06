@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v5",
+        "Fixes and real photos",
+        listOf(
+            "Copying your data from Pastaboard works again",
+            "Data from a build signed with another key, or from a fork of Pastaboard, can still be copied after a warning",
+            "The emoji picker really uses Noto Color Emoji now, on Samsung and every other phone (it's built in)",
+            "Nature backgrounds are real photos from U.S. national parks and wildlife refuges, not drawings",
+        ),
+    ),
+    ReleaseNote(
         "v4",
         "More expressive",
         listOf(

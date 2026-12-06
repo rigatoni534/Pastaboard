@@ -967,7 +967,7 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
                     it.copy(
                         backgroundImage = System.currentTimeMillis(), backgroundPreset = preset.id,
                         backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f,
-                        // Ready-made scenes are already soft: don't wash them out as much as a photo.
+                        // A light tint keeps the keys readable over a ready-made background.
                         backgroundDim = if (it.backgroundPreset.isEmpty()) 0.15f else it.backgroundDim,
                     )
                 }
@@ -976,7 +976,7 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
             }
         }
     }
-    // Shape patterns follow your theme colors (and scenes switch between day and night).
+    // Shape patterns follow your theme colors (and older drawn scenes get swapped for the photos).
     val current = BackgroundPreset.byId(settings.backgroundPreset)
     LaunchedEffect(current, palette) {
         if (current != null && hasImage && BackgroundPresets.isStale(context, current, palette)) applyPreset(current)
@@ -984,7 +984,7 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Group(position = GroupPosition.First) {
             SettingTitle(R.drawable.ms_wallpaper, "Ready-made")
-            SettingSubtitle("Nature scenes, and Expressive shapes in your theme colors")
+            SettingSubtitle("Real nature photos, and Expressive shapes in your theme colors")
             Spacer(Modifier.height(12.dp))
             PresetRow("Nature", BackgroundPreset.entries.filter { !it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
             Spacer(Modifier.height(10.dp))
@@ -995,7 +995,7 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
             SettingSubtitle(
                 when {
                     !hasImage -> "Put one of your photos behind the keys"
-                    current != null -> "Showing ${current.label}"
+                    current != null -> "Showing ${current.label}" + (current.credit?.let { " · Photo: $it" } ?: "")
                     else -> "Your picture shows behind the keys"
                 },
             )
@@ -1079,9 +1079,10 @@ private fun PresetRow(
 private fun PresetThumb(preset: BackgroundPreset, palette: PresetPalette, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val thumb by produceState<ImageBitmap?>(null, preset, if (preset.shapes) palette else palette.dark) {
+    val context = LocalContext.current
+    val thumb by produceState<ImageBitmap?>(null, preset, if (preset.shapes) palette else null) {
         value = withContext(Dispatchers.Default) {
-            runCatching { BackgroundPresets.render(preset, palette, 320, 220).asImageBitmap() }.getOrNull()
+            runCatching { BackgroundPresets.render(context, preset, palette, 320, 220).asImageBitmap() }.getOrNull()
         }
     }
     val corner by animateDpAsState(if (selected) 30.dp else 14.dp, motion.defaultSpatialSpec(), label = "thumbCorner")

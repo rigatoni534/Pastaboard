@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v4**, based on stable 1.0.1.
+**Current version: Experimental v5**, based on stable 1.0.1.
 **Download:** [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
 
@@ -28,7 +28,8 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 ### Emoji
 
-- **Noto Color Emoji** in the emoji picker, from Google Play services' downloadable fonts.
+- **Noto Color Emoji** in the emoji picker on every phone, Samsung included. The font is built into the app
+  (from [googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)), so it doesn't need Google Play services or a download.
 - **Roomier, faster picker.** The grid adapts to the screen, is built in the background, and has
   springy press animations. Up to 32 recent emoji are kept.
 
@@ -50,9 +51,10 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 ### Look and feel
 
 - **Ready-made keyboard backgrounds.**
-  - Nature: Mountains, Ocean, Forest, Meadow, Dunes, Night sky, Aurora.
+  - Nature: real, public-domain photos from U.S. national parks and wildlife refuges: Mountains, Ocean,
+    Forest, Meadow, Dunes, Night sky and Aurora. ([Photo credits](app/src/main/assets/backgrounds/CREDITS.md))
   - Material shapes: Confetti, Bloom, Cookies, Pebbles, Bubbles.
-  - They're drawn in your theme colors and redraw when your theme changes.
+  - The shapes are drawn in your theme colors and redraw when your theme changes.
 - **Livelier Home background.** The shapes bump into each other, squish and spin, and a few small, fast
   ones zip between them.
 - **Pixel-style setup.** A welcome screen with shapes you can poke, a wavy progress bar, shape heroes
@@ -130,11 +132,13 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 - **Not guaranteed to work.** New features in this branch get less testing than stable releases, and some
   haven't been tried on a real phone yet.
-- **The v4 build is signed with a temporary key.** It **can't update over v3 or earlier Experimental
-  builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The next build signed
-  with the usual key won't update over v4 either.
-- **Noto Color Emoji needs Google Play services.** Without them, the picker uses the system emoji font
-  and hides emoji the system can't draw.
+- **v4 and v5 are signed with a temporary key.** v5 updates over v4, but neither **can update over v3 or earlier
+  Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The next build
+  signed with the usual key won't update over v4 or v5 either.
+- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 and v5.** Stable 1.0.1 only
+  accepts data from an app signed with its own key. Copying from stable *into* Experimental works.
+- **Noto Color Emoji makes the app about 10 MB bigger.** Noto is only used in the picker; the emoji you send
+  look however the app you send them to shows them.
 - **Picking a ready-made background replaces your background photo.** Pick your photo again to get it back.
 - Autopunctuation rules are still simple. They can miss a question or add a comma you didn't want.
 - Settings and data added here may change shape between versions.
@@ -160,6 +164,20 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 2. Open Pastaboard Experimental and follow the setup to turn the keyboard on and switch to it.
 
 Pastaboard Experimental is its own app, so you can keep stable Pastaboard installed and switch between them.
+
+## Copying your data
+
+Open stable Pastaboard, go to **More**, and tap **Copy my data** under Pastaboard Experimental. Experimental
+always asks before replacing anything:
+
+- From **official Pastaboard** it just asks to confirm.
+- From a Pastaboard build **signed with a different key** (a test build, or one someone built themselves) it
+  warns that the key doesn't match.
+- From an app that **isn't Pastaboard** (for example a fork with its own name) it says so and shows the app's
+  name and package.
+
+In every case you can still choose **Copy anyway** if you trust where the data comes from. That way forks can
+move data from Pastaboard into their own builds and between their stable and Experimental apps.
 
 ## Feedback is extra welcome
 
@@ -230,7 +248,7 @@ about 16 MB per CPU type. Remove the `abiFilters` line in `app/build.gradle.kts`
 ```
 app/src/main/java/com/rigatoni534/pastaboard/
   ime/          Keyboard service, layout, numpad, touch handling, key previews, vibration
-  ime/emoji/    Emoji picker, emoji data and Noto Color Emoji loading
+  ime/emoji/    Emoji picker, emoji data and the bundled Noto Color Emoji font
   ime/tools/    Toolbar, menu, clipboard, voice, translate and theme panels
   touch/        Smart touch: hitbox model, letter model, opt-in learner
   trainer/      Touch trainer screen
@@ -275,6 +293,9 @@ Found a bug or have an idea? [Open an issue](https://github.com/rigatoni534/Past
 
 - Icons: [Material Symbols](https://fonts.google.com/icons) (Rounded)
 - Emoji data: [androidx.emoji2](https://developer.android.com/jetpack/androidx/releases/emoji2)
+- Emoji font: [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) (SIL Open Font License 1.1)
+- Nature backgrounds: public-domain photos from the U.S. National Park Service and others, via
+  [Wikimedia Commons](https://commons.wikimedia.org) (see [CREDITS.md](app/src/main/assets/backgrounds/CREDITS.md))
 - Color schemes: [MaterialKolor](https://github.com/jordond/MaterialKolor)
 - On-device translation: [Google ML Kit](https://developers.google.com/ml-kit)
 - Letter statistics: public-domain texts from [Project Gutenberg](https://www.gutenberg.org)
