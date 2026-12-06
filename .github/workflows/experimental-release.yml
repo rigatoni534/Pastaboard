@@ -1,0 +1,144 @@
+# Builds Pastaboard Experimental and drafts a GitHub release. The release notes come from
+# release-notes/<tag>.md. Nothing is published: the release stays a draft until someone presses
+# Publish on GitHub.
+#
+# Two ways to run it:
+#   - Actions > Draft Experimental release > Run workflow, with the branch set to "experimental"
+#     and the tag box left empty. The tag (experimental-<versionName>) is made when the draft is
+#     published, on the commit that was built. No tag push needed.
+#   - Push a tag like "experimental-v6".
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   EXPERIMENTAL_KEYSTORE_BASE64    the signing keystore (.jks), base64-encoded
+#   EXPERIMENTAL_KEYSTORE_PASSWORD  its password (used for both the store and the key)
+#   EXPERIMENTAL_KEY_ALIAS          the key's alias
+name: Draft Experimental release
+
+on:
+  push:
+    tags:
+      - "experimental-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Leave empty to build the chosen branch. Or an existing tag to rebuild (e.g. experimental-v5)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: experimental-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag && format('refs/tags/{0}', github.event.inputs.tag) || github.sha }}
+
+      - name: Work out the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          grep -q 'applicationId = ".*\.experimental"' app/build.gradle.kts || {
+            echo "::error::This isn't the Experimental app. Run the workflow on the experimental branch."; exit 1; }
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          tag="experimental-$version"
+          if [ "${{ github.event_name }}" = push ]; then
+            [ "$GITHUB_REF_NAME" = "$tag" ] || { echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version"; exit 1; }
+          elif [ -n "$INPUT_TAG" ] && [ "$INPUT_TAG" != "$tag" ]; then
+            echo "::error::Tag $INPUT_TAG doesn't match versionName $version"; exit 1
+          fi
+          test -f "release-notes/$tag.md" || { echo "::error::Missing release-notes/$tag.md"; exit 1; }
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          # Publishing a draft made by "Run workflow" creates the tag, which runs this again: skip
+          # that run when the release already has its APK.
+          if [ "${{ github.event_name }}" = push ] &&
+             gh release view "$tag" --json assets -q '.assets[].name' 2>/dev/null | grep -qx "Pastaboard-Experimental-$version.apk"; then
+            echo "Release $tag already has its APK; nothing to do."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up JDK 21
+        if: env.SKIP != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install the Android SDK packages
+        if: env.SKIP != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+
+      - name: Set up Gradle
+        if: env.SKIP != 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        if: env.SKIP != 'true'
+        run: bash ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Build the release APK
+        if: env.SKIP != 'true'
+        run: bash ./gradlew --no-daemon assembleRelease
+
+      - name: Sign the APK
+        if: env.SKIP != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.EXPERIMENTAL_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.EXPERIMENTAL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.EXPERIMENTAL_KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Signing secrets are missing (EXPERIMENTAL_KEYSTORE_BASE64, EXPERIMENTAL_KEYSTORE_PASSWORD, EXPERIMENTAL_KEY_ALIAS)"
+            exit 1
+          fi
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/release.pass"
+          version=${TAG#experimental-}
+          out="Pastaboard-Experimental-$version.apk"
+          "$bt/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "file:$RUNNER_TEMP/release.pass" --out "$out" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" verify --print-certs "$out" | grep "SHA-256"
+          rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/release.pass"
+          echo "APK=$out" >> "$GITHUB_ENV"
+          sha256sum "$out"
+
+      - name: Draft the release
+        if: env.SKIP != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#experimental-}
+          notes="$RUNNER_TEMP/notes.md"
+          cp "release-notes/$TAG.md" "$notes"
+          # Fill in or add the APK's checksum.
+          sum=$(sha256sum "$APK" | cut -d' ' -f1)
+          if grep -q 'SHA-256 `' "$notes"; then
+            sed -i "s/SHA-256 \`[0-9a-f]*\`/SHA-256 \`$sum\`/" "$notes"
+          else
+            printf '\n**APK:** `%s` · SHA-256 `%s`\n' "$APK" "$sum" >> "$notes"
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "A release for $TAG already exists; uploading the APK to it."
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+              target=(--verify-tag)
+            else
+              target=(--target "$(git rev-parse HEAD)")
+            fi
+            gh release create "$TAG" "$APK" --draft --prerelease "${target[@]}" \
+              --title "Pastaboard Experimental $version" --notes-file "$notes"
+          fi
