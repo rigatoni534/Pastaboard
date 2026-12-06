@@ -266,6 +266,7 @@ private fun SettingsHome(
                     shape = p.shape(),
                     title = p.title,
                     summary = p.summary,
+                    index = i,
                 ) { onOpen(p) }
             }
         }

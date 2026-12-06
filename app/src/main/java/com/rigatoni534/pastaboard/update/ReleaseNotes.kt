@@ -5,6 +5,20 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v4",
+        "More expressive",
+        listOf(
+            "Fix one key: in Smart touch, reset, lock or hand-adjust a single key's hitbox without starting over",
+            "The emoji picker uses Noto Color Emoji on every phone, scrolls smoother and has more room",
+            "Swiping the space bar to move the cursor feels more natural and vibrates like your key presses",
+            "Ready-made keyboard backgrounds: nature scenes and Expressive shapes in your colors",
+            "Personal dictionary: add words and shortcuts, block words, and undo learned fixes",
+            "Smarter autocorrect: names get capitals, run-together words get split, double letters are easier",
+            "Autopunctuation knows many more contractions and phrases, and adds question marks when you type a period or press send",
+            "A new Pixel-style setup, shapes on Home that bump into each other, and springier settings",
+        ),
+    ),
+    ReleaseNote(
         "v3",
         "Experimental in More",
         listOf(

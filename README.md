@@ -20,7 +20,8 @@ Latest: **beta 0.2.0**
 - **Key previews, hold-to-repeat backspace, and shift / caps lock** (double-tap shift).
 - **A smarter enter key** that becomes search, send, next or done depending on the text field.
 - **Dialer numpad** for number and phone-number fields.
-- **Emoji picker** with recently used emoji and skin-tone / gender variants on long-press. Its category tabs sit in the toolbar.
+- **Emoji picker** in Noto Color Emoji on every phone (downloaded through Google Play services), with recently used emoji and skin-tone / gender variants on long-press. Its category tabs sit in the toolbar.
+- **Move the cursor** by swiping along the space bar: slow drags move a letter at a time, quick flicks go further.
 - **Expressive motion.** Keys change shape when pressed, icons go from outlined to filled when active, and panels spring in.
 
 ### Smart touch
@@ -29,7 +30,14 @@ Latest: **beta 0.2.0**
 - **Built-in letter model.** A small model of English letter patterns settles close calls at key edges (after "q", an edge tap between u and i becomes "u"). A tap in the middle of a key is never overridden.
 - **Learn from my typing (opt-in, off by default).** Learns from single-backspace corrections and finished words. Only tap positions on each key are stored, never text. Always off in password and incognito fields.
 - **Touch trainer** that labels each tap with the letter you were meant to type and draws your hitboxes live.
+- **Fix one key.** If a single key's touch area goes wrong, reset just that key, lock it to the default, or move and resize it by hand.
 - **Export, import and reset** your touch data.
+
+### Text correction
+
+- **Autocorrect** scored against where you actually tapped. Gives names their capitals and splits words typed together ("ofthe" → "of the"). Backspace right after a fix puts your word back.
+- **Personal dictionary:** your words, shortcuts that always apply ("omw" → "On my way!"), and words autocorrect must never use.
+- **Autopunctuation (experimental):** contractions, a capital I, commas after openers and before "but", and question marks when you double-space, type a period or press send.
 
 ### Toolbar
 
@@ -45,6 +53,7 @@ Latest: **beta 0.2.0**
 
 - **Your colors.** Material You wallpaper colors, ten preset themes, or a custom color with eight palette styles and three contrast levels.
 - **Pure black** option for AMOLED screens; light, dark or system theme.
+- **Backgrounds:** one of your photos, or a ready-made nature scene or Material shape pattern in your colors, with blur, dimming and key opacity.
 - **Any Google Font,** or the system font.
 - **Vibration** with separate strength and duration.
 
@@ -52,7 +61,7 @@ Latest: **beta 0.2.0**
 
 - **Home:** keyboard status, quick settings, and opt-in typing stats (words, letters, typing time).
 - **Settings**, **Train** (the touch trainer) and **More** (about, send feedback, change keyboard).
-- **Guided setup**, including a step to choose optional downloads like translation.
+- **Guided setup** in the style of a Pixel's, with shapes to play with and a step to choose optional downloads like translation.
 
 ## Install
 

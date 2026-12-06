@@ -3,6 +3,8 @@
 package com.rigatoni534.pastaboard.settings
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.SwitchDefaults
@@ -105,21 +107,31 @@ internal fun Group(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val ultra = LocalUltraExpressive.current
+    val motion = MaterialTheme.motionScheme
+    // Pressing a row rounds its inner corners out and squishes it a little (Expressive shape morph).
     val big = 24.dp
-    val small = 6.dp
+    val small by animateDpAsState(if (pressed) (if (ultra) 24.dp else 18.dp) else 6.dp, motion.fastSpatialSpec(), label = "groupCorner")
+    val scale by animateFloatAsState(if (pressed) (if (ultra) 0.95f else 0.98f) else 1f, motion.fastSpatialSpec(), label = "groupScale")
     val shape = when (position) {
         GroupPosition.First -> RoundedCornerShape(big, big, small, small)
         GroupPosition.Middle -> RoundedCornerShape(small)
         GroupPosition.Last -> RoundedCornerShape(small, small, big, big)
-        GroupPosition.Single -> RoundedCornerShape(big)
+        GroupPosition.Single -> RoundedCornerShape(big + (small - 6.dp) / 2)
     }
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = ripple(), onClick = onClick) else Modifier),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), content = content)
     }
@@ -348,9 +360,17 @@ internal fun CategoryRow(
     shape: RoundedPolygon,
     title: String,
     summary: String,
+    /** Rows spring in one after another, in this order. */
+    index: Int = 0,
     onClick: () -> Unit,
 ) {
     val ultra = LocalUltraExpressive.current
+    val appear = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(index * 45L)
+        appear.animateTo(1f, spatial)
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val spin by animateFloatAsState(
@@ -366,12 +386,25 @@ internal fun CategoryRow(
         GroupPosition.Last -> RoundedCornerShape(6.dp, 6.dp, 24.dp, 24.dp)
         GroupPosition.Single -> RoundedCornerShape(24.dp)
     }
+    val innerCorner by animateDpAsState(if (pressed) 20.dp else 6.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "categoryCorner")
+    val pressedShape = when (position) {
+        GroupPosition.First -> RoundedCornerShape(24.dp, 24.dp, innerCorner, innerCorner)
+        GroupPosition.Middle -> RoundedCornerShape(innerCorner)
+        GroupPosition.Last -> RoundedCornerShape(innerCorner, innerCorner, 24.dp, 24.dp)
+        GroupPosition.Single -> containerShape
+    }
     Surface(
         onClick = onClick,
-        shape = containerShape,
+        shape = pressedShape,
         color = colors.surfaceContainer,
         interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            val v = appear.value
+            alpha = v.coerceIn(0f, 1f)
+            translationY = (1f - v) * 32.dp.toPx()
+            scaleX = 0.94f + 0.06f * v
+            scaleY = 0.94f + 0.06f * v
+        },
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
