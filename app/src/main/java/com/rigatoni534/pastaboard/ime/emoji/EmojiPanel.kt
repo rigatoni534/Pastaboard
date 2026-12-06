@@ -104,8 +104,9 @@ private const val RecentName = "Recently used"
 private val TabsHeight = 44.dp
 /** Roomy cells: about 8 across on a phone, more on wider screens. */
 private val MinCell = 46.dp
-private val EmojiTextStyle = EmojiFont.style(27.sp)
-private val VariantTextStyle = EmojiFont.style(28.sp)
+// Getters, so the picker redraws in Noto as soon as the font has loaded.
+private val EmojiTextStyle get() = EmojiFont.style(27.sp)
+private val VariantTextStyle get() = EmojiFont.style(28.sp)
 
 internal sealed interface GridItem {
     data class Header(val title: String) : GridItem

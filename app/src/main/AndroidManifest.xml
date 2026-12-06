@@ -42,7 +42,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Receives data copied from stable Pastaboard (checks the sender's signature itself). -->
+        <!-- Receives data copied from stable Pastaboard (checks the sender and asks, with a warning if unverified). -->
         <activity
             android:name=".transfer.ImportActivity"
             android:exported="true"

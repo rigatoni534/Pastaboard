@@ -56,7 +56,7 @@ object EmojiData {
             fresh() ?: withContext(Dispatchers.Default) {
                 val noto = EmojiFont.ready
                 val paint = Paint()
-                val drawable: (String) -> Boolean = { e -> (noto && EmojiFont.canDraw(e)) || paint.hasGlyph(e) }
+                val drawable: (String) -> Boolean = { e -> EmojiFont.canDraw(e) || paint.hasGlyph(e) }
                 sources.map { src ->
                     val emojis = context.resources.openRawResource(src.raw).bufferedReader().useLines { lines ->
                         lines.mapNotNull { line ->
