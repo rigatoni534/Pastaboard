@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pastaboard</title>
-    <meta name="description" content="Pastaboard is a Material 3 Expressive keyboard for Android with smart hitboxes, an emoji picker, Material You colors and any Google Font.">
+    <meta name="description" content="Pastaboard is a Material 3 Expressive keyboard for Android 8+ (and Android 6+ with Pastaboard Lite) with smart hitboxes, autocorrect, a personal dictionary, Noto Color Emoji, Material You colors and any Google Font.">
     <meta name="theme-color" content="#fef7ff" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)">
     <link rel="icon" type="image/x-icon" href="https://rigatoni534.github.io/favicon.ico">
@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ads_click,animation,apps,backspace,bar_chart,brightness_auto,bug_report,check,cloud_download,code,content_paste,dark_mode,dialpad,download,height,import_export,keyboard,keyboard_return,light_mode,lock,mic,model_training,palette,password,picture_in_picture_alt,psychology,rocket_launch,sentiment_satisfied,shift,shift_lock,spellcheck,text_fields,touch_app,translate,undo,vibration,visibility_off&display=block">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ads_click,android,animation,apps,auto_fix_high,backspace,bar_chart,brightness_auto,bug_report,check,cloud_download,code,content_paste,dark_mode,dialpad,download,emoji_emotions,extension,height,import_export,keyboard,keyboard_return,landscape,light_mode,lock,menu_book,mic,model_training,new_releases,palette,password,phone_android,picture_in_picture_alt,psychology,rocket_launch,science,sentiment_satisfied,shift,shift_lock,spellcheck,swipe,text_fields,touch_app,translate,tune,undo,vibration,visibility_off&display=block">
 
     <style>
       :root {
@@ -258,6 +258,11 @@
       }
       .step h3 { font-size: 1.125rem; font-weight: 650; margin: 16px 0 6px; }
       .step p { margin: 0; line-height: 1.55; color: rgb(var(--mdui-color-on-surface-variant)); }
+      .downloads { display: grid; gap: 16px; margin-bottom: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+      .download { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; border-radius: 28px; }
+      .download h3 { font-size: 1.25rem; font-weight: 650; margin: 6px 0 0; }
+      .download p { margin: 0 0 6px; line-height: 1.55; color: rgb(var(--mdui-color-on-surface-variant)); flex: 1; }
+      .download code { font-size: 0.875em; }
       .callout {
         margin-top: 20px; padding: 16px 20px; border-radius: 20px;
         background: rgb(var(--mdui-color-surface-container-high));
@@ -297,7 +302,7 @@
       <div class="wrap">
         <div class="hero">
           <div>
-            <p class="eyebrow">Android keyboard · Beta</p>
+            <p class="eyebrow">Android keyboard · Version 2.0</p>
             <h1>A keyboard that feels <em>Material 3 Expressive.</em></h1>
             <p class="lead">
               Pastaboard is a keyboard for Android built with Jetpack Compose and Google's
@@ -305,17 +310,21 @@
               that learn where you actually tap.
             </p>
             <div class="hero-actions">
-              <mdui-button variant="filled" href="https://github.com/rigatoni534/Pastaboard/releases" target="_blank" rel="noopener">
+              <mdui-button variant="filled" href="https://github.com/rigatoni534/Pastaboard/releases/latest" target="_blank" rel="noopener">
                 <span slot="icon" class="msr">download</span>
-                Download the beta
+                Download Pastaboard
               </mdui-button>
-              <mdui-button variant="tonal" href="#features">
-                <span slot="icon" class="msr">apps</span>
-                See features
+              <mdui-button variant="tonal" href="#download">
+                <span slot="icon" class="msr">phone_android</span>
+                Lite for Android 6+
+              </mdui-button>
+              <mdui-button variant="text" href="#new">
+                <span slot="icon" class="msr">new_releases</span>
+                What's new
               </mdui-button>
             </div>
             <div class="pills">
-              <span class="pill"><span class="msr">check</span>Android 8.0+</span>
+              <span class="pill"><span class="msr">check</span>Android 8.0+ (Lite: 6.0+)</span>
               <span class="pill"><span class="msr">palette</span>Material You colors</span>
               <span class="pill"><span class="msr">ads_click</span>Smart hitboxes</span>
             </div>
@@ -336,11 +345,64 @@
         </div>
       </div>
 
+      <!-- New in 2.0 -->
+      <section class="band" id="new">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">New in Pastaboard 2</p>
+            <h2>Smarter typing, more you.</h2>
+            <p class="lead">Everything that was tried out in Pastaboard Experimental is now in Pastaboard, and in Pastaboard Lite.</p>
+          </div>
+          <div class="grid">
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">auto_fix_high</span></div>
+              <h3>Smarter autocorrect</h3>
+              <p>Fixes missing spaces ("ofthe" becomes "of the"), double letters and slips onto a neighbouring key more reliably, and gives names their capitals.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">menu_book</span></div>
+              <h3>Personal dictionary</h3>
+              <p>Add your own words, set up shortcuts that expand as you type, and block words so they're never suggested or used as corrections.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">spellcheck</span></div>
+              <h3>Better autopunctuation</h3>
+              <p>Knows many more contractions, adds commas after phrases like "By the way", and puts question marks on questions when you add a period or press send.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">tune</span></div>
+              <h3>Fix one key</h3>
+              <p>If a single key's hitbox feels off, nudge it, resize it, lock it or reset just that key, without starting your touch data over.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">emoji_emotions</span></div>
+              <h3>Noto Color Emoji everywhere</h3>
+              <p>The emoji font is built in, so every phone gets the same up-to-date emoji, in a roomier picker that keeps up to 32 recents.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">landscape</span></div>
+              <h3>Ready-made backgrounds</h3>
+              <p>Real nature photos from U.S. national parks and wildlife refuges, or Expressive shapes drawn in your theme colors.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">swipe</span></div>
+              <h3>Smoother cursor swipe</h3>
+              <p>Swiping the space bar ignores small wobbles, takes bigger steps when you move fast, and vibrates with every step.</p>
+            </mdui-card>
+            <mdui-card variant="elevated" class="feature tertiary">
+              <div class="feature-icon"><span class="msr">animation</span></div>
+              <h3>Livelier everywhere</h3>
+              <p>A Pixel-style setup, shapes on Home that bump into each other, settings rows that spring in, stats that count up and tabs that fade through.</p>
+            </mdui-card>
+          </div>
+        </div>
+      </section>
+
       <!-- Features available now -->
       <section id="features">
         <div class="wrap">
           <div class="section-head">
-            <p class="eyebrow">In beta 0.2.0</p>
+            <p class="eyebrow">Everything else</p>
             <h2>Everything you'd expect, with more bounce.</h2>
             <p class="lead">The layout is measured from Gboard, so it feels familiar from the first word.</p>
           </div>
@@ -363,7 +425,7 @@
             <mdui-card variant="filled" class="feature">
               <div class="feature-icon"><span class="msr">sentiment_satisfied</span></div>
               <h3>Emoji picker</h3>
-              <p>Recently used emoji, skin tones and genders on long-press, and category tabs with a stretchy indicator that live right in the toolbar.</p>
+              <p>Noto Color Emoji on every phone, recently used emoji, skin tones and genders on long-press, and category tabs with a stretchy indicator right in the toolbar.</p>
             </mdui-card>
             <mdui-card variant="filled" class="feature">
               <div class="feature-icon"><span class="msr">keyboard_return</span></div>
@@ -388,12 +450,17 @@
             <mdui-card variant="filled" class="feature">
               <div class="feature-icon"><span class="msr">rocket_launch</span></div>
               <h3>Guided setup</h3>
-              <p>A short setup turns the keyboard on, switches to it, and lets you choose optional downloads like translation.</p>
+              <p>A Pixel-style setup turns the keyboard on, switches to it, and lets you choose optional downloads like translation. Poke the shapes while you're there.</p>
             </mdui-card>
             <mdui-card variant="filled" class="feature">
               <div class="feature-icon"><span class="msr">dialpad</span></div>
               <h3>Dialer numpad</h3>
               <p>Number and phone-number fields get a phone-dialer layout with big round keys.</p>
+            </mdui-card>
+            <mdui-card variant="filled" class="feature">
+              <div class="feature-icon"><span class="msr">extension</span></div>
+              <h3>Modules</h3>
+              <p>Add features from the built-in module store, like a calculator, case converter, kaomoji or fancy text, and keep them up to date.</p>
             </mdui-card>
             <mdui-card variant="filled" class="feature">
               <div class="feature-icon"><span class="msr">bar_chart</span></div>
@@ -564,18 +631,37 @@
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Get started</p>
-            <h2>Install in a minute.</h2>
+            <h2>Pick your Pastaboard.</h2>
+            <p class="lead">Both have the same features. Lite is rebuilt for older phones, and installs next to Pastaboard if you want both.</p>
+          </div>
+          <div class="downloads" id="download">
+            <mdui-card variant="filled" class="download">
+              <div class="feature-icon"><span class="msr">keyboard</span></div>
+              <h3>Pastaboard</h3>
+              <p>For <strong>Android 8.0 and newer</strong>. The main version, with every new feature in 2.0.</p>
+              <mdui-button variant="filled" href="https://github.com/rigatoni534/Pastaboard/releases/latest" target="_blank" rel="noopener">
+                <span slot="icon" class="msr">download</span>Download Pastaboard
+              </mdui-button>
+            </mdui-card>
+            <mdui-card variant="filled" class="download">
+              <div class="feature-icon"><span class="msr">android</span></div>
+              <h3>Pastaboard Lite</h3>
+              <p>For <strong>Android 6.0 and newer</strong>. The same keyboard and features, built to run on older phones. Look for <code>Pastaboard-Lite</code> APKs.</p>
+              <mdui-button variant="tonal" href="https://github.com/rigatoni534/Pastaboard/releases?q=lite&amp;expanded=true" target="_blank" rel="noopener">
+                <span slot="icon" class="msr">download</span>Download Lite
+              </mdui-button>
+            </mdui-card>
           </div>
           <div class="steps">
             <mdui-card variant="filled" class="step">
               <div class="num">1</div>
               <h3>Download</h3>
-              <p>Grab the latest APK from <a href="https://github.com/rigatoni534/Pastaboard/releases" target="_blank" rel="noopener">GitHub Releases</a> and install it. Your phone may ask you to allow installs from your browser.</p>
+              <p>Grab the APK for your phone above and install it. Your phone may ask you to allow installs from your browser. On Android 6 and 7, turn on <strong>Unknown sources</strong> in Security settings first.</p>
             </mdui-card>
             <mdui-card variant="filled" class="step">
               <div class="num">2</div>
               <h3>Turn it on</h3>
-              <p>Open Pastaboard. The setup takes you to your keyboard list to switch Pastaboard on.</p>
+              <p>Open Pastaboard (or Pastaboard Lite). The setup takes you to your keyboard list to switch it on.</p>
             </mdui-card>
             <mdui-card variant="filled" class="step">
               <div class="num">3</div>
@@ -584,8 +670,10 @@
             </mdui-card>
           </div>
           <div class="callout">
-            <strong>Beta note:</strong> beta builds are signed with a development key. When the first
-            stable version arrives, uninstall the beta before installing it.
+            <strong>Want new features first?</strong> Pastaboard Experimental is a separate app where new features are tried
+            out before they come to Pastaboard. Download it from More in the app, or from the
+            <a href="https://github.com/rigatoni534/Pastaboard/releases?q=experimental&amp;expanded=true" target="_blank" rel="noopener">experimental pre-releases</a>.
+            Things there aren't guaranteed to work.
           </div>
         </div>
       </section>
