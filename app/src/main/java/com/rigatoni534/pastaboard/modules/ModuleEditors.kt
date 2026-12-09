@@ -80,7 +80,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import com.rigatoni534.pastaboard.module.api.StyleScript
 import com.rigatoni534.pastaboard.ime.StyleSheet
-import androidx.compose.material3.Slider
+import com.rigatoni534.pastaboard.ui.Slider
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
@@ -121,7 +121,7 @@ internal fun SettingEditor(moduleId: String, s: ModuleSetting, value: String) {
             val state = rememberSliderState(
                 value = (value.toFloatOrNull() ?: s.min).coerceIn(s.min, s.max),
                 steps = steps,
-                trackRange = s.min..s.max,
+                valueRange = s.min..s.max,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { SettingTitle(s) }

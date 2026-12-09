@@ -11,6 +11,7 @@ import com.rigatoni534.pastaboard.ime.tools.ScreenshotWatcher
 import android.content.Intent
 import android.icu.text.BreakIterator
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
 import android.inputmethodservice.InputMethodService
@@ -514,6 +515,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     /** Length of the last user-visible character, so emoji like 👩‍👩‍👧 are deleted whole. */
     private fun lastGraphemeLength(text: CharSequence): Int {
+        if (Build.VERSION.SDK_INT < 24) return com.rigatoni534.pastaboard.text.Graphemes.lastLength(text)
         val it = BreakIterator.getCharacterInstance()
         it.setText(text.toString())
         val end = it.last()

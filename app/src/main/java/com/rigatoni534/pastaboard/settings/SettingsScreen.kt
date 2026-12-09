@@ -63,7 +63,7 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
+import com.rigatoni534.pastaboard.ui.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -435,7 +435,7 @@ private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((Keybo
             settings.numberRow) { v -> onChange { it.copy(numberRow = v) } }
     }
     item {
-        val height = rememberSliderState(value = settings.heightScale, steps = 13, trackRange = MinHeightScale..MaxHeightScale)
+        val height = rememberSliderState(value = settings.heightScale, steps = 13, valueRange = MinHeightScale..MaxHeightScale)
         Group(position = GroupPosition.Middle) {
             SettingTitle(R.drawable.ms_height, "Keyboard height")
             LabeledValue("Height", "${(height.value * 100).roundToInt()}%")
@@ -464,7 +464,7 @@ private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((Keybo
         val context = LocalContext.current
         val haptics = remember { KeyHaptics(context) }
         val strength = rememberSliderState(value = settings.vibration, steps = 19)
-        val length = rememberSliderState(value = settings.vibrationMs.toFloat(), steps = 8, trackRange = 5f..50f)
+        val length = rememberSliderState(value = settings.vibrationMs.toFloat(), steps = 8, valueRange = 5f..50f)
         Group(position = GroupPosition.First) {
             SettingTitle(R.drawable.ms_vibration, "Vibration")
             LabeledValue("Strength", if (strength.value <= 0f) "Off" else "${(strength.value * 100).roundToInt()}%")
@@ -616,7 +616,7 @@ private fun LazyListScope.clipboardPage(settings: KeyboardSettings, onChange: ((
             settings.clipboardEnabled) { v -> onChange { it.copy(clipboardEnabled = v) } }
     }
     item {
-        val count = rememberSliderState(value = settings.clipRecentCount.toFloat(), steps = 8, trackRange = 1f..10f)
+        val count = rememberSliderState(value = settings.clipRecentCount.toFloat(), steps = 8, valueRange = 1f..10f)
         Group(position = GroupPosition.Middle) {
             SettingTitle(R.drawable.ms_history, "Recent items to keep")
             LabeledValue("Items", "${count.value.roundToInt()}")
@@ -629,7 +629,7 @@ private fun LazyListScope.clipboardPage(settings: KeyboardSettings, onChange: ((
         }
     }
     item {
-        val minutes = rememberSliderState(value = settings.clipRecentMinutes.toFloat(), trackRange = 1f..120f)
+        val minutes = rememberSliderState(value = settings.clipRecentMinutes.toFloat(), valueRange = 1f..120f)
         Group(position = GroupPosition.Last) {
             SettingTitle(R.drawable.ms_schedule, "Keep recent items for")
             LabeledValue("Time", formatMinutes(minutes.value.roundToInt()))
@@ -777,8 +777,8 @@ private fun KeySizeItem(settings: KeyboardSettings, onChange: ((KeyboardSettings
     // Width is shown as how much of its slot a key fills, so "more" means a bigger key.
     fun widthOf(gap: Float) = (MaxKeyGap - gap) / (MaxKeyGap - MinKeyGap)
     fun gapOf(width: Float) = MaxKeyGap - width * (MaxKeyGap - MinKeyGap)
-    val width = rememberSliderState(value = widthOf(settings.keyGap), trackRange = 0f..1f)
-    val height = rememberSliderState(value = settings.keyHeightFraction, trackRange = MinKeyHeightFraction..MaxKeyHeightFraction)
+    val width = rememberSliderState(value = widthOf(settings.keyGap), valueRange = 0f..1f)
+    val height = rememberSliderState(value = settings.keyHeightFraction, valueRange = MinKeyHeightFraction..MaxKeyHeightFraction)
     // Follow the setting when it changes elsewhere (like Reset).
     LaunchedEffect(settings.keyGap) { width.value = widthOf(settings.keyGap) }
     LaunchedEffect(settings.keyHeightFraction) { height.value = settings.keyHeightFraction }
@@ -919,19 +919,19 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
                     Spacer(Modifier.height(10.dp))
                     BackgroundCropEditor(settings, onChange)
                 }
-                val dim = rememberSliderState(value = settings.backgroundDim, trackRange = 0f..0.9f)
+                val dim = rememberSliderState(value = settings.backgroundDim, valueRange = 0f..0.9f)
                 Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_dark_mode, "Tone down")
                     LabeledValue("Amount", "${(dim.value * 100).roundToInt()}%")
                     Slider(state = dim, onValueChange = { dim.value = it }, onValueChangeFinished = { onChange { s -> s.copy(backgroundDim = dim.value) } })
                 }
-                val opacity = rememberSliderState(value = settings.keyOpacity, trackRange = 0.3f..1f)
+                val opacity = rememberSliderState(value = settings.keyOpacity, valueRange = 0.3f..1f)
                 Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_keyboard, "Key opacity")
                     LabeledValue("Opacity", "${(opacity.value * 100).roundToInt()}%")
                     Slider(state = opacity, onValueChange = { opacity.value = it }, onValueChangeFinished = { onChange { s -> s.copy(keyOpacity = opacity.value) } })
                 }
-                val blur = rememberSliderState(value = settings.keyBlur, trackRange = 0f..1f)
+                val blur = rememberSliderState(value = settings.keyBlur, valueRange = 0f..1f)
                 Group(position = GroupPosition.Last) {
                     SettingTitle(R.drawable.ms_auto_awesome, "Key blur")
                     SettingSubtitle("Frosted glass: keys blur the picture behind them. Works best with lower key opacity.")

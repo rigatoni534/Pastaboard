@@ -25,6 +25,7 @@ import java.util.zip.ZipOutputStream
 object DataTransfer {
     const val StablePackage = "com.rigatoni534.pastaboard"
     const val ExperimentalPackage = "com.rigatoni534.pastaboard.experimental"
+    const val LitePackage = "com.rigatoni534.pastaboard.lite"
     const val ActionImport = "com.rigatoni534.pastaboard.IMPORT_DATA"
 
     /** What gets copied: everything in these two folders of the app's private storage. */
@@ -78,7 +79,7 @@ object DataTransfer {
     /** True if [callingPackage] is Pastaboard signed with the same key as this app. */
     fun isTrustedCaller(context: Context, callingPackage: String?): Boolean {
         if (callingPackage == null || callingPackage == context.packageName) return false
-        if (callingPackage != StablePackage && callingPackage != ExperimentalPackage) return false
+        if (callingPackage != StablePackage && callingPackage != ExperimentalPackage && callingPackage != LitePackage) return false
         val pm = context.packageManager
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             // Our own current signing certificates; the caller must have one of them (its

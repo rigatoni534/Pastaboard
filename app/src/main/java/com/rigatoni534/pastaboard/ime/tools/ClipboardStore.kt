@@ -3,6 +3,7 @@ package com.rigatoni534.pastaboard.ime.tools
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +77,8 @@ class ClipboardStore(private val context: Context) {
     fun capture() {
         val clip = runCatching { manager?.primaryClip }.getOrNull() ?: return
         val desc = clip.description
-        val stamp = desc.timestamp
+        // Android 8+ stamps each clip; before that, the clip's own identity tells repeats apart.
+        val stamp = if (Build.VERSION.SDK_INT >= 26) desc.timestamp else System.identityHashCode(clip).toLong()
         if (stamp != 0L && stamp == lastSeenTimestamp) return
         lastSeenTimestamp = stamp
         if (!enabled || isSensitive(desc)) return
@@ -135,6 +137,7 @@ class ClipboardStore(private val context: Context) {
     }
 
     private fun isSensitive(desc: ClipDescription): Boolean {
+        if (Build.VERSION.SDK_INT < 24) return false // No clip extras before Android 7.
         val extras = desc.extras ?: return false
         // ClipDescription.EXTRA_IS_SENSITIVE (API 33); older apps used the same key by convention.
         return extras.getBoolean("android.content.extra.IS_SENSITIVE", false)

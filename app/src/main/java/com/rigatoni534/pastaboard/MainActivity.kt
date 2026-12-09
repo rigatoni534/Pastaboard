@@ -185,10 +185,10 @@ class MainActivity : ComponentActivity() {
         val target = packageManager.resolveActivity(confirm, 0)?.activityInfo ?: return
         val system = target.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
         if (!system || target.packageName == packageName) return
-        confirm.removeFlags(
+        confirm.flags = confirm.flags and (
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
-        )
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            ).inv()
         confirm.setClassName(target.packageName, target.name)
         runCatching { startActivity(confirm) }
     }

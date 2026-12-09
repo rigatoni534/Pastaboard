@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import com.rigatoni534.pastaboard.AppChannel
 import com.rigatoni534.pastaboard.MainActivity
 import com.rigatoni534.pastaboard.modules.compareVersions
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +36,15 @@ object Updater {
 
     /** The newest published release (pre-releases included, so testers get test builds too). */
     suspend fun latest(): Release? =
-        releases { tag -> if (tag.startsWith("experimental")) null else Regex("\\d+\\.\\d+(\\.\\d+)?").find(tag)?.value }
-            .maxWithOrNull { a, b -> compareVersions(a.version, b.version) }
+        // Lite only sees its own releases ("lite-v3" → "v3"), never stable or Experimental ones.
+        releases { tag ->
+            tag.removePrefix(AppChannel.liteTagPrefix)
+                .takeIf { tag.startsWith(AppChannel.liteTagPrefix) && it.isNotEmpty() && it.all(Char::isDigit) }
+                ?.let { "v$it" }
+        }.maxWithOrNull { a, b -> compare(a.version, b.version) }
+
+    private fun compare(a: String, b: String): Int =
+        (a.removePrefix("v").toIntOrNull() ?: 0).compareTo(b.removePrefix("v").toIntOrNull() ?: 0)
 
     /** The newest Pastaboard Experimental build (tags like "experimental-v12"; version "v12"). */
     suspend fun latestExperimental(): Release? =
@@ -67,7 +76,7 @@ object Updater {
         }
     }
 
-    fun isNewer(release: Release, appVersion: String) = compareVersions(release.version, appVersion) > 0
+    fun isNewer(release: Release, appVersion: String) = compare(release.version, appVersion) > 0
 
     /** Downloads the release APK, reporting progress 0..1. */
     suspend fun download(context: Context, release: Release, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
@@ -80,7 +89,7 @@ object Updater {
         conn.readTimeout = 60_000
         try {
             check(conn.responseCode == 200) { "Download failed (${conn.responseCode})" }
-            val total = conn.contentLengthLong
+            val total = if (Build.VERSION.SDK_INT >= 24) conn.contentLengthLong else conn.contentLength.toLong()
             conn.inputStream.use { input ->
                 file.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -100,14 +109,23 @@ object Updater {
         file
     }
 
-    /** Android requires the user to allow installs from Pastaboard once. */
-    fun canInstall(context: Context) = context.packageManager.canRequestPackageInstalls()
+    /**
+     * Android requires the user to allow installs from Pastaboard once. Before Android 8 that's the
+     * phone-wide "Unknown sources" switch instead.
+     */
+    @Suppress("DEPRECATION")
+    fun canInstall(context: Context) =
+        if (Build.VERSION.SDK_INT >= 26) context.packageManager.canRequestPackageInstalls()
+        else Settings.Secure.getInt(context.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
 
     fun openInstallPermission(context: Context) {
-        context.startActivity(
+        val intent = if (Build.VERSION.SDK_INT >= 26) {
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        } else {
+            // Android 6 and 7 keep "Unknown sources" under Security.
+            Intent(Settings.ACTION_SECURITY_SETTINGS)
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /**

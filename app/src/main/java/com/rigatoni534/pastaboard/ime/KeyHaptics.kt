@@ -38,6 +38,12 @@ class KeyHaptics(context: Context) {
     private fun vibrate(level: Float, ms: Int) {
         val v = vibrator ?: return
         if (level <= 0f || ms <= 0 || !v.hasVibrator()) return
+        if (Build.VERSION.SDK_INT < 26) {
+            // Android 6 and 7 can't set vibration strength, so a weaker setting buzzes for less time.
+            @Suppress("DEPRECATION")
+            v.vibrate((ms * (0.35f + 0.65f * level)).toLong().coerceAtLeast(1L))
+            return
+        }
         val amplitude = if (v.hasAmplitudeControl()) (level * 255).toInt().coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE
         v.vibrate(VibrationEffect.createOneShot(ms.toLong(), amplitude))
     }

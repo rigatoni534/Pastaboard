@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExperimentalCard() {
     val context = LocalContext.current
-    if (DataTransfer.isExperimentalApp(context)) return
+    if (DataTransfer.isExperimentalApp(context) || android.os.Build.VERSION.SDK_INT < 26) return
     val scope = rememberCoroutineScope()
     var installed by remember { mutableStateOf(DataTransfer.isInstalled(context, DataTransfer.ExperimentalPackage)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { installed = DataTransfer.isInstalled(context, DataTransfer.ExperimentalPackage) }

@@ -16,6 +16,7 @@
         <!-- Stable Pastaboard and Pastaboard Experimental find each other to copy data across. -->
         <package android:name="com.rigatoni534.pastaboard" />
         <package android:name="com.rigatoni534.pastaboard.experimental" />
+        <package android:name="com.rigatoni534.pastaboard.lite" />
         <!-- Voice typing uses the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

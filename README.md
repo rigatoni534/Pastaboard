@@ -1,13 +1,37 @@
-# Pastaboard
+# Pastaboard Lite
 
-A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose and Google's
-`material3` library.
+**Pastaboard for Android 6 and up.** This is the `lite` branch: the same keyboard as stable
+Pastaboard, with the same features, rebuilt to run on **Android 6.0 (API 23) and newer** instead of
+Android 8.
 
-**Website:** https://rigatoni534.github.io/Pastaboard · **Download:** [GitHub Releases](https://github.com/rigatoni534/Pastaboard/releases)
+**Current version: Lite v1**, based on stable 1.0.1. **Download:** [GitHub Releases](https://github.com/rigatoni534/Pastaboard/releases)
+(`Pastaboard-Lite-vN.apk`, tagged `lite-vN`).
 
-**Current version: 1.0.1** (stable). This is the `main` branch, the stable version of Pastaboard.
-New features are tried out first in [Pastaboard Experimental](https://github.com/rigatoni534/Pastaboard/tree/experimental),
-on the `experimental` branch.
+Lite is its own app (`com.rigatoni534.pastaboard.lite`, shown as "Pastaboard Lite"), so it installs
+next to stable Pastaboard and Pastaboard Experimental without replacing them. It updates itself
+from Lite releases only.
+
+The stable version lives on [`main`](https://github.com/rigatoni534/Pastaboard/tree/main), and new
+features are tried first on [`experimental`](https://github.com/rigatoni534/Pastaboard/tree/experimental).
+
+### How Lite differs
+
+Every feature is here. What changes is under the hood, plus a few things older Android does differently:
+
+- **Libraries.** Lite pins the newest library versions that still support Android 6:
+  Compose 1.12.1, Material 3 1.5.0-alpha25 (with the Expressive components), DataStore 1.2.1 and
+  emoji2 1.6.0. Newer ones need Android 7. `java.time` is bundled through core library desugaring.
+- **Vibration strength (Android 6 and 7).** These versions can't set how strong a vibration is, so
+  a lower strength makes the buzz shorter instead.
+- **Deleting emoji (Android 6).** The system's character rules predate modern emoji, so Lite uses its
+  own to delete flags, families and skin-toned emoji in one press.
+- **Installing updates (Android 6 and 7).** Android asks you to turn on "Unknown sources" in
+  Security settings instead of allowing Pastaboard by itself.
+- **Clipboard (Android 6).** Clips marked sensitive by other apps aren't flagged on Android 6, so
+  turn off clipboard history if you copy passwords.
+- **Launcher icon (Android 6 and 7).** A round icon instead of the adaptive one.
+- **Pastaboard Experimental card** in More only shows on Android 8 and newer, since Experimental
+  needs Android 8.
 
 ## Features
 
@@ -78,7 +102,7 @@ on the `experimental` branch.
   Translation covers English and one language you download.
 - **QWERTY only.** There are no other layouts and no glide (swipe) typing.
 - **ARM phones only.** The APK includes `arm64-v8a` and `armeabi-v7a`, not x86.
-- **Android 8.0 (API 26) or newer.**
+- **Android 6.0 (API 23) or newer.**
 - Autopunctuation is still experimental, and its rules are simple. It can miss questions or add a
   comma where you didn't want one.
 - Voice typing uses the phone's speech recognizer, so how well it works (and whether it works offline)
@@ -88,8 +112,9 @@ on the `experimental` branch.
 
 ## Install
 
-1. Download the latest `Pastaboard-x.y.z.apk` from [Releases](https://github.com/rigatoni534/Pastaboard/releases) and install it.
-2. Open Pastaboard and follow the setup to turn the keyboard on and switch to it.
+1. Download the latest `Pastaboard-Lite-vN.apk` from [Releases](https://github.com/rigatoni534/Pastaboard/releases) and install it.
+   On Android 6 and 7, turn on **Settings → Security → Unknown sources** first.
+2. Open Pastaboard Lite and follow the setup to turn the keyboard on and switch to it.
 
 After that, Pastaboard checks for updates itself.
 

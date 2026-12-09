@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v1",
+        "Pastaboard Lite",
+        listOf(
+            "Everything from Pastaboard 1.0.1, now on Android 6 and 7 too",
+            "Installs next to stable Pastaboard and updates itself from its own releases",
+            "Backspace deletes whole emoji (flags, families, skin tones) even on Android 6",
+            "On Android 6 and 7, vibration strength works by making the buzz shorter or longer",
+        ),
+    ),
+    ReleaseNote(
         "1.0.1",
         "Try Experimental",
         listOf(

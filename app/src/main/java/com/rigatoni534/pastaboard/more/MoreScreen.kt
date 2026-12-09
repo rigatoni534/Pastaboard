@@ -111,8 +111,8 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
                         }
                         Spacer(Modifier.width(16.dp))
                         Column {
-                            Text("Pastaboard", style = MaterialTheme.typography.titleLargeEmphasized)
-                            Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Pastaboard Lite", style = MaterialTheme.typography.titleLargeEmphasized)
+                            Text("Version $version · for Android 6 and up, based on ${com.rigatoni534.pastaboard.AppChannel.baseVersion}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Text(
@@ -151,7 +151,8 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
 
             item { SectionHeader("Updates") }
             item { UpdateCard(version) }
-            if (!DataTransfer.isExperimentalApp(context)) {
+            // Pastaboard Experimental needs Android 8, so the card only shows where it can install.
+            if (!DataTransfer.isExperimentalApp(context) && android.os.Build.VERSION.SDK_INT >= 26) {
                 item { Spacer(Modifier.height(2.dp)) }
                 item { ExperimentalCard() }
             }
