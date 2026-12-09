@@ -17,7 +17,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&display=swap">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ads_click,android,animation,apps,auto_fix_high,backspace,bar_chart,brightness_auto,bug_report,check,cloud_download,code,content_paste,dark_mode,dialpad,download,emoji_emotions,extension,height,import_export,keyboard,keyboard_return,landscape,light_mode,lock,menu_book,mic,model_training,new_releases,palette,password,phone_android,picture_in_picture_alt,psychology,rocket_launch,science,sentiment_satisfied,shift,shift_lock,spellcheck,swipe,text_fields,touch_app,translate,tune,undo,vibration,visibility_off&display=block">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0&icon_names=ads_click,android,animation,apps,auto_fix_high,backspace,bar_chart,brightness_auto,bug_report,check,cloud_download,code,content_paste,dark_mode,dialpad,download,emoji_emotions,extension,height,import_export,keyboard,keyboard_return,landscape,light_mode,lock,menu_book,mic,model_training,new_releases,palette,password,phone_android,picture_in_picture_alt,psychology,rocket_launch,science,sentiment_satisfied,shift,shift_lock,smartphone,spellcheck,swipe,text_fields,touch_app,translate,tune,undo,vibration,visibility_off&display=block">
 
     <style>
       :root {
@@ -263,6 +263,9 @@
       .download h3 { font-size: 1.25rem; font-weight: 650; margin: 6px 0 0; }
       .download p { margin: 0 0 6px; line-height: 1.55; color: rgb(var(--mdui-color-on-surface-variant)); flex: 1; }
       .download code { font-size: 0.875em; }
+      .download[hidden] { display: none; }
+      .download.secret { animation: unlock 600ms cubic-bezier(0.2, 0, 0, 1) both; }
+      @keyframes unlock { from { opacity: 0; transform: scale(0.92) translateY(12px); } to { opacity: 1; transform: none; } }
       .callout {
         margin-top: 20px; padding: 16px 20px; border-radius: 20px;
         background: rgb(var(--mdui-color-surface-container-high));
@@ -651,6 +654,14 @@
                 <span slot="icon" class="msr">download</span>Download Lite
               </mdui-button>
             </mdui-card>
+            <mdui-card variant="filled" class="download secret" id="s4-card" hidden>
+              <div class="feature-icon"><span class="msr">smartphone</span></div>
+              <h3>Pastaboard S4</h3>
+              <p>For the <strong>Galaxy S4 on Android 5.0</strong>. A special build of Lite where the phone's Menu key opens Tools while you type.</p>
+              <mdui-button variant="tonal" href="stuff/apks/s4.apk" download="Pastaboard-S4.apk">
+                <span slot="icon" class="msr">download</span>Download S4
+              </mdui-button>
+            </mdui-card>
           </div>
           <div class="steps">
             <mdui-card variant="filled" class="step">
@@ -821,6 +832,16 @@
           var caret = document.createElement("span");
           caret.className = "caret";
           field.appendChild(caret);
+          if (/i like s4\s*$/i.test(state.text)) unlockS4();
+        }
+
+        /* Secret: typing "i like s4" on the demo keyboard reveals the Galaxy S4 download. */
+        var s4Card = document.getElementById("s4-card");
+        function unlockS4() {
+          if (!s4Card || !s4Card.hidden) return;
+          s4Card.hidden = false;
+          var tip = document.querySelector(".demo-tip");
+          if (tip) tip.textContent = "Unlocked Pastaboard S4. Find it under Download.";
         }
 
         function type(s) {
