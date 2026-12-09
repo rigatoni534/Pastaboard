@@ -38,8 +38,8 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * One floating shape. Positions and speeds are in pixels; [radius] is how big it is for bumping
- * into the others (a little inside its outline, so shapes overlap slightly before they bounce).
+ * One floating shape. Positions and speeds are in pixels. It bumps into things with its real
+ * outline: [profile] says how far the outline reaches from the center in each direction.
  */
 private class Floater(
     val sizePx: Float,
@@ -56,18 +56,91 @@ private class Floater(
     var vy = 0f
     var angle = 0f
     var spin = 0f
-    /** 0..1: how squished it is right after a bump (springs back to 0). */
+    /**
+     * -1..1: how squished it is along [squashDir] right after a bump. It springs back like jelly,
+     * overshooting into a stretch and wobbling a few times before it settles at 0.
+     */
     var squash = 0f
-    val radius get() = sizePx * 0.42f
-    val mass get() = radius * radius
+    var squashVel = 0f
+    /** The direction of the last bump (radians, screen coordinates). */
+    var squashDir = 0f
+
+    fun hit(dir: Float, amount: Float) {
+        squashDir = dir
+        squash = maxOf(squash, amount.coerceAtMost(1f))
+        squashVel = 0f
+    }
+    val profile: FloatArray = Profiles[shapeIndex]
+    /** Farthest the outline reaches, for quick "can't possibly touch" checks. */
+    val radius = sizePx * profile.max()
+    /** Heavier when it covers more area. */
+    val mass = sizePx * sizePx * profile.sumOf { (it * it).toDouble() }.toFloat() / profile.size
     var path: Path? = null
+
+    /**
+     * How far the outline reaches from the center toward [dir] (radians, screen coordinates), as
+     * drawn: turned by [angle] and stretched by [squash].
+     */
+    fun extent(dir: Float): Float {
+        val local = dir - Math.toRadians(angle.toDouble()).toFloat()
+        val t = (local / TwoPi * ProfileBins).let { it - kotlin.math.floor(it / ProfileBins) * ProfileBins }
+        val i = t.toInt() % ProfileBins
+        val frac = t - kotlin.math.floor(t)
+        val r = profile[i] + (profile[(i + 1) % ProfileBins] - profile[i]) * frac
+        // Squashed flatter along the bump, wider across it.
+        val along = 1f - squash * JellyAmount
+        val across = 1f + squash * JellyAmount
+        val rel = dir - squashDir
+        val c = cos(rel)
+        val sn = sin(rel)
+        return r * sizePx * kotlin.math.sqrt(along * along * c * c + across * across * sn * sn)
+    }
 }
+
+private const val ProfileBins = 72
+/** How much a full squash flattens a shape. */
+private const val JellyAmount = 0.2f
+/** The jelly spring: about two wobbles a second, fading over roughly one second. */
+private const val JellyStiffness = 180f
+private const val JellyDamping = 6f
+private const val TwoPi = (2 * Math.PI).toFloat()
 
 private val Polygons = listOf(
     MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.SoftBurst,
     MaterialShapes.Flower, MaterialShapes.Cookie6Sided, MaterialShapes.Pentagon, MaterialShapes.Puffy,
     MaterialShapes.Cookie4Sided, MaterialShapes.Gem, MaterialShapes.Clover8Leaf, MaterialShapes.Burst,
 )
+
+/**
+ * Each shape's outline as distance from its center (as a fraction of its size) in [ProfileBins]
+ * directions, measured from the real path: a clover's leaves reach farther than the gaps between
+ * them, a gem's points farther than its sides.
+ */
+private val Profiles: List<FloatArray> by lazy {
+    Polygons.map { poly ->
+        val path = poly.toPath()
+        val measure = android.graphics.PathMeasure(path, true)
+        val out = FloatArray(ProfileBins)
+        val pos = FloatArray(2)
+        do {
+            val len = measure.length
+            val steps = 720
+            for (k in 0..steps) {
+                measure.getPosTan(len * k / steps, pos, null)
+                val dx = pos[0] - 0.5f
+                val dy = pos[1] - 0.5f
+                val a = kotlin.math.atan2(dy, dx).let { if (it < 0) it + TwoPi else it }
+                val bin = ((a / TwoPi * ProfileBins).toInt()).coerceIn(0, ProfileBins - 1)
+                out[bin] = maxOf(out[bin], hypot(dx, dy))
+            }
+        } while (measure.nextContour())
+        // Fill any direction no sample landed in from its neighbours.
+        for (b in 0 until ProfileBins) {
+            if (out[b] == 0f) out[b] = maxOf(out[(b + ProfileBins - 1) % ProfileBins], out[(b + 1) % ProfileBins])
+        }
+        out
+    }
+}
 
 /**
  * Home's background: Material Expressive shapes drifting around, bouncing off the edges and off
@@ -86,6 +159,13 @@ fun BouncingShapes(
      * a title instead of crossing the text and cards underneath (1 = never fade).
      */
     fadeFrom: Float = 1f,
+    /** Scales every shape (the keyboard's background uses smaller ones). */
+    sizeScale: Float = 1f,
+    /** How many big, slow shapes and small, quick ones. */
+    bigCount: Int = 7,
+    quickCount: Int = 4,
+    /** False pauses the motion (when nobody can see it). */
+    running: Boolean = true,
 ) {
     val ultra = LocalUltraExpressive.current
     val max = LocalUltraMax.current
@@ -93,23 +173,23 @@ fun BouncingShapes(
     val colors = MaterialTheme.colorScheme
     val palette = listOf(colors.primaryContainer, colors.tertiaryContainer, colors.secondaryContainer, colors.primary, colors.tertiary)
     val density = LocalDensity.current.density
-    val floaters = remember(density) {
+    val floaters = remember(density, sizeScale, bigCount, quickCount) {
         val r = Random(7)
-        val big = List(7) { i ->
+        val big = List(bigCount) { i ->
             Floater(
-                sizePx = (90f + r.nextFloat() * 110f) * density,
+                sizePx = (90f + r.nextFloat() * 110f) * density * sizeScale,
                 shapeIndex = i % 8,
                 colorIndex = i % 3,
-                cruise = (28f + r.nextFloat() * 26f) * density,
+                cruise = (28f + r.nextFloat() * 26f) * density * kotlin.math.sqrt(sizeScale),
                 fast = false,
             )
         }
-        val quick = List(4) { i ->
+        val quick = List(quickCount) { i ->
             Floater(
-                sizePx = (34f + r.nextFloat() * 26f) * density,
+                sizePx = (34f + r.nextFloat() * 26f) * density * sizeScale,
                 shapeIndex = 8 + i % 4,
                 colorIndex = 3 + i % 2,
-                cruise = (150f + r.nextFloat() * 80f) * density,
+                cruise = (150f + r.nextFloat() * 80f) * density * kotlin.math.sqrt(sizeScale),
                 fast = true,
             )
         }
@@ -127,7 +207,8 @@ fun BouncingShapes(
     var placed by remember { mutableLongStateOf(0L) }
     var frame by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(speed, floaters, placed) {
+    LaunchedEffect(speed, floaters, placed, running) {
+        if (!running) return@LaunchedEffect
         val w = bounds[0].toFloat()
         val h = bounds[1].toFloat()
         if (w <= 0f || h <= 0f) return@LaunchedEffect
@@ -189,17 +270,19 @@ fun BouncingShapes(
         floaters.forEach { f ->
             val path = f.path ?: return@forEach
             val half = f.sizePx / 2
-            // Squish along the direction it was hit, then spring back.
-            val sx = 1f + f.squash * 0.18f
-            val sy = 1f - f.squash * 0.18f
+            // Squish along the direction it was hit (flatter that way, wider across), then wobble back.
+            val pivot = Offset(half, half)
+            val hitDeg = Math.toDegrees(f.squashDir.toDouble()).toFloat()
             translate(f.x - half, f.y - half) {
-                rotate(f.angle, pivot = Offset(half, half)) {
-                    scale(sx, sy, pivot = Offset(half, half)) {
-                        val base = if (f.fast) 0.5f else 0.55f
-                        // Fade by where it is: full above fadeFrom, a faint 15% once well below it.
-                        val below = ((f.y - fadeStart) / fadeLength).coerceIn(0f, 1f)
-                        val eased = below * below * (3 - 2 * below)
-                        drawPath(path, palette[f.colorIndex].copy(alpha = base * (1f - 0.85f * eased)))
+                rotate(hitDeg, pivot = pivot) {
+                    scale(1f - f.squash * JellyAmount, 1f + f.squash * JellyAmount, pivot = pivot) {
+                        rotate(f.angle - hitDeg, pivot = pivot) {
+                            val base = if (f.fast) 0.5f else 0.55f
+                            // Fade by where it is: full above fadeFrom, a faint 15% once well below it.
+                            val below = ((f.y - fadeStart) / fadeLength).coerceIn(0f, 1f)
+                            val eased = below * below * (3 - 2 * below)
+                            drawPath(path, palette[f.colorIndex].copy(alpha = base * (1f - 0.85f * eased)))
+                        }
                     }
                 }
             }
@@ -216,13 +299,13 @@ private fun push(floaters: List<Floater>, at: Offset, strength: Float, density: 
         val dy = f.y - at.y
         val d = hypot(dx, dy).coerceAtLeast(1f)
         if (d > reach) continue
-        val inside = d < f.radius
+        val inside = d < f.extent(kotlin.math.atan2(-dy, -dx))
         hit = hit || inside
         val force = strength * (1f - d / reach) * 900f * density * (if (f.fast) 1.4f else 1f)
         f.vx += dx / d * force
         f.vy += dy / d * force
         f.spin += (if (dx > 0) 1 else -1) * force * 0.15f / density
-        if (inside) f.squash = 1f
+        if (inside) f.hit(kotlin.math.atan2(dy, dx), 1f)
     }
     return hit
 }
@@ -231,10 +314,10 @@ private fun push(floaters: List<Floater>, at: Offset, strength: Float, density: 
 private fun fling(floaters: List<Floater>, at: Offset, delta: Offset, density: Float) {
     for (f in floaters) {
         val d = hypot(f.x - at.x, f.y - at.y)
-        if (d > f.radius * 1.1f) continue
+        if (d > f.radius * 1.1f || d > f.extent(kotlin.math.atan2(at.y - f.y, at.x - f.x)) * 1.1f) continue
         f.vx += delta.x * 40f
         f.vy += delta.y * 40f
-        f.squash = 0.7f
+        f.hit(kotlin.math.atan2(delta.y, delta.x), 0.7f)
         f.spin += delta.x * 4f / density
     }
 }
@@ -245,15 +328,26 @@ private fun step(floaters: List<Floater>, w: Float, h: Float, dt: Float) {
     for (f in floaters) {
         f.x += f.vx * dt
         f.y += f.vy * dt
-        // Big shapes may hang off the edge a little before they turn around; small ones bounce at it.
-        val slack = if (f.fast) -f.radius else f.radius * 0.4f
-        if (f.x < -slack && f.vx < 0f || f.x > w + slack && f.vx > 0f) { f.vx = -f.vx; f.squash = 0.6f }
-        if (f.y < -slack && f.vy < 0f || f.y > h + slack && f.vy > 0f) { f.vy = -f.vy; f.squash = 0.6f }
+        // Measured with the outline facing each wall. Small ones bounce as their outline touches the edge; big ones may hang off a little first.
+        fun edge(ext: Float) = if (f.fast) ext else -ext * 0.4f
+        val left = edge(f.extent(Math.PI.toFloat()))
+        val right = edge(f.extent(0f))
+        val top = edge(f.extent(-Math.PI.toFloat() / 2))
+        val bottom = edge(f.extent(Math.PI.toFloat() / 2))
+        if (f.x < left && f.vx < 0f || f.x > w - right && f.vx > 0f) { f.vx = -f.vx; f.hit(0f, 0.6f) }
+        if (f.y < top && f.vy < 0f || f.y > h - bottom && f.vy > 0f) { f.vy = -f.vy; f.hit(Math.PI.toFloat() / 2, 0.6f) }
         f.angle += f.spin * dt
         // Spin settles down over time.
         val restSpin = if (f.fast) 90f else 10f
         if (abs(f.spin) > restSpin) f.spin -= (f.spin - restSpin * kotlin.math.sign(f.spin)) * (1f - Math.exp(-0.8 * dt).toFloat())
-        f.squash = (f.squash - dt * 3.5f).coerceAtLeast(0f)
+        // Jelly: a lightly damped spring, so a squish overshoots into a stretch and wobbles out.
+        var left2 = dt
+        while (left2 > 0f) {
+            val h2 = minOf(left2, 1f / 120f)
+            f.squashVel += (-JellyStiffness * f.squash - JellyDamping * f.squashVel) * h2
+            f.squash = (f.squash + f.squashVel * h2).coerceIn(-1f, 1f)
+            left2 -= h2
+        }
         // Ease back toward cruising speed, so bumps don't slowly drain (or pile up) energy.
         val v = hypot(f.vx, f.vy)
         if (v > 1e-3f) {
@@ -269,8 +363,12 @@ private fun step(floaters: List<Floater>, w: Float, h: Float, dt: Float) {
         val dx = b.x - a.x
         val dy = b.y - a.y
         val dist = hypot(dx, dy)
-        val minDist = a.radius + b.radius
-        if (dist >= minDist || dist < 1e-3f) continue
+        // Too far apart for even their longest points to meet.
+        if (dist >= a.radius + b.radius || dist < 1e-3f) continue
+        // Where the outlines face each other along the line between them.
+        val dir = kotlin.math.atan2(dy, dx)
+        val minDist = a.extent(dir) + b.extent(dir + Math.PI.toFloat())
+        if (dist >= minDist) continue
         val nx = dx / dist
         val ny = dy / dist
         // Push them apart so they don't stick together.
@@ -293,7 +391,7 @@ private fun step(floaters: List<Floater>, w: Float, h: Float, dt: Float) {
         val tangent = (a.vx - b.vx) * -ny + (a.vy - b.vy) * nx
         a.spin += tangent * 0.08f * (b.mass / total)
         b.spin -= tangent * 0.08f * (a.mass / total)
-        a.squash = (a.squash + 0.5f * b.mass / total + 0.2f).coerceAtMost(1f)
-        b.squash = (b.squash + 0.5f * a.mass / total + 0.2f).coerceAtMost(1f)
+        a.hit(dir, a.squash.coerceAtLeast(0f) + 0.5f * b.mass / total + 0.2f)
+        b.hit(dir, b.squash.coerceAtLeast(0f) + 0.5f * a.mass / total + 0.2f)
     }
 }

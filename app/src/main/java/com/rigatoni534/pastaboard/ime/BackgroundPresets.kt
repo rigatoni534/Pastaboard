@@ -37,12 +37,17 @@ enum class BackgroundPreset(val id: String, val label: String, val shapes: Boole
     Dunes("dunes", "Dunes", false, "NPS"),
     NightSky("night", "Night sky", false, "Joshua Tree National Park (NPS)"),
     Aurora("aurora", "Aurora", false, "R. & R. Primmer, USFWS"),
+    /** The only one that moves: Home's jelly shapes bouncing around behind the keys. */
+    Expressive("expressive", "Expressive", true),
     Confetti("confetti", "Confetti", true),
     Bloom("bloom", "Bloom", true),
     Cookies("cookies", "Cookies", true),
     Pebbles("pebbles", "Pebbles", true),
     Bubbles("bubbles", "Bubbles", true),
     ;
+
+    /** Drawn live behind the keys instead of as a still picture. */
+    val animated: Boolean get() = this == Expressive
 
     /** The photo in the app's assets, for nature presets. */
     val photo: String? get() = if (shapes) null else "backgrounds/$id.jpg"
@@ -127,6 +132,7 @@ object BackgroundPresets {
         when (preset) {
             BackgroundPreset.Mountains, BackgroundPreset.Ocean, BackgroundPreset.Forest, BackgroundPreset.Meadow,
             BackgroundPreset.Dunes, BackgroundPreset.NightSky, BackgroundPreset.Aurora -> Unit
+            BackgroundPreset.Expressive -> s.expressive(polygons)
             BackgroundPreset.Confetti -> s.confetti(polygons)
             BackgroundPreset.Bloom -> s.bloom(polygons)
             BackgroundPreset.Cookies -> s.cookies()
@@ -219,6 +225,19 @@ object BackgroundPresets {
             // Small accents on top.
             repeat(10) {
                 shape(polys[r.nextInt(polys.size)], r.nextFloat() * w, r.nextFloat() * h, h * 0.05f, r.nextFloat() * 360f, alpha(shapeColors[3 + r.nextInt(3)], 0.6f))
+            }
+        }
+
+        /** A still of the Expressive background: what it looks like mid-bounce (for its thumbnail). */
+        fun expressive(polys: List<RoundedPolygon>) {
+            backdrop()
+            val big = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Puffy)
+            val spots = listOf(0.15f to 0.25f, 0.5f to 0.7f, 0.85f to 0.3f, 0.3f to 0.85f, 0.7f to 0.05f, 0.95f to 0.85f)
+            spots.forEachIndexed { i, (fx, fy) ->
+                shape(big[i], fx * w, fy * h, h * (0.32f + r.nextFloat() * 0.25f), r.nextFloat() * 360f, alpha(shapeColors[i % 3], 0.55f))
+            }
+            repeat(4) {
+                shape(polys[r.nextInt(polys.size)], r.nextFloat() * w, r.nextFloat() * h, h * 0.1f, r.nextFloat() * 360f, alpha(shapeColors[3 + it % 2], 0.5f))
             }
         }
 

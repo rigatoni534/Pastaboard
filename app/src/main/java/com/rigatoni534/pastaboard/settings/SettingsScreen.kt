@@ -1011,7 +1011,7 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Group(position = GroupPosition.First) {
             SettingTitle(R.drawable.ms_wallpaper, "Ready-made")
-            SettingSubtitle("Real nature photos, and Expressive shapes in your theme colors")
+            SettingSubtitle("Real nature photos, and Expressive shapes in your theme colors. Expressive moves!")
             Spacer(Modifier.height(12.dp))
             PresetRow("Nature", BackgroundPreset.entries.filter { !it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
             Spacer(Modifier.height(10.dp))
@@ -1022,7 +1022,8 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
             SettingSubtitle(
                 when {
                     !hasImage -> "Put one of your photos behind the keys"
-                    current != null -> "Showing ${current.label}" + (current.credit?.let { " · Photo: $it" } ?: "")
+                    current != null -> "Showing ${current.label}" + (if (current.animated) " · bouncing behind the keys" else "") +
+                        (current.credit?.let { " · Photo: $it" } ?: "")
                     else -> "Your picture shows behind the keys"
                 },
             )
@@ -1040,7 +1041,8 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
         }
         AnimatedVisibility(visible = hasImage, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Group(position = GroupPosition.Middle) {
+                // Moving shapes have no picture to crop.
+                if (current?.animated != true) Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_image, "Move & crop")
                     SettingSubtitle("Drag to move the picture, pinch to zoom in")
                     Spacer(Modifier.height(10.dp))

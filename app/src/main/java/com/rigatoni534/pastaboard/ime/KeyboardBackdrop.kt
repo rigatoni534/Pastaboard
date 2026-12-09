@@ -62,6 +62,8 @@ class KeyboardBackdrop(
     val centerX: Float,
     val centerY: Float,
     val area: BackdropArea,
+    /** Expressive: shapes bounce around live behind the keys instead of [image] being shown. */
+    val live: Boolean = false,
 ) {
     fun crop(areaW: Float, areaH: Float): Rect =
         backdropCrop(image.width, image.height, areaW, areaH, zoom, centerX, centerY)
@@ -191,7 +193,9 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
         value = if (settings.backgroundImage == 0L) null else withContext(Dispatchers.IO) { BackgroundImage.load(context) }
     }
     val img = image
-    val blurAmount = settings.keyBlur
+    val live = BackgroundPreset.byId(settings.backgroundPreset)?.animated == true
+    // Frosted keys would show a still copy of moving shapes, so animated backgrounds skip it.
+    val blurAmount = if (live) 0f else settings.keyBlur
     val blurred by produceState<ImageBitmap?>(null, img, blurAmount) {
         value = if (img == null || blurAmount <= 0.01f) null
         else withContext(Dispatchers.Default) { runCatching { blurBitmap(img.asAndroidBitmap(), blurAmount).asImageBitmap() }.getOrNull() }
@@ -200,8 +204,8 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
     if (img == null) return null
     val dim = settings.backgroundDim.coerceIn(0f, 0.9f)
     val opacity = settings.keyOpacity.coerceIn(0.3f, 1f)
-    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY) {
-        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area)
+    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, live) {
+        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area, live)
     }
 }
 
@@ -210,7 +214,7 @@ fun Modifier.keyboardBackdrop(backdrop: KeyboardBackdrop?, scrim: Color): Modifi
     if (backdrop == null) return this
     return onGloballyPositioned { backdrop.area.coords = it }
         .drawBehind {
-            clipRect { drawBackdropImage(backdrop.image, backdrop.crop(size.width, size.height), size) }
+            if (!backdrop.live) clipRect { drawBackdropImage(backdrop.image, backdrop.crop(size.width, size.height), size) }
             drawRect(scrim.copy(alpha = backdrop.dim))
         }
 }

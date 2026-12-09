@@ -68,6 +68,7 @@ import com.rigatoni534.pastaboard.touch.TouchModel
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -242,170 +243,174 @@ internal fun KeyboardLayout(
 
     val keyboardBg = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer
     Surface(color = keyboardBg) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .keyboardBackdrop(LocalKeyboardBackdrop.current, keyboardBg)
-                .then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier),
-        ) {
-        topBar?.invoke(emojiTabs)
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = SidePad, end = SidePad, top = if (topBar != null) 2.dp else TopPad, bottom = BottomPad),
-        ) {
-            // One "slot" = one letter key plus its gap, so every row lines up on the same grid.
-            val gap = KeyGap
-            val slot = (maxWidth + gap) / SlotsPerRow
-            fun span(slots: Float): Dp = slot * slots - gap
-            val motion = MaterialTheme.motionScheme
+        Box {
+            // Expressive background: Home's jelly shapes bouncing around behind the keys.
+            if (LocalKeyboardBackdrop.current?.live == true) LiveShapesBackdrop(Modifier.matchParentSize())
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .keyboardBackdrop(LocalKeyboardBackdrop.current, keyboardBg)
+                    .then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier),
+            ) {
+            topBar?.invoke(emojiTabs)
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = SidePad, end = SidePad, top = if (topBar != null) 2.dp else TopPad, bottom = BottomPad),
+            ) {
+                // One "slot" = one letter key plus its gap, so every row lines up on the same grid.
+                val gap = KeyGap
+                val slot = (maxWidth + gap) / SlotsPerRow
+                fun span(slots: Float): Dp = slot * slots - gap
+                val motion = MaterialTheme.motionScheme
 
-            // Remember each panel's content so the outgoing one can still draw while it animates away.
-            val panels = remember { HashMap<Any, @Composable (Dp) -> Unit>() }
-            val target: Any = when {
-                panel != null -> (panelKey ?: "panel").also { panels[it] = panel }
-                numpad != null -> "numpad"
-                else -> "keys"
-            }
-            val sideWidth = span(1.5f)
+                // Remember each panel's content so the outgoing one can still draw while it animates away.
+                val panels = remember { HashMap<Any, @Composable (Dp) -> Unit>() }
+                val target: Any = when {
+                    panel != null -> (panelKey ?: "panel").also { panels[it] = panel }
+                    numpad != null -> "numpad"
+                    else -> "keys"
+                }
+                val sideWidth = span(1.5f)
 
-            val keysContent: @Composable () -> Unit = {
-            AnimatedContent(
-                targetState = page == Page.Emoji,
-                transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f)) togetherWith
-                        fadeOut(motion.fastEffectsSpec())
-                },
-                label = "page",
-            ) { emoji ->
-                if (emoji) {
-                    EmojiPanel(
-                        state = emojiState ?: return@AnimatedContent,
-                        height = KeyAreaHeight,
-                        sideKeyWidth = span(1.5f),
-                        onEmoji = { onKey(Key.Char(it)) },
-                        onSpace = { onKey(Key.Space) },
-                        onAbc = { page = Page.Letters },
-                        onBackspace = { onKey(Key.Backspace) },
+                val keysContent: @Composable () -> Unit = {
+                AnimatedContent(
+                    targetState = page == Page.Emoji,
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f)) togetherWith
+                            fadeOut(motion.fastEffectsSpec())
+                    },
+                    label = "page",
+                ) { emoji ->
+                    if (emoji) {
+                        EmojiPanel(
+                            state = emojiState ?: return@AnimatedContent,
+                            height = KeyAreaHeight,
+                            sideKeyWidth = span(1.5f),
+                            onEmoji = { onKey(Key.Char(it)) },
+                            onSpace = { onKey(Key.Space) },
+                            onAbc = { page = Page.Letters },
+                            onBackspace = { onKey(Key.Backspace) },
+                        )
+                        return@AnimatedContent
+                    }
+
+                    val rows = when (page) {
+                        Page.Symbols -> symbolRows
+                        Page.MoreSymbols -> moreSymbolRows
+                        else -> letterRows
+                    }
+                    val caps = page == Page.Letters && shift != ShiftState.Off
+                    val registry = remember { KeyRegistry() }
+                    val touch = rememberKeyTouchModifier(
+                        registry = registry,
+                        wordSoFar = { if (useLetterModel && page == Page.Letters) wordSoFar() else null },
+                        observer = observer,
                     )
-                    return@AnimatedContent
-                }
 
-                val rows = when (page) {
-                    Page.Symbols -> symbolRows
-                    Page.MoreSymbols -> moreSymbolRows
-                    else -> letterRows
-                }
-                val caps = page == Page.Letters && shift != ShiftState.Off
-                val registry = remember { KeyRegistry() }
-                val touch = rememberKeyTouchModifier(
-                    registry = registry,
-                    wordSoFar = { if (useLetterModel && page == Page.Letters) wordSoFar() else null },
-                    observer = observer,
-                )
-
-                CompositionLocalProvider(LocalKeyRegistry provides registry) {
-                Column(
-                    modifier = Modifier.height(KeyAreaHeight).then(touch).then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier),
-                    verticalArrangement = Arrangement.spacedBy(RowGap),
-                ) {
-                    if (page == Page.Letters && LocalKeyAppearance.current.numberRow) {
-                        KeyRow(Modifier.weight(1f), fill = true) {
-                            numberRowKeys.forEach { k -> CharacterKey(k, false, span(1f), ::type) }
-                        }
-                    }
-                    // Rows 1 and 2: character keys (row 2 of the letter page is inset by half a key).
-                    for (i in 0..1) {
-                        val inset = if (page == Page.Letters && i == 1) slot / 2 else 0.dp
-                        KeyRow(Modifier.weight(1f).padding(start = inset), fill = true) {
-                            rows[i].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
-                        }
-                    }
-
-                    // Row 3: modifier key, characters, backspace.
-                    KeyRow(Modifier.weight(1f), fill = true) {
-                        when (page) {
-                            Page.Letters -> {
-                                val locked = shift == ShiftState.Locked
-                                IconKey(
-                                    width = span(1.5f),
-                                    icon = if (locked) R.drawable.ms_shift_lock else R.drawable.ms_shift,
-                                    iconFilled = if (locked) R.drawable.ms_shift_lock_fill else R.drawable.ms_shift_fill,
-                                    description = "Shift",
-                                    style = if (shift != ShiftState.Off) KeyStyle.Accent else KeyStyle.Secondary,
-                                    active = shift != ShiftState.Off,
-                                    id = "shift",
-                                    onTap = ::onShift,
-                                )
+                    CompositionLocalProvider(LocalKeyRegistry provides registry) {
+                    Column(
+                        modifier = Modifier.height(KeyAreaHeight).then(touch).then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier),
+                        verticalArrangement = Arrangement.spacedBy(RowGap),
+                    ) {
+                        if (page == Page.Letters && LocalKeyAppearance.current.numberRow) {
+                            KeyRow(Modifier.weight(1f), fill = true) {
+                                numberRowKeys.forEach { k -> CharacterKey(k, false, span(1f), ::type) }
                             }
-                            Page.Symbols -> LabelKey("=\\<", span(1.5f), id = "mode") { page = Page.MoreSymbols }
-                            else -> LabelKey("?123", span(1.5f), id = "mode") { page = Page.Symbols }
                         }
-                        rows[2].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
-                        IconKey(
-                            width = span(1.5f),
-                            icon = R.drawable.ms_backspace,
-                            iconFilled = R.drawable.ms_backspace_fill,
-                            description = "Backspace",
-                            style = KeyStyle.Secondary,
-                            repeat = true,
-                            id = "backspace",
-                        ) { onKey(Key.Backspace) }
-                    }
+                        // Rows 1 and 2: character keys (row 2 of the letter page is inset by half a key).
+                        for (i in 0..1) {
+                            val inset = if (page == Page.Letters && i == 1) slot / 2 else 0.dp
+                            KeyRow(Modifier.weight(1f).padding(start = inset), fill = true) {
+                                rows[i].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
+                            }
+                        }
 
-                    // Bottom row.
-                    KeyRow(Modifier.weight(1f), fill = true) {
-                        if (page == Page.Letters) {
-                            LabelKey("?123", span(1.5f), pill = true, id = "page") { page = Page.Symbols }
-                        } else {
-                            LabelKey("ABC", span(1.5f), pill = true, id = "page") { page = Page.Letters }
-                        }
-                        CharacterKey(CharKey(","), false, span(1f), ::type, KeyStyle.Secondary)
-                        if (allowEmoji) {
+                        // Row 3: modifier key, characters, backspace.
+                        KeyRow(Modifier.weight(1f), fill = true) {
+                            when (page) {
+                                Page.Letters -> {
+                                    val locked = shift == ShiftState.Locked
+                                    IconKey(
+                                        width = span(1.5f),
+                                        icon = if (locked) R.drawable.ms_shift_lock else R.drawable.ms_shift,
+                                        iconFilled = if (locked) R.drawable.ms_shift_lock_fill else R.drawable.ms_shift_fill,
+                                        description = "Shift",
+                                        style = if (shift != ShiftState.Off) KeyStyle.Accent else KeyStyle.Secondary,
+                                        active = shift != ShiftState.Off,
+                                        id = "shift",
+                                        onTap = ::onShift,
+                                    )
+                                }
+                                Page.Symbols -> LabelKey("=\\<", span(1.5f), id = "mode") { page = Page.MoreSymbols }
+                                else -> LabelKey("?123", span(1.5f), id = "mode") { page = Page.Symbols }
+                            }
+                            rows[2].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
                             IconKey(
-                                width = span(1f),
-                                icon = R.drawable.ms_sentiment_satisfied,
-                                iconFilled = R.drawable.ms_sentiment_satisfied_fill,
-                                description = "Emoji",
-                                style = KeyStyle.Ghost,
-                                id = "emoji",
-                            ) { page = Page.Emoji }
-                            SpaceKey(span(4f), id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
-                        } else {
-                            SpaceKey(span(5f) + KeyGap, id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
+                                width = span(1.5f),
+                                icon = R.drawable.ms_backspace,
+                                iconFilled = R.drawable.ms_backspace_fill,
+                                description = "Backspace",
+                                style = KeyStyle.Secondary,
+                                repeat = true,
+                                id = "backspace",
+                            ) { onKey(Key.Backspace) }
                         }
-                        CharacterKey(CharKey("."), false, span(1f), ::type, KeyStyle.Secondary)
-                        val (enterIcon, enterIconFilled) = enterIcons(enterAction)
-                        IconKey(
-                            width = span(1.5f),
-                            icon = enterIcon,
-                            iconFilled = enterIconFilled,
-                            description = "Enter",
-                            style = KeyStyle.Accent,
-                            pill = true,
-                            id = "enter",
-                        ) { onKey(Key.Enter) }
+
+                        // Bottom row.
+                        KeyRow(Modifier.weight(1f), fill = true) {
+                            if (page == Page.Letters) {
+                                LabelKey("?123", span(1.5f), pill = true, id = "page") { page = Page.Symbols }
+                            } else {
+                                LabelKey("ABC", span(1.5f), pill = true, id = "page") { page = Page.Letters }
+                            }
+                            CharacterKey(CharKey(","), false, span(1f), ::type, KeyStyle.Secondary)
+                            if (allowEmoji) {
+                                IconKey(
+                                    width = span(1f),
+                                    icon = R.drawable.ms_sentiment_satisfied,
+                                    iconFilled = R.drawable.ms_sentiment_satisfied_fill,
+                                    description = "Emoji",
+                                    style = KeyStyle.Ghost,
+                                    id = "emoji",
+                                ) { page = Page.Emoji }
+                                SpaceKey(span(4f), id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
+                            } else {
+                                SpaceKey(span(5f) + KeyGap, id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
+                            }
+                            CharacterKey(CharKey("."), false, span(1f), ::type, KeyStyle.Secondary)
+                            val (enterIcon, enterIconFilled) = enterIcons(enterAction)
+                            IconKey(
+                                width = span(1.5f),
+                                icon = enterIcon,
+                                iconFilled = enterIconFilled,
+                                description = "Enter",
+                                style = KeyStyle.Accent,
+                                pill = true,
+                                id = "enter",
+                            ) { onKey(Key.Enter) }
+                        }
+                    }
                     }
                 }
                 }
-            }
-            }
 
-            AnimatedContent(
-                targetState = target,
-                transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 8 }) togetherWith
-                        fadeOut(motion.fastEffectsSpec())
-                },
-                label = "panel",
-            ) { t ->
-                when (t) {
-                    "keys" -> keysContent()
-                    "numpad" -> if (numpad != null) Numpad(numpad, enterAction, onKey)
-                    else -> Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panels[t]?.invoke(sideWidth) }
+                AnimatedContent(
+                    targetState = target,
+                    transitionSpec = {
+                        (fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 8 }) togetherWith
+                            fadeOut(motion.fastEffectsSpec())
+                    },
+                    label = "panel",
+                ) { t ->
+                    when (t) {
+                        "keys" -> keysContent()
+                        "numpad" -> if (numpad != null) Numpad(numpad, enterAction, onKey)
+                        else -> Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panels[t]?.invoke(sideWidth) }
+                    }
                 }
             }
-        }
+            }
         }
     }
 }
@@ -812,3 +817,17 @@ private fun Modifier.hitboxOverlay(registry: KeyRegistry): Modifier = composed {
 /** null = still held after [ms]; true = released; false = cancelled (slid off / interrupted). */
 private suspend fun AwaitPointerEventScope.finishedWithin(ms: Long): Boolean? =
     withTimeoutOrNull(ms) { waitForUpOrCancellation() != null }
+
+
+/** The Expressive background's moving shapes, paused while the keyboard is closed. */
+@Composable
+private fun LiveShapesBackdrop(modifier: Modifier) {
+    val state by androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    com.rigatoni534.pastaboard.home.BouncingShapes(
+        modifier,
+        sizeScale = 0.55f,
+        bigCount = 6,
+        quickCount = 3,
+        running = state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),
+    )
+}

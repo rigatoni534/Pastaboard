@@ -33,13 +33,54 @@ object Updater {
     private const val ReleasesApi = "https://api.github.com/repos/rigatoni534/Pastaboard/releases?per_page=10"
     const val ActionInstallStatus = "com.rigatoni534.pastaboard.INSTALL_STATUS"
 
-    /** The newest published release (pre-releases included, so testers get test builds too). */
+    /**
+     * The newest version for this app. Experimental comes from the website first (see
+     * [ExperimentalManifests]) and from GitHub Releases only if the website can't be reached.
+     */
     suspend fun latest(): Release? =
+        if (AppChannel.experimental) latestExperimental()
         // Each app only sees its own channel's releases (stable "vX.Y.Z", Experimental "experimental-vN").
-        releases(::versionOf).maxWithOrNull { a, b -> compare(a.version, b.version) }
+        else releases(::versionOf).maxWithOrNull { a, b -> compare(a.version, b.version) }
 
-    /** The newest Pastaboard Experimental build (tags like "experimental-v12"; version "v12"). */
+    /**
+     * Experimental's version file and APK, on the website (GitHub Pages) and, as a backup, the same
+     * files straight from the repository. The version file's "apk" is relative to where it was found.
+     */
+    private val ExperimentalManifests = listOf(
+        "https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.json",
+        "https://raw.githubusercontent.com/rigatoni534/pastaboard/main/stuff/apks/experimental.json",
+    )
+
+    /** The newest Pastaboard Experimental build: from the website, else GitHub Releases. */
     suspend fun latestExperimental(): Release? =
+        ExperimentalManifests.firstNotNullOfOrNull { runCatching { fromManifest(it) }.getOrNull() }
+            ?: releasesExperimental()
+
+    /** Reads a version file like {"version": "v7", "name": ..., "notes": ..., "apk": "experimental.apk"}. */
+    private suspend fun fromManifest(url: String): Release = withContext(Dispatchers.IO) {
+        // The query only gets past caches that might still hold an older version file.
+        val conn = URL(url + "?t=" + System.currentTimeMillis() / 60_000).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 15_000
+        try {
+            check(conn.responseCode == 200) { "$url returned ${conn.responseCode}" }
+            val o = org.json.JSONObject(conn.inputStream.bufferedReader().readText())
+            val version = o.getString("version")
+            check(version.startsWith("v") && version.drop(1).all(Char::isDigit)) { "Bad version $version" }
+            Release(
+                version = version,
+                name = o.optString("name", "Pastaboard Experimental $version"),
+                notes = o.optString("notes"),
+                apkUrl = o.optString("apk").takeIf { it.isNotEmpty() }?.let { URL(URL(url), it).toString() },
+                pageUrl = o.optString("page", "https://rigatoni534.github.io/Pastaboard/"),
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Experimental builds on GitHub Releases (tags like "experimental-v12"; version "v12"). */
+    private suspend fun releasesExperimental(): Release? =
         releases { tag -> tag.removePrefix("experimental-v").takeIf { tag.startsWith("experimental-v") && it.isNotEmpty() && it.all(Char::isDigit) }?.let { "v$it" } }
             .maxByOrNull { it.version.removePrefix("v").toInt() }
 

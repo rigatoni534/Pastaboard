@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v7",
+        "Jelly",
+        listOf(
+            "New Expressive keyboard background: Home's shapes bounce around behind your keys, the first background that moves",
+            "Shapes bump into each other by their real outlines now, not invisible circles, on Home and on the keyboard",
+            "They squish in the direction they were hit and wobble back like jelly",
+            "Updates download from the Pastaboard website, with GitHub Releases as the backup",
+        ),
+    ),
+    ReleaseNote(
         "v6",
         "Smoother everywhere",
         listOf(
