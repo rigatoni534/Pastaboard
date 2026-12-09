@@ -1,0 +1,7 @@
+{
+  "version": "s4-v3",
+  "name": "Pastaboard S4 v3",
+  "notes": "- New Check Writing tool on the toolbar: autocorrect goes over everything you wrote (or just the selection) and fixes the mistakes it's sure about. Undo right after puts the words back.\n- Pastaboard S4 now updates itself from this download.\n- Faster on the S4: quicker suggestions and dictionary, smaller download, emoji load after the keyboard is up.",
+  "apk": "https://raw.githubusercontent.com/rigatoni534/pastaboard/main/stuff/apks/s4.apk",
+  "page": "https://github.com/rigatoni534/pastaboard/tree/main/stuff/apks"
+}
