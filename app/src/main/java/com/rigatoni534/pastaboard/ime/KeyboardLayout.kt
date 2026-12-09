@@ -1,5 +1,9 @@
 package com.rigatoni534.pastaboard.ime
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.animateColorAsState
 import com.rigatoni534.pastaboard.settings.DefaultKeyHeightFraction
 import com.rigatoni534.pastaboard.settings.DefaultKeyGap
 import android.view.inputmethod.EditorInfo
@@ -679,11 +683,17 @@ private fun KeyVisual(
             else -> lerp(restBackground, content2, 0.12f)
         }
     }
+    // Press color shows instantly; on release it fades back, like ink settling.
+    val shownColor by animateColorAsState(
+        background,
+        if (pressed) snap() else tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "keyColor",
+    )
     // Over a background image, keys let some of it show through.
     val backdrop = LocalKeyboardBackdrop.current
     val keyOpacity = backdrop?.keyOpacity ?: 1f
     val glass = Modifier.keyGlass(backdrop, sheet.color("keyboard.background") ?: colors.surfaceContainer)
-    val shownBackground = if (keyOpacity < 1f) background.copy(alpha = background.alpha * keyOpacity) else background
+    val shownBackground = if (keyOpacity < 1f) shownColor.copy(alpha = shownColor.alpha * keyOpacity) else shownColor
     val borderWidth = sheet.keyDp(id, style, "border.width")
     val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
     val shadow = sheet.keyDp(id, style, "shadow")

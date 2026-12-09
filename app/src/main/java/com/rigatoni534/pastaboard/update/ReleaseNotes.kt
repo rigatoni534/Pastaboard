@@ -5,6 +5,20 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "2.0.0",
+        "Pastaboard 2",
+        listOf(
+            "Everything tried out in Pastaboard Experimental, now in Pastaboard",
+            "Smarter autocorrect (names get capitals, run-together words get split) and a personal dictionary for your own words, shortcuts and blocked words",
+            "Autopunctuation knows many more contractions and phrases, and adds question marks when you send",
+            "Fix one key: reset, lock or hand-adjust a single key's hitbox in Smart touch",
+            "Noto Color Emoji built in, on every phone, in a roomier emoji picker",
+            "Ready-made backgrounds: real nature photos and Expressive shapes in your colors",
+            "A Pixel-style setup, livelier Home, and smoother motion everywhere",
+            "Copying data between Pastaboard apps works with builds signed by another key too, after a warning",
+        ),
+    ),
+    ReleaseNote(
         "1.0.1",
         "Try Experimental",
         listOf(

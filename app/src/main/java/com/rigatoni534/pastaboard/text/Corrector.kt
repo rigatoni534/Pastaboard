@@ -38,16 +38,23 @@ class Corrector(
         val usableTaps = taps?.takeIf { it.size == typed.length }
 
         val corrections = if (typed.length >= 2) candidates(lower, usableTaps) else emptyList()
-        val completions = dict.completions(lower, 3).map { matchCase(it, typed) }
+        val completions = dict.completions(lower, 6).filterNot(userFixes::isBlocked).take(3).map { matchCase(it, typed) }
 
         // Your own fix for this exact typo. A real word needs the same fix twice before it changes.
         val personal = userFixes.best(lower)
             ?.takeIf { (w, n) -> n >= (if (known) 2 else 1) && !userFixes.isRejected(lower, w) && !dict.isOffensive(w) }
             ?.let { matchCase(dict.lookup(it.first) ?: it.first, typed) }
-        val best = shortcut?.let { matchCase(it, typed) } ?: personal ?: corrections.firstOrNull()?.first
+        // Names and the like get their capitals ("paris" -> "Paris"), unless you've said no before.
+        val proper = if (known && typed.length >= 2 && typed.all { it.isLowerCase() || it == '\'' }) {
+            dict.properSpelling(typed)?.takeIf { it != typed && !userFixes.isRejected(lower, it) && !userFixes.isBlocked(it) }
+        } else {
+            null
+        }
+        val best = shortcut?.let { matchCase(it, typed) } ?: personal ?: proper ?: corrections.firstOrNull()?.first
         val autocorrect = when {
             shortcut != null -> matchCase(shortcut, typed)
             personal != null -> personal
+            proper != null -> proper
             known || best == null -> null
             // You undid this one before.
             userFixes.isRejected(lower, best) -> null
@@ -92,19 +99,53 @@ class Corrector(
             }
         }
 
-        return scores.mapNotNull { (w, cost) ->
+        val words = scores.mapNotNull { (w, cost) ->
             val spelled = dict.lookup(w) ?: w
-            if (dict.isOffensive(spelled)) return@mapNotNull null
+            if (dict.isOffensive(spelled) || userFixes.isBlocked(spelled)) return@mapNotNull null
             val freq = dict.frequency(spelled).coerceAtLeast(0) + if (w in userWords) 120 else 0
             Triple(spelled, cost, freq / FreqScale - cost)
-        }.sortedByDescending { it.third }.take(6).map { it.first to it.second }
+        }
+        val split = if (dict.lookup(typed) == null && typed !in userWords) splits(typed) else emptyList()
+        return (words + split).sortedByDescending { it.third }.take(6).map { it.first to it.second }
+    }
+
+    /**
+     * Two words typed together: a missed space ("ofthe" -> "of the"), or a letter next to the space
+     * bar hit instead of it ("thecworld" -> "the world"). Both halves must be common words.
+     */
+    private fun splits(typed: String): List<Triple<String, Float, Float>> {
+        if (typed.length < 4 || typed.length > 24 || '\'' in typed) return emptyList()
+        val out = ArrayList<Triple<String, Float, Float>>()
+        fun offer(a: String, b: String, cost: Float) {
+            if (!splitPart(a) || !splitPart(b)) return
+            val sa = dict.lookup(a) ?: a
+            val sb = dict.lookup(b) ?: b
+            if (dict.isOffensive(sa) || dict.isOffensive(sb) || userFixes.isBlocked(sa) || userFixes.isBlocked(sb)) return
+            // Rarer of the two words decides, and splitting costs a bit more than a one-letter slip.
+            val freq = minOf(dict.frequency(sa), dict.frequency(sb)).coerceAtLeast(0)
+            out += Triple("$sa $sb", cost, freq / FreqScale - cost - 1f)
+        }
+        for (i in 1 until typed.length) offer(typed.substring(0, i), typed.substring(i), 3.5f)
+        for (i in 1 until typed.length - 1) {
+            if (typed[i] in NearSpace) offer(typed.substring(0, i), typed.substring(i + 1), 4f)
+        }
+        return out
+    }
+
+    /** A word that's fine as half of a split: common, and not a stray single letter. */
+    private fun splitPart(w: String): Boolean {
+        if (w.length == 1) return w == "a" || w == "i"
+        return dict.frequency(w) >= MinSplitFreq || w in userWords
     }
 
     /** Single edits of [w] with their cost. Substitutions use your taps when we have them. */
     private fun edits(w: String, taps: List<TouchSample?>?, out: (String, Float) -> Unit) {
         for (i in w.indices) {
-            // Deletion (you hit an extra key).
-            out(w.removeRange(i, i + 1), 4f)
+            // Deletion (you hit an extra key). A letter typed twice ("helllo") is an easy slip.
+            val doubled = (i > 0 && w[i - 1] == w[i]) || (i + 1 < w.length && w[i + 1] == w[i])
+            val besideIt = (i > 0 && Neighbours[w[i - 1]]?.contains(w[i]) == true) ||
+                (i + 1 < w.length && Neighbours[w[i + 1]]?.contains(w[i]) == true)
+            out(w.removeRange(i, i + 1), if (doubled) 1.8f else if (besideIt) 3f else 4f)
             // Transposition.
             if (i + 1 < w.length) {
                 out(w.substring(0, i) + w[i + 1] + w[i] + w.substring(i + 2), 2.5f)
@@ -117,7 +158,11 @@ class Corrector(
         }
         // Insertion (you missed a key); apostrophes are cheap so "dont" finds "don't".
         for (i in 0..w.length) {
-            for (c in Alphabet) out(w.substring(0, i) + c + w.substring(i), 4.5f)
+            for (c in Alphabet) {
+                // Missing a double letter ("ocasion" -> "occasion") is the most common miss.
+                val doubles = (i > 0 && w[i - 1] == c) || (i < w.length && w[i] == c)
+                out(w.substring(0, i) + c + w.substring(i), if (doubles) 2.2f else 4.5f)
+            }
             if (i in 1 until w.length) out(w.substring(0, i) + '\'' + w.substring(i), 0.5f)
         }
     }
@@ -145,6 +190,9 @@ class Corrector(
         private const val Alphabet = "abcdefghijklmnopqrstuvwxyz"
         private const val FreqScale = 18f      // frequency 0..255 -> 0..14
         private const val MaxAutoCost = 7f     // about two likely slips
+        private const val MinSplitFreq = 120   // only split into everyday words
+        /** Letters on the bottom row, next to the space bar. */
+        private const val NearSpace = "xcvbnm"
 
         /** Keys next to each letter on QWERTY (row 2 is offset half a key, row 3 one and a half). */
         private val Neighbours: Map<Char, Set<Char>> = run {

@@ -2,8 +2,10 @@
 
 package com.rigatoni534.pastaboard.home
 
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -45,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +76,8 @@ import com.rigatoni534.pastaboard.settings.SectionHeader
 import com.rigatoni534.pastaboard.settings.SettingSubtitle
 import com.rigatoni534.pastaboard.settings.SettingTitle
 import com.rigatoni534.pastaboard.settings.ThemeModeButtons
+import com.rigatoni534.pastaboard.settings.rememberEntrance
+import com.rigatoni534.pastaboard.settings.springIn
 import com.rigatoni534.pastaboard.setup.ImeStatus
 import com.rigatoni534.pastaboard.stats.DayStats
 import com.rigatoni534.pastaboard.stats.StatsSnapshot
@@ -111,8 +119,9 @@ fun HomeScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by rememberSaveable { mutableStateOf(false) }
+    val entrance = rememberEntrance()
     Box(Modifier.fillMaxSize()) {
-        BouncingShapes(Modifier.fillMaxSize())
+        BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f)
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
@@ -131,11 +140,11 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (!status.enabled || !status.selected) {
-                    item { SetupBanner(status, onSetup) }
+                    item { Box(Modifier.springIn(entrance, 0)) { SetupBanner(status, onSetup) } }
                 }
 
-                item { SectionHeader("Your typing") }
-                item {
+                item { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Your typing") } }
+                item { Box(Modifier.springIn(entrance, 2)) {
                     if (settings.statsEnabled) {
                         StatsCard()
                     } else {
@@ -149,31 +158,32 @@ fun HomeScreen(
                             }
                         }
                     }
-                }
+                } }
 
-                item { SectionHeader("Modules") }
-                item { ModulesCard(onOpenModules) }
+                item { Box(Modifier.springIn(entrance, 3)) { SectionHeader("Modules") } }
+                item { Box(Modifier.springIn(entrance, 4)) { ModulesCard(onOpenModules) } }
 
-                item {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                item { Box(Modifier.springIn(entrance, 5)) {
+                    // Bottom-aligned so the button lines up with the header text, not its top padding.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         Box(Modifier.weight(1f)) { SectionHeader("Quick settings") }
-                        TextButton(onClick = { editing = true }) {
+                        TextButton(onClick = { editing = true }, modifier = Modifier.offset(y = 2.dp)) {
                             Icon(painterResource(R.drawable.ms_edit), null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Edit")
                         }
                     }
-                }
+                } }
                 val quick = settings.homeQuick.mapNotNull(QuickSetting::byId)
                 if (quick.isEmpty()) {
-                    item {
+                    item { Box(Modifier.springIn(entrance, 6)) {
                         Text(
                             "No quick settings yet. Tap Edit to add some.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(8.dp),
                         )
-                    }
+                    } }
                 }
                 quick.forEachIndexed { i, q ->
                     val position = when {
@@ -182,10 +192,10 @@ fun HomeScreen(
                         i == quick.lastIndex -> GroupPosition.Last
                         else -> GroupPosition.Middle
                     }
-                    item(key = q.id) { QuickSettingRow(q, position, settings, onChange, onOpenTrainer) }
+                    item(key = q.id) { Box(Modifier.animateItem().springIn(entrance, 7 + i)) { QuickSettingRow(q, position, settings, onChange, onOpenTrainer) } }
                 }
 
-                item {
+                item { Box(Modifier.springIn(entrance, 8 + quick.size)) {
                     var text by rememberSaveable { mutableStateOf("") }
                     OutlinedTextField(
                         value = text,
@@ -194,7 +204,7 @@ fun HomeScreen(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                     )
-                }
+                } }
             }
         }
     }
@@ -226,9 +236,9 @@ private fun StatsCard() {
     val nf = NumberFormat.getIntegerInstance()
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile(nf.format(today?.words ?: 0), "words today", R.drawable.ms_notes_fill, MaterialShapes.Cookie9Sided.toShape(), Modifier.weight(1f))
-            StatTile(nf.format(today?.letters ?: 0), "letters today", R.drawable.ms_text_fields_fill, MaterialShapes.Clover4Leaf.toShape(), Modifier.weight(1f))
-            StatTile(formatDuration(today?.typingMillis ?: 0), "typing today", R.drawable.ms_timer_fill, MaterialShapes.SoftBurst.toShape(), Modifier.weight(1f))
+            StatTile(today?.words ?: 0, nf::format, "words today", R.drawable.ms_notes_fill, MaterialShapes.Cookie9Sided.toShape(), 0, Modifier.weight(1f))
+            StatTile(today?.letters ?: 0, nf::format, "letters today", R.drawable.ms_text_fields_fill, MaterialShapes.Clover4Leaf.toShape(), 1, Modifier.weight(1f))
+            StatTile(today?.typingMillis ?: 0, ::formatDuration, "typing today", R.drawable.ms_timer_fill, MaterialShapes.SoftBurst.toShape(), 2, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         WeekChart(stats)
@@ -254,22 +264,30 @@ private fun WeekChart(stats: StatsSnapshot) {
             Text("Words this week", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                stats.days.forEachIndexed { i, day -> DayBar(day, maxWords, isToday = i == stats.days.lastIndex, Modifier.weight(1f)) }
+                stats.days.forEachIndexed { i, day -> DayBar(day, maxWords, isToday = i == stats.days.lastIndex, index = i, Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun DayBar(day: DayStats, maxWords: Long, isToday: Boolean, modifier: Modifier) {
+private fun DayBar(day: DayStats, maxWords: Long, isToday: Boolean, index: Int, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    // Bars spring up one after another, and resize smoothly when the numbers change.
+    val grow = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val target = (day.words.toFloat() / maxWords).coerceIn(0.04f, 1f)
+    LaunchedEffect(target) {
+        if (grow.value == 0f) kotlinx.coroutines.delay(200L + index * 50L)
+        grow.animateTo(target, spatial)
+    }
     Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
         Text(
             if (day.words > 0) compact(day.words) else "",
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
         )
-        val fraction = (day.words.toFloat() / maxWords).coerceIn(0.04f, 1f)
+        val fraction = grow.value.coerceIn(0.001f, 1.2f)
         Box(
             Modifier
                 .padding(vertical = 4.dp)
@@ -394,16 +412,46 @@ private fun QuickSettingsEditor(current: List<String>, onDone: () -> Unit, onCha
     }
 }
 
+/** A number that counts up from zero when it first shows, then rolls to each new value. */
 @Composable
-private fun StatTile(value: String, label: String, @DrawableRes icon: Int, shape: Shape, modifier: Modifier) {
+private fun rememberCountUp(target: Long, delayMillis: Long = 0): Long {
+    val value = remember { Animatable(0f) }
+    LaunchedEffect(target) {
+        if (value.value == 0f && delayMillis > 0) kotlinx.coroutines.delay(delayMillis)
+        value.animateTo(target.toFloat(), tween(900, easing = FastOutSlowInEasing))
+    }
+    return value.value.toLong()
+}
+
+@Composable
+private fun StatTile(value: Long, format: (Long) -> String, label: String, @DrawableRes icon: Int, shape: Shape, index: Int, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val shown = rememberCountUp(value, 150L + index * 90L)
+    // The icon's shape pops in and settles with a little turn.
+    val pop = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(100L + index * 90L)
+        pop.animateTo(1f, spatial)
+    }
     Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = modifier) {
         Column(Modifier.padding(vertical = 18.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(44.dp).clip(shape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .graphicsLayer {
+                        scaleX = 0.4f + 0.6f * pop.value
+                        scaleY = 0.4f + 0.6f * pop.value
+                        rotationZ = (1f - pop.value) * -60f
+                    }
+                    .clip(shape)
+                    .background(colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.height(10.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, textAlign = TextAlign.Center)
+            Text(format(shown), style = MaterialTheme.typography.headlineSmallEmphasized, maxLines = 1, textAlign = TextAlign.Center)
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }

@@ -13,8 +13,11 @@ android {
         applicationId = "com.rigatoni534.pastaboard"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "1.0.1"
+        versionCode = 16
+        versionName = "2.0.0"
+        buildConfigField("String", "CHANNEL", "\"stable\"")
+        // Modules check compatibility against this.
+        buildConfigField("String", "BASE_VERSION", "\"2.0.0\"")
 
         // Phones only. ML Kit's translation engine is ~16 MB per CPU type, so leaving out the
         // emulator (x86) builds roughly halves the APK.
@@ -38,6 +41,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -49,6 +53,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.androidx.savedstate.ktx)
     implementation(libs.androidx.emoji2.emojipicker)
+    implementation(libs.androidx.emoji2)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.graphics.shapes)
@@ -62,4 +67,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(kotlin("test-junit"))
+    // Real org.json for unit tests (android.jar only has stubs).
+    testImplementation("org.json:json:20240303")
 }

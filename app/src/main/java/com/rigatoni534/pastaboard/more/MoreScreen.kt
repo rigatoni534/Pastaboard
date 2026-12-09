@@ -2,6 +2,15 @@
 
 package com.rigatoni534.pastaboard.more
 
+import com.rigatoni534.pastaboard.settings.springIn
+import com.rigatoni534.pastaboard.settings.rememberEntrance
+import kotlinx.coroutines.launch
+import com.rigatoni534.pastaboard.ui.MorphShape
+import androidx.graphics.shapes.Morph
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.Animatable
 import com.rigatoni534.pastaboard.transfer.DataTransfer
 import android.content.Context
 import android.content.Intent
@@ -83,6 +92,7 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showCredits by rememberSaveable { mutableStateOf(false) }
     val version = remember(context) { appVersion(context) }
+    val entrance = rememberEntrance()
 
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -93,14 +103,32 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item {
+            item { Box(Modifier.springIn(entrance, 0)) {
                 Group(position = GroupPosition.Single) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Tap the logo: it squishes, spins and turns into the next shape.
+                        val logoShapes = remember { listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Sunny) }
+                        var logoIndex by remember { mutableIntStateOf(0) }
+                        val logoSpin = remember { Animatable(0f) }
+                        val logoMorph = remember { Animatable(1f) }
+                        var logoFrom by remember { mutableIntStateOf(0) }
+                        val logoScope = rememberCoroutineScope()
+                        val logoMotion = MaterialTheme.motionScheme
+                        val morph = remember(logoFrom, logoIndex) { Morph(logoShapes[logoFrom], logoShapes[logoIndex]) }
                         Box(
                             Modifier
                                 .size(56.dp)
-                                .clip(MaterialShapes.Cookie9Sided.toShape())
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .clip(MorphShape(morph, logoMorph.value, logoSpin.value))
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                .clickable(interactionSource = null, indication = null) {
+                                    logoFrom = logoIndex
+                                    logoIndex = (logoIndex + 1) % logoShapes.size
+                                    logoScope.launch {
+                                        logoMorph.snapTo(0f)
+                                        logoMorph.animateTo(1f, logoMotion.slowSpatialSpec())
+                                    }
+                                    logoScope.launch { logoSpin.animateTo(logoSpin.value + 90f, logoMotion.slowSpatialSpec()) }
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -147,16 +175,14 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
                         }
                     }
                 }
-            }
+            } }
 
-            item { SectionHeader("Updates") }
-            item { UpdateCard(version) }
-            if (!DataTransfer.isExperimentalApp(context)) {
-                item { Spacer(Modifier.height(2.dp)) }
-                item { ExperimentalCard() }
-            }
-            item { Spacer(Modifier.height(2.dp)) }
-            item {
+            item { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Updates") } }
+            item { Box(Modifier.springIn(entrance, 2)) { UpdateCard(version) } }
+            item { Box(Modifier.springIn(entrance, 3)) { Spacer(Modifier.height(2.dp)) } }
+            item { Box(Modifier.springIn(entrance, 4)) { ExperimentalCard() } }
+            item { Box(Modifier.springIn(entrance, 5)) { Spacer(Modifier.height(2.dp)) } }
+            item { Box(Modifier.springIn(entrance, 6)) {
                 var showNotes by rememberSaveable { mutableStateOf(false) }
                 Group(position = GroupPosition.Single, onClick = { showNotes = true }) {
                     SettingTitle(R.drawable.ms_celebration, "What's new")
@@ -164,36 +190,36 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
                 }
                 val note = releaseNoteFor(version) ?: ReleaseNotes.first()
                 if (showNotes) WhatsNewDialog(note) { showNotes = false }
-            }
+            } }
 
-            item { SectionHeader("Help") }
-            item {
+            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Help") } }
+            item { Box(Modifier.springIn(entrance, 8)) {
                 Group(position = GroupPosition.Single, onClick = onOpenTour) {
                     SettingTitle(R.drawable.ms_keyboard, "Keyboard tour")
                     SettingSubtitle("A minute-long look at Pastaboard's tricks")
                 }
-            }
-            item { Spacer(Modifier.height(8.dp)) }
-            item {
+            } }
+            item { Box(Modifier.springIn(entrance, 9)) { Spacer(Modifier.height(8.dp)) } }
+            item { Box(Modifier.springIn(entrance, 10)) {
                 Group(position = GroupPosition.First, onClick = { openUrl(context, feedbackUrl(version)) }) {
                     SettingTitle(R.drawable.ms_feedback, "Send feedback")
                     SettingSubtitle("Report a bug or suggest an idea on GitHub")
                 }
-            }
-            item {
+            } }
+            item { Box(Modifier.springIn(entrance, 11)) {
                 Group(position = GroupPosition.Middle, onClick = {
                     context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
                 }) {
                     SettingTitle(R.drawable.ms_keyboard, "Change keyboard")
                     SettingSubtitle("Switch to another keyboard")
                 }
-            }
-            item {
+            } }
+            item { Box(Modifier.springIn(entrance, 12)) {
                 Group(position = GroupPosition.Last, onClick = onRunSetup) {
                     SettingTitle(R.drawable.ms_restart_alt, "Run setup again")
                     SettingSubtitle("Enable or switch to Pastaboard")
                 }
-            }
+            } }
         }
     }
 }
