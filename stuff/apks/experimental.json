@@ -1,0 +1,7 @@
+{
+  "version": "v7",
+  "name": "Pastaboard Experimental v7",
+  "notes": "- New Expressive keyboard background: Home's shapes bounce around behind your keys. It's the first background that moves.\n- Shapes bump into each other by their real outlines now, on Home and on the keyboard.\n- They squish in the direction they were hit and wobble back like jelly.\n- Updates now download from the Pastaboard website, with GitHub Releases as the backup.",
+  "apk": "experimental.apk",
+  "page": "https://rigatoni534.github.io/Pastaboard/"
+}
