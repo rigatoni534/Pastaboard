@@ -4,6 +4,7 @@ package com.rigatoni534.pastaboard.ime
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.rigatoni534.pastaboard.home.ShapeMotion
 import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -29,7 +30,14 @@ import kotlin.random.Random
  * Ready-made keyboard backgrounds: real nature photos (public domain, see assets/backgrounds/CREDITS.md),
  * and Material 3 Expressive shapes in your colors.
  */
-enum class BackgroundPreset(val id: String, val label: String, val shapes: Boolean, val credit: String? = null) {
+enum class BackgroundPreset(
+    val id: String,
+    val label: String,
+    val shapes: Boolean,
+    val credit: String? = null,
+    /** Set for the Expressives: shapes that move live behind the keys. */
+    val motion: ShapeMotion? = null,
+) {
     Mountains("mountains", "Mountains", false, "Glacier National Park (NPS)"),
     Ocean("ocean", "Ocean", false, "Olympic National Park (NPS)"),
     Forest("forest", "Forest", false, "Olympic National Park (NPS)"),
@@ -37,8 +45,11 @@ enum class BackgroundPreset(val id: String, val label: String, val shapes: Boole
     Dunes("dunes", "Dunes", false, "NPS"),
     NightSky("night", "Night sky", false, "Joshua Tree National Park (NPS)"),
     Aurora("aurora", "Aurora", false, "R. & R. Primmer, USFWS"),
-    /** The only one that moves: Home's jelly shapes bouncing around behind the keys. */
-    Expressive("expressive", "Expressive", true),
+    // The Expressives: the only backgrounds that move.
+    ExpFloat("float", "Float", true, motion = ShapeMotion.Float),
+    ExpBounce("bounce", "Bounce", true, motion = ShapeMotion.Bounce),
+    ExpSpin("spin", "Spin", true, motion = ShapeMotion.Spin),
+    ExpReact("react", "React", true, motion = ShapeMotion.React),
     Confetti("confetti", "Confetti", true),
     Bloom("bloom", "Bloom", true),
     Cookies("cookies", "Cookies", true),
@@ -47,13 +58,14 @@ enum class BackgroundPreset(val id: String, val label: String, val shapes: Boole
     ;
 
     /** Drawn live behind the keys instead of as a still picture. */
-    val animated: Boolean get() = this == Expressive
+    val animated: Boolean get() = motion != null
 
     /** The photo in the app's assets, for nature presets. */
     val photo: String? get() = if (shapes) null else "backgrounds/$id.jpg"
 
     companion object {
-        fun byId(id: String) = entries.firstOrNull { it.id == id }
+        // "expressive" is what Float used to be called.
+        fun byId(id: String) = entries.firstOrNull { it.id == id } ?: if (id == "expressive") ExpFloat else null
     }
 }
 
@@ -132,7 +144,10 @@ object BackgroundPresets {
         when (preset) {
             BackgroundPreset.Mountains, BackgroundPreset.Ocean, BackgroundPreset.Forest, BackgroundPreset.Meadow,
             BackgroundPreset.Dunes, BackgroundPreset.NightSky, BackgroundPreset.Aurora -> Unit
-            BackgroundPreset.Expressive -> s.expressive(polygons)
+            BackgroundPreset.ExpFloat -> s.expressive(polygons, 0f)
+            BackgroundPreset.ExpBounce -> s.expressive(polygons, 1f)
+            BackgroundPreset.ExpSpin -> s.expressive(polygons, 0f)
+            BackgroundPreset.ExpReact -> s.expressive(polygons, 0f)
             BackgroundPreset.Confetti -> s.confetti(polygons)
             BackgroundPreset.Bloom -> s.bloom(polygons)
             BackgroundPreset.Cookies -> s.cookies()
@@ -229,15 +244,17 @@ object BackgroundPresets {
         }
 
         /** A still of the Expressive background: what it looks like mid-bounce (for its thumbnail). */
-        fun expressive(polys: List<RoundedPolygon>) {
+        fun expressive(polys: List<RoundedPolygon>, floorBias: Float) {
             backdrop()
             val big = listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Puffy)
             val spots = listOf(0.15f to 0.25f, 0.5f to 0.7f, 0.85f to 0.3f, 0.3f to 0.85f, 0.7f to 0.05f, 0.95f to 0.85f)
-            spots.forEachIndexed { i, (fx, fy) ->
-                shape(big[i], fx * w, fy * h, h * (0.32f + r.nextFloat() * 0.25f), r.nextFloat() * 360f, alpha(shapeColors[i % 3], 0.55f))
+            // Bounce rests on the floor: its shapes sit low, a couple mid-hop.
+            fun fy(y: Float) = if (floorBias > 0f) 0.55f + y * 0.45f else y
+            spots.forEachIndexed { i, (fx, y) ->
+                shape(big[i], fx * w, fy(y) * h, h * (0.32f + r.nextFloat() * 0.25f), r.nextFloat() * 360f, alpha(shapeColors[i % 3], 0.55f))
             }
             repeat(4) {
-                shape(polys[r.nextInt(polys.size)], r.nextFloat() * w, r.nextFloat() * h, h * 0.1f, r.nextFloat() * 360f, alpha(shapeColors[3 + it % 2], 0.5f))
+                shape(polys[r.nextInt(polys.size)], r.nextFloat() * w, fy(r.nextFloat()) * h, h * 0.1f, r.nextFloat() * 360f, alpha(shapeColors[3 + it % 2], 0.5f))
             }
         }
 

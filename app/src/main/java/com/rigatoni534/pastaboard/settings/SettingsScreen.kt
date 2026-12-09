@@ -75,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +115,12 @@ import com.rigatoni534.pastaboard.text.UserCorrections
 import com.rigatoni534.pastaboard.text.UserWords
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
+import com.rigatoni534.pastaboard.home.ExpressiveConfig
+import com.rigatoni534.pastaboard.home.ShapeCatalog
+import com.rigatoni534.pastaboard.home.ShapeGlyph
+import com.rigatoni534.pastaboard.home.ShapeMotion
+import com.rigatoni534.pastaboard.home.expressiveConfig
+import com.rigatoni534.pastaboard.home.withExpressive
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -1011,11 +1018,13 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Group(position = GroupPosition.First) {
             SettingTitle(R.drawable.ms_wallpaper, "Ready-made")
-            SettingSubtitle("Real nature photos, and Expressive shapes in your theme colors. Expressive moves!")
+            SettingSubtitle("Real nature photos, shape patterns in your theme colors, and Expressives, shapes that move")
             Spacer(Modifier.height(12.dp))
             PresetRow("Nature", BackgroundPreset.entries.filter { !it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
             Spacer(Modifier.height(10.dp))
-            PresetRow("Shapes", BackgroundPreset.entries.filter { it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
+            PresetRow("Shapes", BackgroundPreset.entries.filter { it.shapes && !it.animated }, palette, settings.backgroundPreset, applying, ::applyPreset)
+            Spacer(Modifier.height(10.dp))
+            PresetRow("Expressives", BackgroundPreset.entries.filter { it.animated }, palette, settings.backgroundPreset, applying, ::applyPreset)
         }
         Group(position = if (hasImage) GroupPosition.Middle else GroupPosition.Last) {
             SettingTitle(R.drawable.ms_image, "Your photo")
@@ -1041,6 +1050,8 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
         }
         AnimatedVisibility(visible = hasImage, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Each Expressive is tuned here: jellyness, how many shapes, how fast, which shapes.
+                if (current?.animated == true) ExpressiveTuning(current, settings, onChange)
                 // Moving shapes have no picture to crop.
                 if (current?.animated != true) Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_image, "Move & crop")
@@ -1055,13 +1066,14 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
                     Slider(state = dim, onValueChange = { dim.value = it }, onValueChangeFinished = { onChange { s -> s.copy(backgroundDim = dim.value) } })
                 }
                 val opacity = rememberSliderState(value = settings.keyOpacity, trackRange = 0.3f..1f)
-                Group(position = GroupPosition.Middle) {
+                Group(position = if (current?.animated == true) GroupPosition.Last else GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_keyboard, "Key opacity")
                     LabeledValue("Opacity", "${(opacity.value * 100).roundToInt()}%")
                     Slider(state = opacity, onValueChange = { opacity.value = it }, onValueChangeFinished = { onChange { s -> s.copy(keyOpacity = opacity.value) } })
                 }
                 val blur = rememberSliderState(value = settings.keyBlur, trackRange = 0f..1f)
-                Group(position = GroupPosition.Last) {
+                // Frosted keys blur a still picture, and Expressives have none (they move).
+                if (current?.animated != true) Group(position = GroupPosition.Last) {
                     SettingTitle(R.drawable.ms_auto_awesome, "Key blur")
                     SettingSubtitle("Frosted glass: keys blur the picture behind them. Works best with lower key opacity.")
                     LabeledValue("Blur", if (blur.value < 0.01f) "Off" else "${(blur.value * 100).roundToInt()}%")
@@ -1072,6 +1084,84 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     }
 }
 
+
+/** What each Expressive is, shown above its settings. */
+private fun ExpressiveBlurb(motion: ShapeMotion) = when (motion) {
+    ShapeMotion.Float -> "Shapes drift around and bump into each other like jelly."
+    ShapeMotion.Bounce -> "The same shapes, falling and bouncing off the floor."
+    ShapeMotion.Spin -> "The same shapes, each spinning at its own pace."
+    ShapeMotion.React -> "The same shapes, waking up as you type. Every key you press nudges them."
+}
+
+/** The settings of the chosen Expressive. Each one keeps its own. */
+@Composable
+private fun ExpressiveTuning(preset: BackgroundPreset, settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val motion = preset.motion ?: return
+    val config = settings.expressiveConfig(motion)
+    var resets by remember { mutableIntStateOf(0) }
+    fun update(change: (ExpressiveConfig) -> ExpressiveConfig) =
+        onChange { s -> s.withExpressive(motion, change(s.expressiveConfig(motion))) }
+    // New sliders when the style changes or it's reset, so they start at the right values.
+    key(motion, resets) {
+        Group(position = GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_tune, "Tune ${preset.label}")
+            SettingSubtitle(ExpressiveBlurb(motion))
+            TuneSlider("Jellyness", config.jelly, ExpressiveConfig.JellyRange, 0, { if (it < 0.05f) "Rigid" else "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(jelly = v) } }
+            TuneSlider("Shape count", config.count.toFloat(), ExpressiveConfig.MinCount.toFloat()..ExpressiveConfig.MaxCount.toFloat(),
+                ExpressiveConfig.MaxCount - ExpressiveConfig.MinCount - 1, { it.roundToInt().toString() }) { v -> update { it.copy(count = v.roundToInt()) } }
+            TuneSlider("Speed", config.speed, ExpressiveConfig.SpeedRange, 0, { "${"%.1f".format(it)}×" }) { v -> update { it.copy(speed = v) } }
+            TuneSlider("Shape size", config.size, ExpressiveConfig.SizeRange, 0, { "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(size = v) } }
+            TuneSlider("Shape opacity", config.opacity, ExpressiveConfig.OpacityRange, 0, { "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(opacity = v) } }
+            val extraRange = ExpressiveConfig.extraRange(motion)
+            if (extraRange != null) {
+                TuneSlider(ExpressiveConfig.extraLabel(motion).orEmpty(), config.extra, extraRange, 0, { "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(extra = v) } }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Shapes",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 34.dp, bottom = 6.dp),
+            )
+            FlowRow(
+                Modifier.padding(start = 34.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (i in 0 until ShapeCatalog.size) {
+                    val on = config.isOn(i)
+                    FilterChip(
+                        selected = on,
+                        onClick = { update { it.toggled(i) } },
+                        label = { Text(ShapeCatalog.names[i]) },
+                        leadingIcon = { ShapeGlyph(i, if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, 18.dp) },
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    enabled = config != ExpressiveConfig(),
+                    onClick = { update { ExpressiveConfig() }; resets++ },
+                ) { Text("Reset ${preset.label}") }
+            }
+        }
+    }
+}
+
+/** One labeled slider: shows the value while dragging, saves when you let go. */
+@Composable
+private fun TuneSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    format: (Float) -> String,
+    onDone: (Float) -> Unit,
+) {
+    val state = rememberSliderState(value = value, steps = steps, trackRange = range)
+    LabeledValue(label, format(state.value))
+    Slider(state = state, onValueChange = { state.value = it }, onValueChangeFinished = { onDone(state.value) })
+}
 
 /** A labeled, sideways-scrolling row of ready-made backgrounds. */
 @Composable

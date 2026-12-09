@@ -2,6 +2,9 @@ package com.rigatoni534.pastaboard.ime
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.rigatoni534.pastaboard.home.ExpressiveConfig
+import com.rigatoni534.pastaboard.home.ShapeMotion
+import com.rigatoni534.pastaboard.home.expressiveConfig
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -62,9 +65,12 @@ class KeyboardBackdrop(
     val centerX: Float,
     val centerY: Float,
     val area: BackdropArea,
-    /** Expressive: shapes bounce around live behind the keys instead of [image] being shown. */
-    val live: Boolean = false,
+    /** An Expressive background: shapes move live behind the keys instead of [image] being shown. */
+    val motion: ShapeMotion? = null,
+    val expressive: ExpressiveConfig = ExpressiveConfig(),
 ) {
+    val live: Boolean get() = motion != null
+
     fun crop(areaW: Float, areaH: Float): Rect =
         backdropCrop(image.width, image.height, areaW, areaH, zoom, centerX, centerY)
 }
@@ -193,7 +199,9 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
         value = if (settings.backgroundImage == 0L) null else withContext(Dispatchers.IO) { BackgroundImage.load(context) }
     }
     val img = image
-    val live = BackgroundPreset.byId(settings.backgroundPreset)?.animated == true
+    val motion = BackgroundPreset.byId(settings.backgroundPreset)?.motion
+    val live = motion != null
+    val expressive = if (motion != null) settings.expressiveConfig(motion) else ExpressiveConfig()
     // Frosted keys would show a still copy of moving shapes, so animated backgrounds skip it.
     val blurAmount = if (live) 0f else settings.keyBlur
     val blurred by produceState<ImageBitmap?>(null, img, blurAmount) {
@@ -204,8 +212,8 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
     if (img == null) return null
     val dim = settings.backgroundDim.coerceIn(0f, 0.9f)
     val opacity = settings.keyOpacity.coerceIn(0.3f, 1f)
-    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, live) {
-        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area, live)
+    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, motion, expressive) {
+        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area, motion, expressive)
     }
 }
 

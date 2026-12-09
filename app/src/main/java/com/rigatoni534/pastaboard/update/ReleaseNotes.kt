@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v8",
+        "Expressives",
+        listOf(
+            "A new Expressives row in Background, with four moving backgrounds: Float (the old Expressive), Bounce, Spin and React",
+            "Bounce: the shapes fall and bounce off the floor. Spin: each one spins at its own pace. React: they wake up as you type",
+            "Every Expressive has its own settings: jellyness, shape count, speed, shape size and opacity, and a style setting (bounciness, spin pace or reaction)",
+            "Turn individual shapes on or off for each Expressive",
+        ),
+    ),
+    ReleaseNote(
         "v7",
         "Jelly",
         listOf(

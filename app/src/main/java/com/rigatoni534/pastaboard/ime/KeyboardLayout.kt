@@ -245,7 +245,7 @@ internal fun KeyboardLayout(
     Surface(color = keyboardBg) {
         Box {
             // Expressive background: Home's jelly shapes bouncing around behind the keys.
-            if (LocalKeyboardBackdrop.current?.live == true) LiveShapesBackdrop(Modifier.matchParentSize())
+            LocalKeyboardBackdrop.current?.takeIf { it.live }?.let { LiveShapesBackdrop(it, Modifier.matchParentSize()) }
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -821,13 +821,13 @@ private suspend fun AwaitPointerEventScope.finishedWithin(ms: Long): Boolean? =
 
 /** The Expressive background's moving shapes, paused while the keyboard is closed. */
 @Composable
-private fun LiveShapesBackdrop(modifier: Modifier) {
+private fun LiveShapesBackdrop(backdrop: KeyboardBackdrop, modifier: Modifier) {
     val state by androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     com.rigatoni534.pastaboard.home.BouncingShapes(
         modifier,
+        motion = backdrop.motion ?: com.rigatoni534.pastaboard.home.ShapeMotion.Float,
+        config = backdrop.expressive,
         sizeScale = 0.55f,
-        bigCount = 6,
-        quickCount = 3,
         running = state.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),
     )
 }

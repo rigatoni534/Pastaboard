@@ -164,6 +164,8 @@ fun rememberKeyTouchModifier(
                     registry.pressed[entry.id] = true
                     haptics?.tap()
                     val rootBounds = entry.coords?.takeIf { it.isAttached }?.boundsInRoot()
+                    // The React background reacts to where you typed.
+                    if (rootBounds != null) com.rigatoni534.pastaboard.home.ShapeReact.pulse(rootBounds.center.x, rootBounds.center.y)
                     if (currentShowPress && rootBounds != null) {
                         entry.pressPreview?.let { a.previewId = previews?.show(it, rootBounds) ?: -1L }
                     }

@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v7**, based on stable 1.0.1.
+**Current version: Experimental v8**, based on stable 1.0.1.
 **Download:** [the website](https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.apk), or the
 [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
@@ -23,8 +23,14 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 ### Backgrounds
 
-- **Expressive background** (Settings → Background → Shapes). Home's shapes bounce around behind your keys
-  and squish like jelly when they bump. It's the only background that moves; it pauses while the keyboard is closed.
+- **Expressives** (Settings → Background → Expressives). Home's shapes behind your keys, in four styles. They're the
+  only backgrounds that move, and they pause while the keyboard is closed:
+  - **Float**: drift around and squish like jelly when they bump (this was "Expressive").
+  - **Bounce**: the same shapes, falling and bouncing off the floor.
+  - **Spin**: the same shapes, each spinning at its own pace.
+  - **React**: the same shapes, waking up as you type. Every key press nudges them.
+- **Tune each Expressive.** Jellyness, shape count (1 to 24), speed, shape size, shape opacity, a style setting
+  (bounciness for Bounce, spin pace for Spin, reaction for React), and turning individual shapes on or off. Each style keeps its own.
 - **Real outlines.** On Home and the Expressive background, shapes bump into each other where their outlines
   really are, not at invisible circles. They squish in the direction they were hit and wobble back.
 
@@ -147,10 +153,10 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 - **Not guaranteed to work.** New features in this branch get less testing than stable releases, and some
   haven't been tried on a real phone yet.
-- **v4 to v7 are signed with a temporary key.** Each updates over the one before, but none **can update over
+- **v4 to v8 are signed with a temporary key.** Each updates over the one before, but none **can update over
   v3 or earlier Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The
   next build signed with the usual key won't update over these either.
-- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v7.** Stable 1.0.1 only
+- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v8.** Stable 1.0.1 only
   accepts data from an app signed with its own key. Copying from stable *into* Experimental works.
 - **Noto Color Emoji makes the app about 10 MB bigger.** Noto is only used in the picker; the emoji you send
   look however the app you send them to shows them.
