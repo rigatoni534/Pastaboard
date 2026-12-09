@@ -1,5 +1,11 @@
 package com.rigatoni534.pastaboard
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
 import android.content.Intent
@@ -139,7 +145,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun WhatsNewOnUpdate() {
         val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
-        val current = ModuleStore.appVersion
+        val current = AppChannel.displayVersion
         var note by remember {
             mutableStateOf(
                 if (prefs.getString("last_seen_version", null) != current) releaseNoteFor(current) else null,
@@ -203,7 +209,7 @@ class MainActivity : ComponentActivity() {
         var showTour by rememberSaveable { mutableStateOf(false) }
         val status = rememberImeStatus()
         // Every time the app opens (or comes back to the front), look for a newer release.
-        LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, ModuleStore.appVersion) }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }
 
         if (showTour) {
             TourScreen(onDone = { showTour = false })
@@ -230,10 +236,28 @@ class MainActivity : ComponentActivity() {
                 ShortNavigationBar {
                     Tab.entries.forEach { t ->
                         val selected = t == tab
+                        // The picked tab's icon pops: a quick squash and a springy bounce back.
+                        val pop = remember { Animatable(1f) }
+                        val navMotion = MaterialTheme.motionScheme
+                        LaunchedEffect(selected) {
+                            if (selected) {
+                                pop.snapTo(0.78f)
+                                pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+                            }
+                        }
                         ShortNavigationBarItem(
                             selected = selected,
                             onClick = { tab = t },
-                            icon = { Icon(painterResource(if (selected) t.iconFilled else t.icon), contentDescription = null) },
+                            icon = {
+                                Icon(
+                                    painterResource(if (selected) t.iconFilled else t.icon),
+                                    contentDescription = null,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = pop.value
+                                        scaleY = pop.value
+                                    },
+                                )
+                            },
                             label = { Text(t.label) },
                         )
                     }
@@ -249,7 +273,18 @@ class MainActivity : ComponentActivity() {
                 onBack = { tab = Tab.Home },
                 modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
                 label = "tab",
-                transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+                // Fade through: the new tab rises in slightly smaller and grows to size, nudged
+                // toward the side it came from.
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    (fadeIn(motion.defaultEffectsSpec()) +
+                        scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f) +
+                        slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (forward) w / 14 else -w / 14 })
+                        .togetherWith(
+                            fadeOut(motion.fastEffectsSpec()) +
+                                scaleOut(motion.fastSpatialSpec(), targetScale = 0.97f),
+                        )
+                },
             ) { t ->
                     when (t) {
                         Tab.Home -> HomeScreen(

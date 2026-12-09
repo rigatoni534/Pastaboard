@@ -5,6 +5,17 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v2",
+        "Pastaboard 2 on Lite",
+        listOf(
+            "Everything new in Pastaboard 2.0.0, on Android 6 and up",
+            "Smarter autocorrect, a personal dictionary, and autopunctuation that knows many more phrases",
+            "Fix one key's hitbox in Smart touch",
+            "Noto Color Emoji built in, so new emoji show up even on older Android",
+            "Real nature photo backgrounds, a Pixel-style setup and smoother motion everywhere",
+        ),
+    ),
+    ReleaseNote(
         "v1",
         "Pastaboard Lite",
         listOf(
@@ -12,6 +23,20 @@ val ReleaseNotes = listOf(
             "Installs next to stable Pastaboard and updates itself from its own releases",
             "Backspace deletes whole emoji (flags, families, skin tones) even on Android 6",
             "On Android 6 and 7, vibration strength works by making the buzz shorter or longer",
+        ),
+    ),
+    ReleaseNote(
+        "2.0.0",
+        "Pastaboard 2",
+        listOf(
+            "Everything tried out in Pastaboard Experimental, now in Pastaboard",
+            "Smarter autocorrect (names get capitals, run-together words get split) and a personal dictionary for your own words, shortcuts and blocked words",
+            "Autopunctuation knows many more contractions and phrases, and adds question marks when you send",
+            "Fix one key: reset, lock or hand-adjust a single key's hitbox in Smart touch",
+            "Noto Color Emoji built in, on every phone, in a roomier emoji picker",
+            "Ready-made backgrounds: real nature photos and Expressive shapes in your colors",
+            "A Pixel-style setup, livelier Home, and smoother motion everywhere",
+            "Copying data between Pastaboard apps works with builds signed by another key too, after a warning",
         ),
     ),
     ReleaseNote(

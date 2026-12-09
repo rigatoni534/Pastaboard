@@ -19,7 +19,8 @@ import java.util.zip.ZipOutputStream
  * modules, background picture) from stable Pastaboard into Pastaboard Experimental.
  *
  * Stable zips its data and opens Experimental's [ImportActivity] with a one-time read-only link
- * to the zip. Experimental only accepts it from an app signed with the same key, then replaces
+ * to the zip. Experimental checks who sent it (see [Sender]), asks first (with a warning if the
+ * sender isn't verified Pastaboard, which is how forks can still copy data across), then replaces
  * its own data with it and restarts.
  */
 object DataTransfer {
@@ -44,13 +45,16 @@ object DataTransfer {
 
     fun isExperimentalApp(context: Context) = context.packageName == ExperimentalPackage
 
+    /** The other Pastaboard: Experimental from stable, stable from Experimental. */
+    fun otherApp(context: Context) = if (isExperimentalApp(context)) StablePackage else ExperimentalPackage
+
     fun isInstalled(context: Context, pkg: String): Boolean =
         runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
     // ---- Stable side -------------------------------------------------------------------------
 
-    /** Zips this app's data and returns an intent that opens Experimental's import screen with it. */
-    suspend fun exportIntent(context: Context): Intent = withContext(Dispatchers.IO) {
+    /** Zips this app's data and returns an intent that opens the other app's import screen with it. */
+    suspend fun exportIntent(context: Context, target: String = otherApp(context)): Intent = withContext(Dispatchers.IO) {
         val dataDir = context.filesDir.parentFile!!
         val dir = File(context.cacheDir, "transfer").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
@@ -69,31 +73,65 @@ object DataTransfer {
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.transfer", zip)
         Intent(ActionImport)
-            .setClassName(ExperimentalPackage, ImportActivity::class.java.name)
+            .setClassName(target, ImportActivity::class.java.name)
             .setDataAndType(uri, "application/zip")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
     // ---- Experimental side -------------------------------------------------------------------
 
-    /** True if [callingPackage] is Pastaboard signed with the same key as this app. */
-    fun isTrustedCaller(context: Context, callingPackage: String?): Boolean {
-        if (callingPackage == null || callingPackage == context.packageName) return false
-        if (callingPackage != StablePackage && callingPackage != ExperimentalPackage && callingPackage != LitePackage) return false
+    /**
+     * SHA-256 of the certificate official Pastaboard releases are signed with (the "CN=Pastaboard"
+     * release key, which stable 1.0 and later use). Experimental counts stable Pastaboard signed with
+     * it as verified even when Experimental itself was signed with a different (say, temporary) key.
+     */
+    private val OfficialReleaseCert = hex("1f6365623e4c6cbbef117c3f2d755dad468522910d2969223131ea651f77ae79")
+
+    private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+
+    /** How far the app sending data can be trusted. Every kind can still copy, after a warning. */
+    enum class Sender {
+        /** Pastaboard (or another app) signed with this app's key, or official stable Pastaboard. */
+        Verified,
+        /** Called Pastaboard, but signed with a different key: a test build, someone else's build, or a fake. */
+        DifferentKey,
+        /** Not Pastaboard, and a different key: a fork, or any other app. */
+        NotPastaboard,
+        /** The sender didn't say who it is. */
+        Unknown,
+    }
+
+    fun checkSender(context: Context, callingPackage: String?): Sender {
+        if (callingPackage == null || callingPackage == context.packageName) return Sender.Unknown
+        val pastaboard = callingPackage == StablePackage || callingPackage == ExperimentalPackage || callingPackage == LitePackage
+        if (sameKey(context, callingPackage)) return Sender.Verified
+        if (isExperimentalApp(context) && callingPackage == StablePackage && hasCert(context, callingPackage, OfficialReleaseCert)) {
+            return Sender.Verified
+        }
+        return if (pastaboard) Sender.DifferentKey else Sender.NotPastaboard
+    }
+
+    /** The sending app's name, for the warning ("Pastaboard", "My Board"...), or its package name. */
+    fun appName(context: Context, pkg: String): String = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+
+    private fun hasCert(context: Context, pkg: String, sha256: ByteArray): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            runCatching { context.packageManager.hasSigningCertificate(pkg, sha256, PackageManager.CERT_INPUT_SHA256) }.getOrDefault(false)
+
+    /** True if [pkg] is signed with this app's current key (its key history counts, so a rotation still matches). */
+    private fun sameKey(context: Context, pkg: String): Boolean {
         val pm = context.packageManager
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // Our own current signing certificates; the caller must have one of them (its
-            // history counts, so a key rotation still matches).
             val mine = runCatching {
                 pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
             }.getOrNull() ?: return false
             val certs = if (mine.hasMultipleSigners()) mine.apkContentsSigners else mine.signingCertificateHistory.takeLast(1).toTypedArray()
-            certs.any { cert ->
-                val sha = MessageDigest.getInstance("SHA-256").digest(cert.toByteArray())
-                runCatching { pm.hasSigningCertificate(callingPackage, sha, PackageManager.CERT_INPUT_SHA256) }.getOrDefault(false)
-            }
+            certs.any { cert -> hasCert(context, pkg, MessageDigest.getInstance("SHA-256").digest(cert.toByteArray())) }
         } else {
-            pm.checkSignatures(context.packageName, callingPackage) == PackageManager.SIGNATURE_MATCH
+            runCatching { pm.checkSignatures(context.packageName, pkg) == PackageManager.SIGNATURE_MATCH }.getOrDefault(false)
         }
     }
 

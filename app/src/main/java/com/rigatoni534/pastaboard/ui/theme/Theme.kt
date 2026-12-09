@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ui.theme
 
+import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -114,3 +115,14 @@ private fun ColorScheme.pureBlack(): ColorScheme = copy(
     surfaceContainerHigh = Color(0xFF161616),
     surfaceContainerHighest = Color(0xFF202020),
 )
+
+/**
+ * A highlighted card's color. The tertiary container in light themes; in dark themes (where that
+ * container can be very bright) a dark surface tinted with the tertiary accent, so the card stands
+ * out without glaring. Pair it with [onAccentCard].
+ */
+val ColorScheme.accentCard: Color
+    get() = if (surface.luminance() < 0.5f) androidx.compose.ui.graphics.lerp(surfaceContainerHigh, tertiary, 0.14f) else tertiaryContainer
+
+val ColorScheme.onAccentCard: Color
+    get() = if (surface.luminance() < 0.5f) onSurface else onTertiaryContainer

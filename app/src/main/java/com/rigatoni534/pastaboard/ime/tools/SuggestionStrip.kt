@@ -1,5 +1,15 @@
 package com.rigatoni534.pastaboard.ime.tools
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
 import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -42,14 +52,27 @@ fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit) {
                 Box(Modifier.width(1.dp).height(20.dp).background(colors.outlineVariant))
             }
             val isAuto = i == 1 && suggestions.autocorrect != null && word == suggestions.autocorrect
+            // The autocorrect highlight fades in and out instead of blinking.
+            val chip by animateColorAsState(
+                if (isAuto) colors.secondaryContainer else colors.surfaceContainer,
+                motion.fastEffectsSpec(),
+                label = "suggestionChip",
+            )
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (pressed) 0.92f else 1f, motion.fastSpatialSpec(), label = "suggestionPress")
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .padding(horizontal = 2.dp, vertical = 4.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
                     .clip(RoundedCornerShape(18.dp))
-                    .frosted(if (isAuto) colors.secondaryContainer else colors.surfaceContainer)
-                    .clickable(enabled = word.isNotEmpty()) {
+                    .frosted(chip)
+                    .clickable(interactionSource = interaction, indication = ripple(), enabled = word.isNotEmpty()) {
                         haptics?.tap()
                         onPick(word)
                     },
@@ -57,7 +80,12 @@ fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit) {
             ) {
                 AnimatedContent(
                     targetState = word,
-                    transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
+                    // New words rise into place; old ones fade where they are.
+                    transitionSpec = {
+                        (slideInVertically(motion.fastSpatialSpec()) { it / 3 } + fadeIn(motion.fastEffectsSpec()))
+                            .togetherWith(fadeOut(motion.fastEffectsSpec()))
+                            .using(SizeTransform(clip = false))
+                    },
                     label = "suggestion",
                 ) { w ->
                     Text(

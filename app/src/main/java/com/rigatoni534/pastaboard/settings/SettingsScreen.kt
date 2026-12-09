@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import androidx.compose.foundation.lazy.LazyItemScope
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
 import android.content.pm.PackageManager
@@ -116,6 +117,29 @@ import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import com.rigatoni534.pastaboard.ime.BackgroundPreset
+import com.rigatoni534.pastaboard.ime.BackgroundPresets
+import com.rigatoni534.pastaboard.ime.PresetPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.LaunchedEffect
@@ -243,6 +267,7 @@ private fun SettingsHome(
                     shape = p.shape(),
                     title = p.title,
                     summary = p.summary,
+                    index = i,
                 ) { onOpen(p) }
             }
         }
@@ -336,11 +361,37 @@ private fun SettingsPageScaffold(title: String, modifier: Modifier, onBack: () -
             )
         },
     ) { padding ->
+        val entrance = rememberEntrance()
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            content = content,
-        )
+        ) {
+            // Every row on every page springs in after the one above it.
+            EntranceListScope(this, entrance).content()
+        }
+    }
+}
+
+/** Wraps each item of a list in [springIn], counting them in order. */
+private class EntranceListScope(private val base: LazyListScope, private val entrance: Entrance) : LazyListScope by base {
+    private var next = 0
+
+    override fun item(key: Any?, contentType: Any?, content: @Composable LazyItemScope.() -> Unit) {
+        val index = next++
+        val e = entrance
+        base.item(key, contentType) { Box(Modifier.springIn(e, index)) { content() } }
+    }
+
+    override fun items(
+        count: Int,
+        key: ((index: Int) -> Any)?,
+        contentType: (index: Int) -> Any?,
+        itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+    ) {
+        val first = next
+        next += count
+        val e = entrance
+        base.items(count, key, contentType) { i -> Box(Modifier.springIn(e, first + i)) { itemContent(i) } }
     }
 }
 
@@ -525,10 +576,25 @@ private fun LazyListScope.textPage(settings: KeyboardSettings, onChange: ((Keybo
         SwitchRow(GroupPosition.Last, R.drawable.ms_space_bar, "Double-space period", "Tap space twice to end a sentence",
             settings.doubleSpacePeriod) { v -> onChange { it.copy(doubleSpacePeriod = v) } }
     }
+    item { SectionHeader("Your words") }
+    item {
+        val context = LocalContext.current
+        var open by rememberSaveable { mutableStateOf(false) }
+        val counts = remember(open) { UserWords.get(context).size to UserCorrections.get(context).size }
+        Group(position = GroupPosition.Single, onClick = { open = true }) {
+            SettingTitle(R.drawable.ms_notes, "Personal dictionary")
+            SettingSubtitle(
+                if (counts.first == 0 && counts.second == 0) "Add words, shortcuts like omw → On my way!, and words autocorrect should never use"
+                else "${counts.first} word${if (counts.first == 1) "" else "s"} · ${counts.second} shortcut${if (counts.second == 1) "" else "s"} and fixes",
+            )
+        }
+        if (open) DictionarySheet(onDismiss = { open = false })
+    }
     item { SectionHeader("Experimental") }
     item {
         SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Autopunctuation",
-            "Adds apostrophes (cant → can't), commas after words like \"yes\" and before \"but\", and question marks for questions",
+            "Apostrophes (dont → don't) and a capital I; commas after openers like \"yes\" or \"by the way\" and before \"but\"; " +
+                "and question marks for questions when you double-space, type a period, or press send",
             settings.autopunctuation) { v -> onChange { it.copy(autopunctuation = v) } }
     }
 }
@@ -556,6 +622,19 @@ private fun LazyListScope.touchPage(
         SwitchRow(GroupPosition.Last, R.drawable.ms_visibility, "Always show hitboxes",
             "Draw each key's learned touch area on the keyboard all the time, so you can watch it adapt",
             settings.alwaysShowHitboxes) { v -> onChange { it.copy(alwaysShowHitboxes = v) } }
+    }
+    item { SectionHeader("Fix a key") }
+    item {
+        var open by rememberSaveable { mutableStateOf(false) }
+        val fixed = TouchModel.version.let { TouchModel.overriddenKeys.size }
+        Group(position = GroupPosition.Single, onClick = { open = true }) {
+            SettingTitle(R.drawable.ms_tune, "Fix one key")
+            SettingSubtitle(
+                if (fixed == 0) "One key acting up? Reset, lock or adjust just that key instead of starting over"
+                else "$fixed key${if (fixed == 1) " has" else "s have"} a manual fix · tap to change",
+            )
+        }
+        if (open) KeyFixSheet(onDismiss = { open = false })
     }
     item { SectionHeader("Your touch data") }
     item { TouchDataButtons() }
@@ -879,34 +958,82 @@ private fun BackgroundCropEditor(settings: KeyboardSettings, onChange: ((Keyboar
     }
 }
 
-/** Pick a photo for behind the keys, then tune how much it's toned down and how see-through keys are. */
+/**
+ * Behind the keys: a ready-made scene or shape pattern, or one of your photos. Then tune how much
+ * it's toned down and how see-through keys are.
+ */
 @Composable
 private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hasImage = settings.backgroundImage != 0L
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    val palette = remember(colors, dark) { PresetPalette.from(colors, dark) }
+    var applying by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
                 if (BackgroundImage.save(context, uri)) {
-                    onChange { it.copy(backgroundImage = System.currentTimeMillis(), backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f) }
+                    onChange {
+                        it.copy(backgroundImage = System.currentTimeMillis(), backgroundPreset = "",
+                            backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f)
+                    }
                 }
                 else Toast.makeText(context, "Couldn't open that image", Toast.LENGTH_SHORT).show()
             }
         }
     }
+    fun applyPreset(preset: BackgroundPreset) {
+        applying = preset.id
+        scope.launch {
+            val ok = BackgroundPresets.apply(context, preset, palette)
+            applying = null
+            if (ok) {
+                onChange {
+                    it.copy(
+                        backgroundImage = System.currentTimeMillis(), backgroundPreset = preset.id,
+                        backgroundZoom = 1f, backgroundX = 0.5f, backgroundY = 0.5f,
+                        // A light tint keeps the keys readable over a ready-made background.
+                        backgroundDim = if (it.backgroundPreset.isEmpty()) 0.15f else it.backgroundDim,
+                    )
+                }
+            } else {
+                Toast.makeText(context, "Couldn't make that background", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    // Shape patterns follow your theme colors (and older drawn scenes get swapped for the photos).
+    val current = BackgroundPreset.byId(settings.backgroundPreset)
+    LaunchedEffect(current, palette) {
+        if (current != null && hasImage && BackgroundPresets.isStale(context, current, palette)) applyPreset(current)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Group(position = if (hasImage) GroupPosition.First else GroupPosition.Single) {
-            SettingTitle(R.drawable.ms_wallpaper, "Background image")
-            SettingSubtitle(if (hasImage) "Your picture shows behind the keys" else "Put one of your photos behind the keys")
+        Group(position = GroupPosition.First) {
+            SettingTitle(R.drawable.ms_wallpaper, "Ready-made")
+            SettingSubtitle("Real nature photos, and Expressive shapes in your theme colors")
+            Spacer(Modifier.height(12.dp))
+            PresetRow("Nature", BackgroundPreset.entries.filter { !it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
+            Spacer(Modifier.height(10.dp))
+            PresetRow("Shapes", BackgroundPreset.entries.filter { it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
+        }
+        Group(position = if (hasImage) GroupPosition.Middle else GroupPosition.Last) {
+            SettingTitle(R.drawable.ms_image, "Your photo")
+            SettingSubtitle(
+                when {
+                    !hasImage -> "Put one of your photos behind the keys"
+                    current != null -> "Showing ${current.label}" + (current.credit?.let { " · Photo: $it" } ?: "")
+                    else -> "Your picture shows behind the keys"
+                },
+            )
             Row(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                    Text(if (hasImage) "Change" else "Choose image")
+                    Text(if (hasImage && current == null) "Change" else "Choose image")
                 }
                 if (hasImage) {
                     OutlinedButton(onClick = {
                         BackgroundImage.clear(context)
-                        onChange { it.copy(backgroundImage = 0L) }
+                        onChange { it.copy(backgroundImage = 0L, backgroundPreset = "") }
                     }) { Text("Remove") }
                 }
             }
@@ -943,6 +1070,98 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     }
 }
 
+
+/** A labeled, sideways-scrolling row of ready-made backgrounds. */
+@Composable
+private fun PresetRow(
+    title: String,
+    presets: List<BackgroundPreset>,
+    palette: PresetPalette,
+    selected: String,
+    applying: String?,
+    onPick: (BackgroundPreset) -> Unit,
+) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 34.dp, bottom = 6.dp),
+    )
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 34.dp, end = 4.dp),
+    ) {
+        items(presets.size) { i ->
+            val preset = presets[i]
+            PresetThumb(preset, palette, preset.id == selected, preset.id == applying) { onPick(preset) }
+        }
+    }
+}
+
+/**
+ * One ready-made background, drawn small. The selected one rounds into a squircle, wiggles, and
+ * gets a check in a cookie shape.
+ */
+@Composable
+private fun PresetThumb(preset: BackgroundPreset, palette: PresetPalette, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val context = LocalContext.current
+    val thumb by produceState<ImageBitmap?>(null, preset, if (preset.shapes) palette else null) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { BackgroundPresets.render(context, preset, palette, 320, 220).asImageBitmap() }.getOrNull()
+        }
+    }
+    val corner by animateDpAsState(if (selected) 30.dp else 14.dp, motion.defaultSpatialSpec(), label = "thumbCorner")
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, motion.fastSpatialSpec(), label = "thumbScale")
+    val tilt = remember { Animatable(0f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            tilt.snapTo(-6f)
+            tilt.animateTo(0f, spring(dampingRatio = 0.3f, stiffness = 400f))
+        }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(width = 108.dp, height = 76.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    rotationZ = tilt.value
+                }
+                .clip(RoundedCornerShape(corner))
+                .background(colors.surfaceContainerHighest)
+                .then(if (selected) Modifier.border(3.dp, colors.primary, RoundedCornerShape(corner)) else Modifier)
+                .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            thumb?.let { Image(it, contentDescription = preset.label, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+            if (busy) LoadingIndicator(Modifier.size(36.dp))
+            else if (selected) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(24.dp)
+                        .clip(MaterialShapes.Cookie4Sided.toShape())
+                        .background(colors.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ms_check), null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+        Text(
+            preset.label,
+            style = if (selected) MaterialTheme.typography.labelMediumEmphasized else MaterialTheme.typography.labelMedium,
+            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
 
 /** A live, tappable keyboard in the current theme, font, shape and height. */
 @Composable

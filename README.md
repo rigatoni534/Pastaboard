@@ -4,8 +4,8 @@
 Pastaboard, with the same features, rebuilt to run on **Android 6.0 (API 23) and newer** instead of
 Android 8.
 
-**Current version: Lite v1**, based on stable 1.0.1. **Download:** [GitHub Releases](https://github.com/rigatoni534/Pastaboard/releases)
-(`Pastaboard-Lite-vN.apk`, tagged `lite-vN`).
+**Current version: Lite v2**, based on stable 2.0.0. **Download:** [GitHub Releases](https://github.com/rigatoni534/Pastaboard/releases)
+(`Pastaboard-Lite-vN.apk`, tagged `lite-vN`) · **Website:** https://rigatoni534.github.io/Pastaboard
 
 Lite is its own app (`com.rigatoni534.pastaboard.lite`, shown as "Pastaboard Lite"), so it installs
 next to stable Pastaboard and Pastaboard Experimental without replacing them. It updates itself
@@ -32,6 +32,54 @@ Every feature is here. What changes is under the hood, plus a few things older A
 - **Launcher icon (Android 6 and 7).** A round icon instead of the adaptive one.
 - **Pastaboard Experimental card** in More only shows on Android 8 and newer, since Experimental
   needs Android 8.
+
+## New in Lite v2 (from Pastaboard 2)
+
+Everything that was tried out in Pastaboard Experimental, on top of the features [listed below](#features):
+
+### Smart touch
+
+- **Fix a key** (Settings → Smart touch). If one key's hitbox is wrong, you can fix that key alone without resetting everything.
+  A mini keyboard shows each hitbox. Nudge or resize a key, lock it so learning leaves it alone,
+  or reset only that key. These fixes are included when you export and import touch data.
+
+### Emoji
+
+- **Noto Color Emoji** in the emoji picker on every phone, Samsung included. The font is built into the app
+  (from [googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji)), so it doesn't need Google Play services or a download.
+- **Roomier, faster picker.** The grid adapts to the screen, is built in the background, and has
+  springy press animations. Up to 32 recent emoji are kept.
+
+### Typing
+
+- **More natural cursor swipe on the space bar.** It ignores small wobbles, its steps get smaller when
+  you move slowly and bigger when you move fast, and each step vibrates with your key-typing vibration setting.
+- **Personal dictionary.** Go to Settings → Text correction → Your words. You can add or remove your own
+  words, add shortcuts (replace X with Y), and block words so they're never suggested or used as corrections.
+- **Better autocorrect.** It fixes missing spaces ("ofthe" → "of the"), double letters and neighbouring-key
+  slips more reliably, and gives proper nouns their capitals ("paris" → "Paris").
+- **Autopunctuation with more triggers:**
+  - many more contractions, and a capital "I";
+  - commas after opening words and phrases ("Yes, …", "By the way, …") and before "but", "although",
+    "though" and "whereas";
+  - question marks for more kinds of questions ("Can you…", "So where…", "…, right?"), whether you
+    double-space, type a period, or press enter or send. In search and go fields, enter doesn't add one.
+
+### Look and feel
+
+- **Ready-made keyboard backgrounds.**
+  - Nature: real, public-domain photos from U.S. national parks and wildlife refuges: Mountains, Ocean,
+    Forest, Meadow, Dunes, Night sky and Aurora. ([Photo credits](app/src/main/assets/backgrounds/CREDITS.md))
+  - Material shapes: Confetti, Bloom, Cookies, Pebbles, Bubbles.
+  - The shapes are drawn in your theme colors and redraw when your theme changes.
+- **Livelier Home background.** The shapes bump into each other, squish and spin, and a few small, fast
+  ones zip between them.
+- **Pixel-style setup.** A welcome screen with shapes you can poke, a wavy progress bar, shape heroes
+  you can tap and spin, and confetti at the end.
+- **More expressive everywhere.** Settings groups and rows react when you press them, and rows on Home, More
+  and every settings page spring in one after another when they open.
+- **Smoother motion.** Tabs fade through and their icons bounce, typing stats count up, keys fade back after a
+  press, toolbar buttons squish, and suggestions slide into place.
 
 ## Features
 
@@ -116,7 +164,22 @@ Every feature is here. What changes is under the hood, plus a few things older A
    On Android 6 and 7, turn on **Settings → Security → Unknown sources** first.
 2. Open Pastaboard Lite and follow the setup to turn the keyboard on and switch to it.
 
-After that, Pastaboard checks for updates itself.
+After that, Pastaboard Lite checks for Lite updates itself.
+
+## Copying your data
+
+In **More**, tap **Copy my data** under Pastaboard Experimental to copy your settings, learned typing, touch
+data, clipboard and modules into Experimental (and back again from Experimental). The app receiving the data
+always asks before replacing anything:
+
+- From **official Pastaboard** it just asks to confirm.
+- From a Pastaboard build **signed with a different key** (a test build, or one someone built themselves) it
+  warns that the key doesn't match.
+- From an app that **isn't Pastaboard** (for example a fork with its own name) it says so and shows the app's
+  name and package.
+
+In every case you can still choose **Copy anyway** if you trust where the data comes from. That way forks can
+move data from Pastaboard into their own builds and between their stable and Experimental apps.
 
 ## Permissions
 
@@ -225,6 +288,9 @@ Found a bug or have an idea? [Open an issue](https://github.com/rigatoni534/Past
 
 - Icons: [Material Symbols](https://fonts.google.com/icons) (Rounded)
 - Emoji data: [androidx.emoji2](https://developer.android.com/jetpack/androidx/releases/emoji2)
+- Emoji font: [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) (SIL Open Font License 1.1)
+- Nature backgrounds: public-domain photos from the U.S. National Park Service and others, via
+  [Wikimedia Commons](https://commons.wikimedia.org) (see [CREDITS.md](app/src/main/assets/backgrounds/CREDITS.md))
 - Color schemes: [MaterialKolor](https://github.com/jordond/MaterialKolor)
 - On-device translation: [Google ML Kit](https://developers.google.com/ml-kit)
 - Letter statistics: public-domain texts from [Project Gutenberg](https://www.gutenberg.org)

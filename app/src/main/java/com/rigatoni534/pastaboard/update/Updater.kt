@@ -36,15 +36,8 @@ object Updater {
 
     /** The newest published release (pre-releases included, so testers get test builds too). */
     suspend fun latest(): Release? =
-        // Lite only sees its own releases ("lite-v3" → "v3"), never stable or Experimental ones.
-        releases { tag ->
-            tag.removePrefix(AppChannel.liteTagPrefix)
-                .takeIf { tag.startsWith(AppChannel.liteTagPrefix) && it.isNotEmpty() && it.all(Char::isDigit) }
-                ?.let { "v$it" }
-        }.maxWithOrNull { a, b -> compare(a.version, b.version) }
-
-    private fun compare(a: String, b: String): Int =
-        (a.removePrefix("v").toIntOrNull() ?: 0).compareTo(b.removePrefix("v").toIntOrNull() ?: 0)
+        // Each app only sees its own channel's releases (stable "vX.Y.Z", Experimental "experimental-vN").
+        releases(::versionOf).maxWithOrNull { a, b -> compare(a.version, b.version) }
 
     /** The newest Pastaboard Experimental build (tags like "experimental-v12"; version "v12"). */
     suspend fun latestExperimental(): Release? =
@@ -77,6 +70,24 @@ object Updater {
     }
 
     fun isNewer(release: Release, appVersion: String) = compare(release.version, appVersion) > 0
+
+    /**
+     * The version a release tag stands for in this app's channel, or null if it's for the other one.
+     * Stable: "v1.0.0" / "beta-0.6.6" -> "1.0.0". Experimental: "experimental-v12" -> "v12".
+     */
+    private fun versionOf(tag: String): String? =
+        if (AppChannel.experimental || AppChannel.lite) {
+            // Lite only sees its own releases ("lite-v3" → "v3"), never stable or Experimental ones.
+            val prefix = if (AppChannel.lite) AppChannel.liteTagPrefix else AppChannel.experimentalTagPrefix
+            tag.removePrefix(prefix).takeIf { tag.startsWith(prefix) && it.all(Char::isDigit) && it.isNotEmpty() }
+                ?.let { "v$it" }
+        } else {
+            if (tag.startsWith("experimental") || tag.startsWith("lite")) null else Regex("\\d+\\.\\d+(\\.\\d+)?").find(tag)?.value
+        }
+
+    private fun compare(a: String, b: String): Int =
+        if (AppChannel.experimental || AppChannel.lite) (a.removePrefix("v").toIntOrNull() ?: 0).compareTo(b.removePrefix("v").toIntOrNull() ?: 0)
+        else compareVersions(a, b)
 
     /** Downloads the release APK, reporting progress 0..1. */
     suspend fun download(context: Context, release: Release, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {

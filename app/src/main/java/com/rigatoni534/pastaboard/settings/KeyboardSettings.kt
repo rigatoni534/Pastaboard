@@ -131,6 +131,8 @@ data class KeyboardSettings(
     val quickPasteOnTap: Boolean = false,
     /** Changes whenever a new background image is picked; 0 = no image. */
     val backgroundImage: Long = 0L,
+    /** Which ready-made background is in use ([com.rigatoni534.pastaboard.ime.BackgroundPreset] id), or "" for your own photo. */
+    val backgroundPreset: String = "",
     /** How much the background image is darkened / lightened toward the theme (0..1). */
     val backgroundDim: Float = 0.35f,
     /** Key opacity over a background image (0.3..1). */
@@ -220,6 +222,7 @@ object SettingsRepository {
     private val QUICK_PASTE = booleanPreferencesKey("quick_paste")
     private val QUICK_PASTE_TAP = booleanPreferencesKey("quick_paste_tap")
     private val BG_IMAGE = longPreferencesKey("background_image")
+    private val BG_PRESET = stringPreferencesKey("background_preset")
     private val BG_DIM = floatPreferencesKey("background_dim")
     private val KEY_OPACITY = floatPreferencesKey("key_opacity")
     private val BG_ZOOM = floatPreferencesKey("background_zoom")
@@ -275,6 +278,7 @@ object SettingsRepository {
             quickPaste = p[QUICK_PASTE] ?: d.quickPaste,
             quickPasteOnTap = p[QUICK_PASTE_TAP] ?: d.quickPasteOnTap,
             backgroundImage = p[BG_IMAGE] ?: d.backgroundImage,
+            backgroundPreset = p[BG_PRESET] ?: d.backgroundPreset,
             backgroundDim = p[BG_DIM] ?: d.backgroundDim,
             keyOpacity = p[KEY_OPACITY] ?: d.keyOpacity,
             backgroundZoom = p[BG_ZOOM] ?: d.backgroundZoom,
@@ -338,6 +342,7 @@ object SettingsRepository {
             p[QUICK_PASTE] = new.quickPaste
             p[QUICK_PASTE_TAP] = new.quickPasteOnTap
             p[BG_IMAGE] = new.backgroundImage
+            p[BG_PRESET] = new.backgroundPreset
             p[BG_DIM] = new.backgroundDim
             p[KEY_OPACITY] = new.keyOpacity
             p[BG_ZOOM] = new.backgroundZoom

@@ -22,7 +22,8 @@ data class EmojiCategory(
 
 /**
  * Emoji lists come from the CSV files bundled in androidx.emoji2:emoji2-emojipicker
- * (one emoji per line, variants comma-separated). Emojis the device font can't draw are dropped.
+ * (one emoji per line, variants comma-separated). Emojis neither Noto Color Emoji ([EmojiFont])
+ * nor the device font can draw are dropped.
  */
 object EmojiData {
     private class Source(val raw: Int, val name: String, val icon: Int, val iconFilled: Int)
@@ -41,26 +42,32 @@ object EmojiData {
 
     private val mutex = Mutex()
     @Volatile private var cached: List<EmojiCategory>? = null
+    /** Whether [cached] was filtered knowing what Noto can draw. */
+    @Volatile private var cachedWithNoto = false
+
+    private fun fresh(): List<EmojiCategory>? = cached?.takeIf { cachedWithNoto || !EmojiFont.ready }
 
     /** Returns the categories immediately if already loaded, otherwise null. */
     fun peek(): List<EmojiCategory>? = cached
 
     suspend fun load(context: Context): List<EmojiCategory> {
-        cached?.let { return it }
+        fresh()?.let { return it }
         return mutex.withLock {
-            cached ?: withContext(Dispatchers.Default) {
+            fresh() ?: withContext(Dispatchers.Default) {
+                val noto = EmojiFont.ready
                 val paint = Paint()
+                val drawable: (String) -> Boolean = { e -> EmojiFont.canDraw(e) || paint.hasGlyph(e) }
                 sources.map { src ->
                     val emojis = context.resources.openRawResource(src.raw).bufferedReader().useLines { lines ->
                         lines.mapNotNull { line ->
                             val parts = line.split(',').map(String::trim).filter(String::isNotEmpty)
-                            val drawable = parts.filter(paint::hasGlyph)
-                            if (drawable.isEmpty()) null
-                            else Emoji(drawable.first(), if (drawable.size > 1) drawable else emptyList())
+                            val ok = parts.filter(drawable)
+                            if (ok.isEmpty()) null
+                            else Emoji(ok.first(), if (ok.size > 1) ok else emptyList())
                         }.toList()
                     }
                     EmojiCategory(src.name, src.icon, src.iconFilled, emojis)
-                }
+                }.also { cachedWithNoto = noto }
             }.also { cached = it }
         }
     }
@@ -81,6 +88,6 @@ class EmojiRecents(context: Context) {
 
     private companion object {
         const val KEY = "recent"
-        const val MAX = 27
+        const val MAX = 32
     }
 }

@@ -3,6 +3,8 @@
 package com.rigatoni534.pastaboard.settings
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material3.ripple
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.SwitchDefaults
@@ -66,6 +68,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +99,39 @@ import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import com.rigatoni534.pastaboard.ui.theme.googleFontFamily
 import kotlin.math.roundToInt
 
+/**
+ * When a screen opened, so its rows can spring in one after another. Rows that scroll into view
+ * later just appear, so scrolling back up doesn't replay the entrance.
+ */
+internal class Entrance {
+    val start = android.os.SystemClock.uptimeMillis()
+    val playing get() = android.os.SystemClock.uptimeMillis() - start < 900
+}
+
+@Composable
+internal fun rememberEntrance() = remember { Entrance() }
+
+/** Slides and fades a row in, [index] steps after the screen opened (see [Entrance]). */
+@Composable
+internal fun Modifier.springIn(entrance: Entrance, index: Int): Modifier {
+    val appear = remember { Animatable(if (entrance.playing) 0f else 1f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        if (appear.value < 1f) {
+            kotlinx.coroutines.delay(index.coerceAtMost(10) * 40L)
+            appear.animateTo(1f, spatial)
+        }
+    }
+    return graphicsLayer {
+        val v = appear.value
+        alpha = v.coerceIn(0f, 1f)
+        translationY = (1f - v) * 28.dp.toPx()
+        val sc = 0.95f + 0.05f * v
+        scaleX = sc
+        scaleY = sc
+    }
+}
+
 /** Android 16-style grouped list: big outer corners, small inner corners. */
 internal enum class GroupPosition { First, Middle, Last, Single }
 
@@ -105,21 +141,31 @@ internal fun Group(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val ultra = LocalUltraExpressive.current
+    val motion = MaterialTheme.motionScheme
+    // Pressing a row rounds its inner corners out and squishes it a little (Expressive shape morph).
     val big = 24.dp
-    val small = 6.dp
+    val small by animateDpAsState(if (pressed) (if (ultra) 24.dp else 18.dp) else 6.dp, motion.fastSpatialSpec(), label = "groupCorner")
+    val scale by animateFloatAsState(if (pressed) (if (ultra) 0.95f else 0.98f) else 1f, motion.fastSpatialSpec(), label = "groupScale")
     val shape = when (position) {
         GroupPosition.First -> RoundedCornerShape(big, big, small, small)
         GroupPosition.Middle -> RoundedCornerShape(small)
         GroupPosition.Last -> RoundedCornerShape(small, small, big, big)
-        GroupPosition.Single -> RoundedCornerShape(big)
+        GroupPosition.Single -> RoundedCornerShape(big + (small - 6.dp) / 2)
     }
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = ripple(), onClick = onClick) else Modifier),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), content = content)
     }
@@ -174,6 +220,11 @@ internal fun ThemeModeButtons(selected: ThemeMode, onSelect: (ThemeMode) -> Unit
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                // Unselected options get their own visible container, so it reads as one button group.
+                colors = ToggleButtonDefaults.toggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
             ) {
                 Icon(
                     painterResource(if (checked) iconFilled(icon) else icon),
@@ -348,9 +399,17 @@ internal fun CategoryRow(
     shape: RoundedPolygon,
     title: String,
     summary: String,
+    /** Rows spring in one after another, in this order. */
+    index: Int = 0,
     onClick: () -> Unit,
 ) {
     val ultra = LocalUltraExpressive.current
+    val appear = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(index * 45L)
+        appear.animateTo(1f, spatial)
+    }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val spin by animateFloatAsState(
@@ -366,12 +425,25 @@ internal fun CategoryRow(
         GroupPosition.Last -> RoundedCornerShape(6.dp, 6.dp, 24.dp, 24.dp)
         GroupPosition.Single -> RoundedCornerShape(24.dp)
     }
+    val innerCorner by animateDpAsState(if (pressed) 20.dp else 6.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "categoryCorner")
+    val pressedShape = when (position) {
+        GroupPosition.First -> RoundedCornerShape(24.dp, 24.dp, innerCorner, innerCorner)
+        GroupPosition.Middle -> RoundedCornerShape(innerCorner)
+        GroupPosition.Last -> RoundedCornerShape(innerCorner, innerCorner, 24.dp, 24.dp)
+        GroupPosition.Single -> containerShape
+    }
     Surface(
         onClick = onClick,
-        shape = containerShape,
+        shape = pressedShape,
         color = colors.surfaceContainer,
         interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            val v = appear.value
+            alpha = v.coerceIn(0f, 1f)
+            translationY = (1f - v) * 32.dp.toPx()
+            scaleX = 0.94f + 0.06f * v
+            scaleY = 0.94f + 0.06f * v
+        },
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(

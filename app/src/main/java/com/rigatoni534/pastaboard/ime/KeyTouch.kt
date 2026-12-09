@@ -66,6 +66,14 @@ val LocalKeyRegistry = staticCompositionLocalOf<KeyRegistry?> { null }
 private const val RepeatDelayMs = 400L
 private const val RepeatIntervalMs = 50L
 
+/** Caret swipe on the space bar: how far to drag before it starts, and the distance per letter. */
+private val SwipeStart = 14.dp
+private val SlowStep = 13.dp
+private val FastStep = 5.dp
+/** Finger speeds (per ms) between which the step shrinks from [SlowStep] to [FastStep]. */
+private val SlowSpeed = 0.15.dp
+private val FastSpeed = 1.2.dp
+
 /**
  * Touch handling for a whole key area:
  *  - special keys are hit-tested (gaps go to the nearest key);
@@ -97,7 +105,10 @@ fun rememberKeyTouchModifier(
                     var previewId = -1L
                     var done = false
                     var dragX = 0f
+                    var dragY = 0f
                     var swiped = false
+                    /** Smoothed finger speed along the key, in px per ms. */
+                    var speed = 0f
                 }
                 val active = HashMap<PointerId, Active>()
 
@@ -200,23 +211,36 @@ fun rememberKeyTouchModifier(
                                     active.remove(change.id)?.let { release(it, commit = true) }
                                 }
                                 change.pressed -> {
-                                    // Swipe along the space bar: one caret step per ~12dp.
+                                    // Swipe along the space bar to move the caret.
                                     val a = active[change.id] ?: continue
                                     val onSwipe = a.entry.onSwipe ?: continue
                                     if (a.done) continue
-                                    a.dragX += change.position.x - change.previousPosition.x
-                                    val step = 12.dp.toPx()
+                                    val dx = change.position.x - change.previousPosition.x
+                                    val dt = (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1L)
+                                    a.dragX += dx
+                                    a.dragY += change.position.y - change.previousPosition.y
+                                    a.speed = a.speed * 0.6f + abs(dx) / dt * 0.4f
+                                    if (!a.swiped) {
+                                        // A tap that wobbles a little is still a tap: start only after a
+                                        // clearly sideways drag.
+                                        if (abs(a.dragX) < SwipeStart.toPx() || abs(a.dragX) < abs(a.dragY) * 1.3f) continue
+                                        a.swiped = true
+                                        a.job?.cancel()
+                                        previews?.hide(a.previewId)
+                                        // Keep the part past the threshold so the caret doesn't jump.
+                                        a.dragX -= kotlin.math.sign(a.dragX) * SwipeStart.toPx()
+                                    }
+                                    // Slow drags move one letter at a time; quick flicks cover more ground.
+                                    val accel = ((a.speed - SlowSpeed.toPx()) / (FastSpeed.toPx() - SlowSpeed.toPx())).coerceIn(0f, 1f)
+                                    val step = SlowStep.toPx() + (FastStep.toPx() - SlowStep.toPx()) * accel
+                                    var moved = 0
                                     while (abs(a.dragX) >= step) {
                                         val dir = if (a.dragX > 0) 1 else -1
                                         a.dragX -= dir * step
-                                        if (!a.swiped) {
-                                            a.swiped = true
-                                            a.job?.cancel()
-                                            previews?.hide(a.previewId)
-                                        }
                                         onSwipe(dir)
-                                        haptics?.tap()
+                                        moved++
                                     }
+                                    if (moved > 0) haptics?.tick()
                                     change.consume()
                                 }
                             }

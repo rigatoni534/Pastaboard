@@ -98,6 +98,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         haptics = KeyHaptics(this)
         TouchModel.init(this)
+        com.rigatoni534.pastaboard.ime.emoji.EmojiFont.init(this)
         stats = TypingStats(this)
         clipboard = ClipboardStore(this).also { it.start() }
         assist = TypingAssist(this, lifecycleScope) { currentInputConnection }
@@ -252,6 +253,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         trainerField = info?.privateImeOptions?.contains(TrainerSession.FieldMarker) == true
         assist.settings = settings
         assist.inputType = info?.inputType ?: 0
+        // Search boxes and address bars don't want a "?" added when you press enter.
+        assist.questionOnEnter = enterAction != EditorInfo.IME_ACTION_SEARCH && enterAction != EditorInfo.IME_ACTION_GO
         assist.correctionAllowed = allowsCorrection(info) && !trainerField
         assist.learningAllowed = !sensitive
         assist.reset()
@@ -555,11 +558,17 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 val maxPos = maxOf(selStart, selEnd) + after
                 if (key.select) {
                     // Caps lock + swipe: keep the anchor, move the other end.
-                    ic.setSelection(selStart, (selEnd + key.steps).coerceIn(0, maxPos))
+                    val end = (selEnd + key.steps).coerceIn(0, maxPos)
+                    ic.setSelection(selStart, end)
+                    selEnd = end
                 } else {
                     val base = if (key.steps < 0) minOf(selStart, selEnd) else maxOf(selStart, selEnd)
                     val pos = (base + key.steps).coerceIn(0, maxPos)
                     ic.setSelection(pos, pos)
+                    // The app reports the new selection a moment later; a quick swipe sends steps
+                    // faster than that, so count from where we just put the caret.
+                    selStart = pos
+                    selEnd = pos
                 }
             }
             Key.Enter -> {
