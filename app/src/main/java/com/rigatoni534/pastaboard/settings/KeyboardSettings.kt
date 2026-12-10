@@ -135,6 +135,10 @@ data class KeyboardSettings(
     val backgroundPreset: String = "",
     /** How each Expressive background is tuned (see [com.rigatoni534.pastaboard.home.ExpressiveConfig]); "" = all default. */
     val expressive: String = "",
+    /** Extras: snow falls over the app (only in season, Dec 1 – Feb 1). */
+    val snowfall: Boolean = false,
+    /** Extras: snow piles up at the bottom of the screen. */
+    val snowPile: Boolean = true,
     /** How much the background image is darkened / lightened toward the theme (0..1). */
     val backgroundDim: Float = 0.35f,
     /** Key opacity over a background image (0.3..1). */
@@ -227,6 +231,8 @@ object SettingsRepository {
     private val BG_PRESET = stringPreferencesKey("background_preset")
     private val BG_DIM = floatPreferencesKey("background_dim")
     private val EXPRESSIVE = stringPreferencesKey("expressive_config")
+    private val SNOWFALL = booleanPreferencesKey("snowfall")
+    private val SNOW_PILE = booleanPreferencesKey("snow_pile")
     private val KEY_OPACITY = floatPreferencesKey("key_opacity")
     private val BG_ZOOM = floatPreferencesKey("background_zoom")
     private val BG_X = floatPreferencesKey("background_x")
@@ -283,6 +289,8 @@ object SettingsRepository {
             backgroundImage = p[BG_IMAGE] ?: d.backgroundImage,
             backgroundPreset = p[BG_PRESET] ?: d.backgroundPreset,
             expressive = p[EXPRESSIVE] ?: d.expressive,
+            snowfall = p[SNOWFALL] ?: d.snowfall,
+            snowPile = p[SNOW_PILE] ?: d.snowPile,
             backgroundDim = p[BG_DIM] ?: d.backgroundDim,
             keyOpacity = p[KEY_OPACITY] ?: d.keyOpacity,
             backgroundZoom = p[BG_ZOOM] ?: d.backgroundZoom,
@@ -348,6 +356,8 @@ object SettingsRepository {
             p[BG_IMAGE] = new.backgroundImage
             p[BG_PRESET] = new.backgroundPreset
             p[EXPRESSIVE] = new.expressive
+            p[SNOWFALL] = new.snowfall
+            p[SNOW_PILE] = new.snowPile
             p[BG_DIM] = new.backgroundDim
             p[KEY_OPACITY] = new.keyOpacity
             p[BG_ZOOM] = new.backgroundZoom

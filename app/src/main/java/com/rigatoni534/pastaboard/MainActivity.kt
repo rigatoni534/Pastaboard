@@ -207,6 +207,8 @@ class MainActivity : ComponentActivity() {
     private fun MainTabs(settings: KeyboardSettings, change: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
         var tab by rememberSaveable { mutableStateOf(Tab.Home) }
         var showTour by rememberSaveable { mutableStateOf(false) }
+        // Full-screen pages over the tabs: "stats", "extras" or "wrapped:<year>".
+        var page by rememberSaveable { mutableStateOf<String?>(null) }
         val status = rememberImeStatus()
         // Every time the app opens (or comes back to the front), look for a newer release.
         LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }
@@ -294,6 +296,8 @@ class MainActivity : ComponentActivity() {
                             onSetup = { change { it.copy(onboarded = false) } },
                             onOpenTrainer = { tab = Tab.Train },
                             onOpenModules = { tab = Tab.Modules },
+                            onOpenStats = { page = "stats" },
+                            onOpenWrapped = { page = "wrapped:" + java.time.LocalDate.now().year },
                         )
                         Tab.Settings -> SettingsScreen(
                             settings = settings,
@@ -305,12 +309,68 @@ class MainActivity : ComponentActivity() {
                         Tab.More -> MoreScreen(
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
+                            onOpenExtras = { page = "extras" },
                         )
                     }
             }
         }
+        val pageMotion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                (fadeIn(pageMotion.defaultEffectsSpec()) + scaleIn(pageMotion.defaultSpatialSpec(), initialScale = 0.94f))
+                    .togetherWith(fadeOut(pageMotion.fastEffectsSpec()) + scaleOut(pageMotion.fastSpatialSpec(), targetScale = 0.97f))
+            },
+            label = "page",
+        ) { p ->
+            when {
+                p == null -> Unit
+                p == "stats" -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                    com.rigatoni534.pastaboard.stats.StatsScreen(onBack = { page = null }, onOpenWrapped = { y -> page = "wrapped:$y" })
+                }
+                p == "extras" -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                    com.rigatoni534.pastaboard.extras.ExtrasScreen(settings, change, onBack = { page = null })
+                }
+                p.startsWith("wrapped:") -> com.rigatoni534.pastaboard.stats.WrappedScreen(
+                    year = p.substringAfter(':').toIntOrNull() ?: java.time.LocalDate.now().year,
+                    onClose = { page = null },
+                )
+            }
+        }
+        WrappedOffer(settings.statsEnabled) { page = "wrapped:" + java.time.LocalDate.now().year }
+        if (settings.snowfall && com.rigatoni534.pastaboard.extras.snowSeason()) {
+            com.rigatoni534.pastaboard.extras.SnowfallOverlay(settings.snowPile)
+        }
         UpdatePopup()
         }
+    }
+
+    /** On Christmas (or the first time the app opens after it), offer this year's Wrapped once. */
+    @Composable
+    private fun WrappedOffer(statsOn: Boolean, onOpen: () -> Unit) {
+        val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
+        val year = java.time.LocalDate.now().year
+        var show by remember {
+            mutableStateOf(statsOn && com.rigatoni534.pastaboard.stats.wrappedOpen() && prefs.getInt("wrapped_offered", 0) != year)
+        }
+        if (!show) return
+        fun done() {
+            prefs.edit().putInt("wrapped_offered", year).apply()
+            show = false
+        }
+        AlertDialog(
+            onDismissRequest = ::done,
+            icon = { Icon(painterResource(R.drawable.ms_redeem), null) },
+            title = { Text("Merry Christmas! 🎄") },
+            text = { Text("Your Pastaboard Wrapped $year is ready: your whole year of typing, with a few fun facts.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    done()
+                    onOpen()
+                }) { Text("Unwrap it") }
+            },
+            dismissButton = { TextButton(onClick = ::done) { Text("Later") } },
+        )
     }
 
     /** Set when setup finishes, so the tour is offered once. */

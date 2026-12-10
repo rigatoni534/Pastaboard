@@ -112,6 +112,18 @@ class TypingStats(context: Context) : TouchObserver {
             return StatsSnapshot(p.getLong(WORDS, 0), p.getLong(LETTERS, 0), p.getLong(MILLIS, 0), days)
         }
 
+        /** Every day that has any typing, by date. Built from the per-day counts. */
+        fun history(context: Context): Map<LocalDate, DayStats> {
+            val acc = HashMap<LocalDate, LongArray>()
+            for ((key, value) in prefs(context).all) {
+                if (!key.startsWith("d:") || key.length < 5 || value !is Long) continue
+                val date = runCatching { LocalDate.parse(key.substring(2, key.length - 2)) }.getOrNull() ?: continue
+                val slot = when (key.last()) { 'w' -> 0; 'l' -> 1; 'm' -> 2; else -> continue }
+                acc.getOrPut(date) { LongArray(3) }[slot] += value
+            }
+            return acc.mapValues { (d, v) -> DayStats(d, v[0], v[1], v[2]) }
+        }
+
         fun reset(context: Context) {
             prefs(context).edit().clear().apply()
         }
@@ -130,4 +142,18 @@ fun rememberTypingStats(): StatsSnapshot {
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     return snapshot
+}
+
+/** Every typed day, kept current while the screen is open. */
+@Composable
+fun rememberStatsHistory(): Map<LocalDate, DayStats> {
+    val context = LocalContext.current
+    var history by remember { mutableStateOf(TypingStats.history(context)) }
+    DisposableEffect(context) {
+        val prefs = context.applicationContext.getSharedPreferences("typing_stats", Context.MODE_PRIVATE)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> history = TypingStats.history(context) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return history
 }

@@ -116,6 +116,8 @@ fun HomeScreen(
     onSetup: () -> Unit,
     onOpenTrainer: () -> Unit,
     onOpenModules: () -> Unit,
+    onOpenStats: () -> Unit = {},
+    onOpenWrapped: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -143,10 +145,24 @@ fun HomeScreen(
                     item { Box(Modifier.springIn(entrance, 0)) { SetupBanner(status, onSetup) } }
                 }
 
-                item { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Your typing") } }
+                if (settings.statsEnabled && com.rigatoni534.pastaboard.stats.wrappedOpen()) {
+                    item { Box(Modifier.springIn(entrance, 0)) { WrappedBanner(onOpenWrapped) } }
+                }
+                item { Box(Modifier.springIn(entrance, 1)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Your typing") }
+                        if (settings.statsEnabled) {
+                            TextButton(onClick = onOpenStats, modifier = Modifier.offset(y = 2.dp)) {
+                                Text("All stats")
+                                Spacer(Modifier.width(6.dp))
+                                Icon(painterResource(R.drawable.ms_arrow_forward), null, Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                } }
                 item { Box(Modifier.springIn(entrance, 2)) {
                     if (settings.statsEnabled) {
-                        StatsCard()
+                        StatsCard(onOpenStats)
                     } else {
                         Group(position = GroupPosition.Single, onClick = { onChange { it.copy(statsEnabled = true) } }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,6 +229,30 @@ fun HomeScreen(
     }
 }
 
+/** From Christmas to New Year's Eve: this year's Wrapped is ready. */
+@Composable
+private fun WrappedBanner(onOpen: () -> Unit) {
+    val year = java.time.LocalDate.now().year
+    Surface(
+        onClick = onOpen,
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF14664A),
+        contentColor = Color.White,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(MaterialShapes.Cookie12Sided.toShape()).background(Color(0xFFB3263A)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ms_redeem), null, tint = Color.White)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Merry Christmas! 🎄", style = MaterialTheme.typography.titleMediumEmphasized)
+                Text("Your Pastaboard Wrapped $year is ready. Tap to unwrap.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun SetupBanner(status: ImeStatus, onSetup: () -> Unit) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -229,7 +269,7 @@ private fun SetupBanner(status: ImeStatus, onSetup: () -> Unit) {
 }
 
 @Composable
-private fun StatsCard() {
+private fun StatsCard(onOpenStats: () -> Unit) {
     val stats = rememberTypingStats()
     val context = LocalContext.current
     val today = stats.today
@@ -241,7 +281,7 @@ private fun StatsCard() {
             StatTile(today?.typingMillis ?: 0, ::formatDuration, "typing today", R.drawable.ms_timer_fill, MaterialShapes.SoftBurst.toShape(), 2, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        WeekChart(stats)
+        WeekChart(stats, onOpenStats)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "All time: ${nf.format(stats.words)} words · ${formatDuration(stats.typingMillis)}",
@@ -256,13 +296,22 @@ private fun StatsCard() {
 
 /** Words per day for the last week, today highlighted. */
 @Composable
-private fun WeekChart(stats: StatsSnapshot) {
+private fun WeekChart(stats: StatsSnapshot, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val maxWords = (stats.days.maxOfOrNull { it.words } ?: 0L).coerceAtLeast(1L)
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text("Words this week", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Words this week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                // The way into the full stats: all time, any year, month, week or day.
+                Box(
+                    Modifier.size(32.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(colors.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ms_arrow_forward), "All stats", tint = colors.onPrimaryContainer, modifier = Modifier.size(18.dp))
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 stats.days.forEachIndexed { i, day -> DayBar(day, maxWords, isToday = i == stats.days.lastIndex, index = i, Modifier.weight(1f)) }
             }

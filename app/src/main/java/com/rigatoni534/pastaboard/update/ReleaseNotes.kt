@@ -5,6 +5,15 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v9",
+        "Let it snow",
+        listOf(
+            "All stats: tap the arrow on Home to see words, characters and typing time for all time, any year, month, week or day, with charts and details",
+            "Pastaboard Wrapped: on December 25, unwrap your whole year of typing with fun facts. Merry Christmas!",
+            "New Extras page in More, with Snowfall (December 1 to February 1): snow that follows your phone's tilt and piles up",
+        ),
+    ),
+    ReleaseNote(
         "v8",
         "Expressives",
         listOf(

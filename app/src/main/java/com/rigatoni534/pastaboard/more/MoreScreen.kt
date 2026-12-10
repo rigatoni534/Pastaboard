@@ -87,7 +87,7 @@ private val Credits = listOf(
 
 /** More: about the project, feedback, and switching keyboards. */
 @Composable
-fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
+fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () -> Unit = {}) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showCredits by rememberSaveable { mutableStateOf(false) }
@@ -192,6 +192,18 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit) {
                 if (showNotes) WhatsNewDialog(note) { showNotes = false }
             } }
 
+            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Extras") } }
+            item { Box(Modifier.springIn(entrance, 7)) {
+                Group(position = GroupPosition.Single, onClick = onOpenExtras) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SettingTitle(R.drawable.ms_auto_awesome, "Extras")
+                            SettingSubtitle(if (com.rigatoni534.pastaboard.extras.snowSeason()) "Just-for-fun things. It's snowing season ❄️" else "Just-for-fun things")
+                        }
+                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                }
+            } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Help") } }
             item { Box(Modifier.springIn(entrance, 8)) {
                 Group(position = GroupPosition.Single, onClick = onOpenTour) {
