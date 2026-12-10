@@ -1,7 +1,7 @@
 {
-  "version": "v14",
-  "name": "Pastaboard Experimental v14",
-  "notes": "- Liquid glass no longer crashes the app.\n- Glass keys lose the bright outline.\n- The bottom bar's glass has rounded top corners.",
+  "version": "v15",
+  "name": "Pastaboard Experimental v15",
+  "notes": "- Floating glass tab bar with a sliding glass pill, like iOS 26.\n- Normal background, no outlines on the glass.\n- Glass toolbar and tools on the keyboard.\n- Liquid glass settings: app/keyboard, clarity, blur, refraction, rainbow edges.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
