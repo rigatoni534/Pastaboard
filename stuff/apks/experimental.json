@@ -1,7 +1,7 @@
 {
-  "version": "v13",
-  "name": "Pastaboard Experimental v13",
-  "notes": "- Liquid glass (More → Extras): the app and keyboard turn to glass that bends the colors behind it.\n- Superstorm: 8× the snow of a Blizzard.\n- Kept snow builds up anywhere and slides with gravity as you turn your phone.\n- Bottom bar icons look drawn into the snow once it covers them.",
+  "version": "v14",
+  "name": "Pastaboard Experimental v14",
+  "notes": "- Liquid glass no longer crashes the app.\n- Glass keys lose the bright outline.\n- The bottom bar's glass has rounded top corners.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
