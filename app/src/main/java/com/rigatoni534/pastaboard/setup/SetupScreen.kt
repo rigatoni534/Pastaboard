@@ -180,19 +180,21 @@ fun SetupScreen(
             label = "setupWelcome",
         ) { welcome ->
             if (welcome) WelcomePage(onStart = start, onSkip = onFinish)
-            else StepPage(
-                step = step,
-                settings = settings,
-                onChange = onChange,
-                onBack = { step = if (step <= 3) 0 else 3 },
-                onNext = when (step) {
-                    1 -> onOpenKeyboardSettings
-                    2 -> onShowPicker
-                    3 -> ({ step = 4 })
-                    else -> onFinish
-                },
-                onSkip = onFinish,
-            )
+            else com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { step = if (step <= 3) 0 else 3 }) {
+                StepPage(
+                    step = step,
+                    settings = settings,
+                    onChange = onChange,
+                    onBack = { step = if (step <= 3) 0 else 3 },
+                    onNext = when (step) {
+                        1 -> onOpenKeyboardSettings
+                        2 -> onShowPicker
+                        3 -> ({ step = 4 })
+                        else -> onFinish
+                    },
+                    onSkip = onFinish,
+                )
+            }
         }
     }
 }

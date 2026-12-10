@@ -127,3 +127,65 @@ fun <T> PredictiveBackHost(
         }
     }
 }
+
+/**
+ * A full-screen page that follows the predictive back gesture: while you swipe back it shrinks and
+ * slides away from the edge (showing what's underneath), and letting go finishes with [onBack].
+ * A plain back press slides it away too.
+ */
+@Composable
+fun PredictiveBackPage(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    var progress by remember { mutableFloatStateOf(0f) }
+    var fromLeft by remember { mutableStateOf(true) }
+    val exit = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val latestOnBack by rememberUpdatedState(onBack)
+
+    PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { e ->
+                progress = e.progress
+                fromLeft = e.swipeEdge == BackEventCompat.EDGE_LEFT
+            }
+            exit.animateTo(1f, tween(170, easing = FastOutLinearInEasing))
+            latestOnBack()
+            // If this page is still around afterwards (back only changed what's on it), bring it back.
+            scope.launch {
+                kotlinx.coroutines.delay(450)
+                progress = 0f
+                exit.snapTo(0f)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Swiped back the other way: put the page back.
+            progress = 0f
+            scope.launch { exit.snapTo(0f) }
+            throw e
+        }
+    }
+
+    val surface = MaterialTheme.colorScheme.surface
+    Box(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = progress
+                val e = exit.value
+                if (p == 0f && e == 0f) return@graphicsLayer
+                val s = 1f - 0.12f * p - 0.06f * e
+                scaleX = s
+                scaleY = s
+                val dir = if (fromLeft) 1f else -1f
+                translationX = dir * (size.width * 0.05f * p + size.width * 0.6f * e)
+                alpha = 1f - e
+                shape = RoundedCornerShape((32 * maxOf(p, e)).dp)
+                clip = true
+                shadowElevation = 16.dp.toPx() * p
+            }
+            .background(surface),
+    ) { content() }
+}

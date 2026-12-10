@@ -2,6 +2,7 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import com.rigatoni534.pastaboard.ui.smartTap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.material3.ripple
@@ -165,7 +166,7 @@ internal fun Group(
                 scaleY = scale
             }
             .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(interactionSource = interaction, indication = ripple(), onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.smartTap().clickable(interactionSource = interaction, indication = ripple(), onClick = onClick) else Modifier),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), content = content)
     }
@@ -437,7 +438,7 @@ internal fun CategoryRow(
         shape = pressedShape,
         color = colors.surfaceContainer,
         interactionSource = interaction,
-        modifier = Modifier.fillMaxWidth().graphicsLayer {
+        modifier = Modifier.fillMaxWidth().smartTap().graphicsLayer {
             val v = appear.value
             alpha = v.coerceIn(0f, 1f)
             translationY = (1f - v) * 32.dp.toPx()

@@ -176,7 +176,7 @@ fun ModulesScreen() {
         label = "modulesPage",
         transitionSpec = {
             val forward = targetState != null
-            (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+            with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(forward) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
         },
     ) { id ->
@@ -193,7 +193,10 @@ fun ModulesScreen() {
                 onInfo = { infoFor = it },
                 onInstall = { row -> install(row.remote ?: row.manifest) },
                 onUpdateAll = { rows.filter { it.updateAvailable }.forEach { r -> r.remote?.let { doInstall(it, null) } } },
-                onSettings = { settingsFor = it },
+                onSettings = {
+                    com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                    settingsFor = it
+                },
             )
         }
     }

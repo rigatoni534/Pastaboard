@@ -113,7 +113,6 @@ private val Pages = listOf(
 /** A swipeable tour of the keyboard's unusual features, offered after setup and from More. */
 @Composable
 fun TourScreen(onDone: () -> Unit) {
-    BackHandler(onBack = onDone)
     val pager = rememberPagerState { Pages.size }
     val scope = rememberCoroutineScope()
     val spin by rememberInfiniteTransition(label = "tourSpin").animateFloat(

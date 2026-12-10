@@ -216,12 +216,15 @@ fun SettingsScreen(
         label = "settingsPage",
         transitionSpec = {
             val forward = targetState != null
-            (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+            with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(forward) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
         },
     ) { p ->
         if (p == null) {
-            SettingsHome(settings, onChange) { pageName = it.name }
+            SettingsHome(settings, onChange) {
+                com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                pageName = it.name
+            }
         } else {
             SettingsPageScaffold(p.title, Modifier, onBack = { pageName = null }) {
                 when (p) {
@@ -492,6 +495,13 @@ private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((Keybo
         SwitchRow(GroupPosition.First, R.drawable.ms_dialpad, "Number row", "Always show 1–0 above the letters",
             settings.numberRow) { v -> onChange { it.copy(numberRow = v) } }
     }
+    if (settings.numberRow) {
+        item {
+            SwitchRow(GroupPosition.Middle, R.drawable.ms_emoji_symbols, "Extra symbol row",
+                "Symbol pages get one more row of symbols, so their keys are the same size as the letters",
+                settings.symbolRow) { v -> onChange { it.copy(symbolRow = v) } }
+        }
+    }
     item {
         val height = rememberSliderState(value = settings.heightScale, steps = 13, trackRange = MinHeightScale..MaxHeightScale)
         Group(position = GroupPosition.Middle) {
@@ -684,6 +694,12 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
             modifier = Modifier.padding(start = 8.dp, top = 8.dp),
         )
     }
+    item { SectionHeader("Voice typing") }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_mic, "Voice in the toolbar",
+            "Voice typing stays up in the toolbar so you can still see and use the keys",
+            settings.voiceCompact) { v -> onChange { it.copy(voiceCompact = v) } }
+    }
     item { SectionHeader("Tools") }
     item {
         Group(position = GroupPosition.First) {
@@ -811,6 +827,12 @@ private fun formatMinutes(m: Int): String = when {
 private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     item { SectionHeader("Just for fun") }
     item { UltraCard(settings, onChange) }
+    item { Spacer(Modifier.height(8.dp)) }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Smart Expressive",
+            "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
+            settings.smartExpressive) { v -> onChange { it.copy(smartExpressive = v) } }
+    }
     item { SectionHeader("Downloads") }
     item { Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) } }
     item {
@@ -1302,7 +1324,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
             LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
             LocalKeyAppearance provides KeyAppearance(
                 settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong(),
-                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction,
+                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction, symbolRow = settings.symbolRow,
             ),
         ) {
             Column {

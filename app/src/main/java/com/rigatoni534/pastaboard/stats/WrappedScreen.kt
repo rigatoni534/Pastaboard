@@ -126,7 +126,6 @@ private fun slidesFor(w: WrappedStats): List<Slide> {
 /** Your year in typing, as a story you tap through. Says Merry Christmas. */
 @Composable
 fun WrappedScreen(year: Int, onClose: () -> Unit) {
-    BackHandler(onBack = onClose)
     val context = LocalContext.current
     val history = rememberStatsHistory()
     val stats = remember(history, year) { WrappedStats.of(history, year) }

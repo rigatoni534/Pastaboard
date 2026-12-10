@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -58,7 +59,15 @@ fun snowSeason(d: LocalDate = LocalDate.now()): Boolean =
  * shake it and the snow flies everywhere.
  */
 private class Snow(private val dp: Float) {
-    val n = 150
+    val n = 300
+    /** How many flakes are falling (the snowfall rate). */
+    var active = 150
+    /** Fall speed multiplier. */
+    var speed = 1f
+    /** Snow on the ground stays: tilting still slides it around, but nothing removes it. */
+    var stick = false
+    /** A saved pile (heights in dp), put back once we know the width. */
+    var pendingRestore: FloatArray? = null
     val x = FloatArray(n)
     val y = FloatArray(n)
     val vx = FloatArray(n)
@@ -103,6 +112,12 @@ private class Snow(private val dp: Float) {
             bump = FloatArray(cols)
             bumpV = FloatArray(cols)
         }
+        pendingRestore?.let { saved ->
+            if (saved.isNotEmpty()) for (c in 0 until cols) {
+                pile[c] = min(maxPile, saved[(c.toLong() * saved.size / cols).toInt().coerceIn(0, saved.lastIndex)] * dp)
+            }
+            pendingRestore = null
+        }
         if (first) for (i in 0 until n) {
             x[i] = Random.nextFloat() * w
             y[i] = Random.nextFloat() * h
@@ -126,7 +141,7 @@ private class Snow(private val dp: Float) {
 
     /** Throws a flake off the pile at column [c] (with a kick of [speed] against gravity). */
     private fun launch(c: Int, speed: Float) {
-        val i = Random.nextInt(n)
+        val i = Random.nextInt(active)
         x[i] = (c + Random.nextFloat()) * colW
         y[i] = h - pile[c] - r[i]
         val a = (Random.nextFloat() - 0.5f) * 1.6f
@@ -149,12 +164,12 @@ private class Snow(private val dp: Float) {
 
         if (shake > 0f) {
             // Shaken: everything on the ground flies up, and the air gets stirred.
-            for (c in 0 until cols) {
+            if (!stick) for (c in 0 until cols) {
                 var k = (pile[c] / (2f * dp)).toInt().coerceAtMost(3)
                 while (k-- > 0) launch(c, 420f * dp * shake)
                 pile[c] *= 0.15f
             }
-            for (i in 0 until n) {
+            for (i in 0 until active) {
                 vx[i] += (Random.nextFloat() - 0.5f) * 500f * dp * shake
                 vy[i] += (Random.nextFloat() - 0.5f) * 500f * dp * shake
                 squishV[i] += (Random.nextFloat() - 0.3f) * 40f * shake
@@ -164,9 +179,9 @@ private class Snow(private val dp: Float) {
             shake = 0f
         }
 
-        for (i in 0 until n) {
-            val fall = (26f + r[i] / dp * 13f) * dp
-            phase[i] += dt * sway[i]
+        for (i in 0 until active) {
+            val fall = (26f + r[i] / dp * 13f) * dp * speed
+            phase[i] += dt * sway[i] * (0.5f + speed * 0.5f)
             val s = sin(phase[i]) * 16f * dp
             val tx = ex * fall + px * s
             val ty = ey * fall + py * s
@@ -221,19 +236,20 @@ private class Snow(private val dp: Float) {
                 val d = pile[c] - pile[c + 1]
                 val right = slope - bias
                 val left = slope + bias
+                // Only as much as there's room for, so sliding never loses snow.
                 if (d > right) {
-                    val move = min(pile[c], (d - right) * 0.25f)
+                    val move = minOf(pile[c], (d - right) * 0.25f, maxPile - pile[c + 1]).coerceAtLeast(0f)
                     pile[c] -= move
-                    pile[c + 1] = min(maxPile, pile[c + 1] + move)
+                    pile[c + 1] += move
                 } else if (-d > left) {
-                    val move = min(pile[c + 1], (-d - left) * 0.25f)
+                    val move = minOf(pile[c + 1], (-d - left) * 0.25f, maxPile - pile[c]).coerceAtLeast(0f)
                     pile[c + 1] -= move
-                    pile[c] = min(maxPile, pile[c] + move)
+                    pile[c] += move
                 }
             }
         }
         // Upside down: it all falls off, a bit at a time.
-        if (gy < -0.25f) {
+        if (gy < -0.25f && !stick) {
             for (c in 0 until cols) {
                 if (pile[c] <= 0f) continue
                 val shed = min(pile[c], max(0.4f * dp, pile[c] * dt * 2f))
@@ -246,6 +262,25 @@ private class Snow(private val dp: Float) {
             }
         }
     }
+
+    fun clear() {
+        pile.fill(0f)
+        bump.fill(0f)
+        bumpV.fill(0f)
+    }
+
+    /** The pile's heights in dp, for saving. */
+    fun saved(): String = pile.joinToString(",") { "%.1f".format(java.util.Locale.ROOT, it / dp) }
+}
+
+/** Clear snow buttons bump this; every snowfall sweeps its pile away. */
+object SnowBus {
+    var clears by mutableIntStateOf(0)
+
+    fun clearAll(context: android.content.Context) {
+        context.getSharedPreferences("snowfall", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+        clears++
+    }
 }
 
 /** Expressive flakes: soft Material shapes instead of dots. */
@@ -257,11 +292,37 @@ private val FlakeShapeCount = FlakeShapes.size
 
 /** Snow over the whole app. Doesn't catch touches; pauses when the app isn't on screen. */
 @Composable
-fun SnowfallOverlay(pileUp: Boolean, modifier: Modifier = Modifier) {
+fun SnowfallOverlay(
+    pileUp: Boolean,
+    modifier: Modifier = Modifier,
+    /** Fall speed multiplier. */
+    speed: Float = 1f,
+    /** How much snow falls (1 = normal). */
+    rate: Float = 1f,
+    /** Keep the pile between app opens. */
+    keep: Boolean = false,
+    /** Nothing removes the pile (shaking, turning over); it still slides when you tilt. */
+    stick: Boolean = false,
+    /** Which pile this is, for saving ("app" or "keyboard"). */
+    saveKey: String = "app",
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val dp = LocalDensity.current.density
-    val snow = remember { Snow(dp) }
+    val prefs = remember { context.getSharedPreferences("snowfall", android.content.Context.MODE_PRIVATE) }
+    val snow = remember {
+        Snow(dp).apply {
+            if (keep) pendingRestore = prefs.getString("pile_$saveKey", null)
+                ?.split(',')?.mapNotNull { it.toFloatOrNull() }?.toFloatArray()
+        }
+    }
+    snow.speed = speed
+    snow.active = (150 * rate).toInt().coerceIn(10, snow.n)
+    snow.stick = stick
+    val keepNow by rememberUpdatedState(keep)
+    // Clear snow from Extras sweeps this pile away too.
+    val clearsAtStart = remember { SnowBus.clears }
+    LaunchedEffect(SnowBus.clears) { if (SnowBus.clears != clearsAtStart) snow.clear() }
     var frame by remember { mutableLongStateOf(0L) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val state by lifecycle.currentStateFlow.collectAsState()
@@ -297,7 +358,14 @@ fun SnowfallOverlay(pileUp: Boolean, modifier: Modifier = Modifier) {
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         if (running && accel != null) sm.registerListener(listener, accel, SensorManager.SENSOR_DELAY_GAME)
-        onDispose { sm?.unregisterListener(listener) }
+        onDispose {
+            sm?.unregisterListener(listener)
+            // Leaving: save the pile for next time (or forget it).
+            if (running) {
+                if (keepNow && snow.pile.isNotEmpty()) prefs.edit().putString("pile_$saveKey", snow.saved()).apply()
+                else prefs.edit().remove("pile_$saveKey").apply()
+            }
+        }
     }
 
     LaunchedEffect(running) {
@@ -331,7 +399,7 @@ fun SnowfallOverlay(pileUp: Boolean, modifier: Modifier = Modifier) {
     }
     Canvas(modifier.fillMaxSize().onSizeChanged { snow.resize(it.width.toFloat(), it.height.toFloat()) }) {
         if (frame < 0L) return@Canvas // reading it redraws every frame
-        for (i in 0 until snow.n) {
+        for (i in 0 until snow.active) {
             val r = snow.r[i]
             val vx = snow.vx[i]
             val vy = snow.vy[i]

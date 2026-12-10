@@ -31,6 +31,9 @@ object Translation {
     fun displayName(code: String): String =
         Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).replaceFirstChar { it.titlecase() }
 
+    /** Two-letter tag for tight spots, like "EN". */
+    fun shortName(code: String): String = code.substringBefore('-').uppercase()
+
     suspend fun isDownloaded(code: String): Boolean {
         val models = RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel::class.java).await()
         return models.any { it.language == code }

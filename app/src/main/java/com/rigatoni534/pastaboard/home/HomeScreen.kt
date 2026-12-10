@@ -67,6 +67,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.ui.smartTap
 import com.rigatoni534.pastaboard.modules.ModuleStore
 import com.rigatoni534.pastaboard.settings.ExpressiveSwitch
 import com.rigatoni534.pastaboard.settings.Group
@@ -152,7 +153,7 @@ fun HomeScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                         Box(Modifier.weight(1f)) { SectionHeader("Your typing") }
                         if (settings.statsEnabled) {
-                            TextButton(onClick = onOpenStats, modifier = Modifier.offset(y = 2.dp)) {
+                            TextButton(onClick = onOpenStats, modifier = Modifier.offset(y = 2.dp).smartTap()) {
                                 Text("All stats")
                                 Spacer(Modifier.width(6.dp))
                                 Icon(painterResource(R.drawable.ms_arrow_forward), null, Modifier.size(18.dp))
@@ -238,7 +239,7 @@ private fun WrappedBanner(onOpen: () -> Unit) {
         shape = RoundedCornerShape(28.dp),
         color = Color(0xFF14664A),
         contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).smartTap(Color(0xFF14664A)),
     ) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).clip(MaterialShapes.Cookie12Sided.toShape()).background(Color(0xFFB3263A)), contentAlignment = Alignment.Center) {
@@ -299,7 +300,7 @@ private fun StatsCard(onOpenStats: () -> Unit) {
 private fun WeekChart(stats: StatsSnapshot, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val maxWords = (stats.days.maxOfOrNull { it.words } ?: 0L).coerceAtLeast(1L)
-    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth().smartTap(colors.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Words this week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))

@@ -5,6 +5,19 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v11",
+        "Smarter everything",
+        listOf(
+            "Smart Expressive (Settings → Extras): whatever you tap swells up and melts into the page it opens, and back shrinks it home",
+            "Autopunctuation learns: delete a comma it added and it tries another mark next time. Keep deleting and it just uses what you type",
+            "Snowfall settings in Extras: snow on the keyboard, keep the pile between visits, make it stay put, a Clear snow button, and sliders for speed and amount",
+            "Voice typing is steadier, with far fewer error messages, smarter punctuation and capitals, and it can live in the toolbar (Settings → Toolbar)",
+            "Translate stays the size of the toolbar and types the translation as you go",
+            "Extra symbol row: with the number row on, symbol pages get another row of symbols so the keys match the letters",
+            "Predictive back works everywhere now",
+        ),
+    ),
+    ReleaseNote(
         "v10",
         "Backups and emoji search",
         listOf(

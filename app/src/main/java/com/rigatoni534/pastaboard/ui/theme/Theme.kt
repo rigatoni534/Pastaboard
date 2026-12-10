@@ -79,6 +79,7 @@ fun PastaboardTheme(
     }
 
     val ultra = settings.ultraExpressive || settings.ultraMax
+    com.rigatoni534.pastaboard.ui.SmartMotion.enabled = settings.smartExpressive
     CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides settings.ultraMax) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

@@ -107,7 +107,6 @@ private fun Metric.format(v: Long) = if (this == Metric.Time) duration(v) else f
  */
 @Composable
 fun StatsScreen(onBack: () -> Unit, onOpenWrapped: (Int) -> Unit) {
-    BackHandler(onBack = onBack)
     val history = rememberStatsHistory()
     val today = LocalDate.now()
     var range by rememberSaveable { mutableStateOf(StatsRange.Week) }

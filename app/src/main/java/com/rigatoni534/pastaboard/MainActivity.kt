@@ -7,6 +7,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
+import com.rigatoni534.pastaboard.ui.smartRoot
+import com.rigatoni534.pastaboard.ui.smartTap
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -214,7 +216,9 @@ class MainActivity : ComponentActivity() {
         LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }
 
         if (showTour) {
-            TourScreen(onDone = { showTour = false })
+            com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { showTour = false }) {
+                TourScreen(onDone = { showTour = false })
+            }
             return
         }
         if (offerTour) {
@@ -232,7 +236,7 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { TextButton(onClick = { offerTour = false }) { Text("Maybe later") } },
             )
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
                 ShortNavigationBar {
@@ -249,7 +253,11 @@ class MainActivity : ComponentActivity() {
                         }
                         ShortNavigationBarItem(
                             selected = selected,
-                            onClick = { tab = t },
+                            onClick = {
+                                if (t != tab) com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                                tab = t
+                            },
+                            modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
                             icon = {
                                 Icon(
                                     painterResource(if (selected) t.iconFilled else t.icon),
@@ -279,7 +287,7 @@ class MainActivity : ComponentActivity() {
                 // toward the side it came from.
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
-                    (fadeIn(motion.defaultEffectsSpec()) +
+                    with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(true) } ?: (fadeIn(motion.defaultEffectsSpec()) +
                         scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f) +
                         slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (forward) w / 14 else -w / 14 })
                         .togetherWith(
@@ -294,10 +302,10 @@ class MainActivity : ComponentActivity() {
                             status = status,
                             onChange = change,
                             onSetup = { change { it.copy(onboarded = false) } },
-                            onOpenTrainer = { tab = Tab.Train },
-                            onOpenModules = { tab = Tab.Modules },
-                            onOpenStats = { page = "stats" },
-                            onOpenWrapped = { page = "wrapped:" + java.time.LocalDate.now().year },
+                            onOpenTrainer = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); tab = Tab.Train },
+                            onOpenModules = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); tab = Tab.Modules },
+                            onOpenStats = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "stats" },
+                            onOpenWrapped = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "wrapped:" + java.time.LocalDate.now().year },
                         )
                         Tab.Settings -> SettingsScreen(
                             settings = settings,
@@ -309,7 +317,7 @@ class MainActivity : ComponentActivity() {
                         Tab.More -> MoreScreen(
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
-                            onOpenExtras = { page = "extras" },
+                            onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },
                         )
                     }
             }
@@ -318,29 +326,39 @@ class MainActivity : ComponentActivity() {
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                (fadeIn(pageMotion.defaultEffectsSpec()) + scaleIn(pageMotion.defaultSpatialSpec(), initialScale = 0.94f))
+                with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(targetState != null) } ?: (fadeIn(pageMotion.defaultEffectsSpec()) + scaleIn(pageMotion.defaultSpatialSpec(), initialScale = 0.94f))
                     .togetherWith(fadeOut(pageMotion.fastEffectsSpec()) + scaleOut(pageMotion.fastSpatialSpec(), targetScale = 0.97f))
             },
             label = "page",
         ) { p ->
             when {
                 p == null -> Unit
-                p == "stats" -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                // Each page follows the predictive back gesture, with the tabs showing underneath.
+                p == "stats" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.stats.StatsScreen(onBack = { page = null }, onOpenWrapped = { y -> page = "wrapped:$y" })
                 }
-                p == "extras" -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                p == "extras" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.extras.ExtrasScreen(settings, change, onBack = { page = null })
                 }
-                p.startsWith("wrapped:") -> com.rigatoni534.pastaboard.stats.WrappedScreen(
-                    year = p.substringAfter(':').toIntOrNull() ?: java.time.LocalDate.now().year,
-                    onClose = { page = null },
-                )
+                p.startsWith("wrapped:") -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.stats.WrappedScreen(
+                        year = p.substringAfter(':').toIntOrNull() ?: java.time.LocalDate.now().year,
+                        onClose = { page = null },
+                    )
+                }
             }
         }
         WrappedOffer(settings.statsEnabled) { page = "wrapped:" + java.time.LocalDate.now().year }
         if (settings.snowfall && com.rigatoni534.pastaboard.extras.snowSeason()) {
-            com.rigatoni534.pastaboard.extras.SnowfallOverlay(settings.snowPile)
+            com.rigatoni534.pastaboard.extras.SnowfallOverlay(
+                pileUp = settings.snowPile,
+                speed = settings.snowSpeed,
+                rate = settings.snowRate,
+                keep = settings.snowKeep,
+                stick = settings.snowStick,
+            )
         }
+        com.rigatoni534.pastaboard.ui.SmartBurstOverlay()
         UpdatePopup()
         }
     }

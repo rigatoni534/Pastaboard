@@ -140,6 +140,8 @@ data class KeyAppearance(
     val keyGap: Float = DefaultKeyGap,
     /** Share of each row the key fills top to bottom. */
     val keyHeightFraction: Float = DefaultKeyHeightFraction,
+    /** With [numberRow], symbol pages get a fifth row of symbols instead of stretching four. */
+    val symbolRow: Boolean = true,
 )
 
 internal val LocalKeyAppearance = staticCompositionLocalOf { KeyAppearance() }
@@ -174,6 +176,9 @@ private val letterRows = listOf(
 )
 private val symbolRows = listOf(keys("1234567890"), keys("@#\$_&-+()/"), keys("*\"':;!?"))
 private val numberRowKeys = keys("1234567890")
+/** The extra top rows of the symbol pages, with the number row on. */
+private val extraSymbolKeys = keys("%^~|<>[]{}")
+private val extraMoreSymbolKeys = keys("¡¿«»§…–—·‰")
 private val moreSymbolRows = listOf(keys("~`|•√π÷×¶∆"), keys("£¢€¥^°={}\\"), keys("%©®™✓[]"))
 
 /** Whether pressing a character key shows a preview bubble (long-press bubbles always show). */
@@ -365,6 +370,11 @@ internal fun KeyboardLayout(
                         if (page == Page.Letters && LocalKeyAppearance.current.numberRow) {
                             KeyRow(Modifier.weight(1f), fill = true) {
                                 numberRowKeys.forEach { k -> CharacterKey(k, false, span(1f), ::type) }
+                            }
+                        }
+                        if (page != Page.Letters && LocalKeyAppearance.current.numberRow && LocalKeyAppearance.current.symbolRow) {
+                            KeyRow(Modifier.weight(1f), fill = true) {
+                                (if (page == Page.Symbols) extraSymbolKeys else extraMoreSymbolKeys).forEach { k -> CharacterKey(k, false, span(1f), ::type) }
                             }
                         }
                         // Rows 1 and 2: character keys (row 2 of the letter page is inset by half a key).

@@ -64,6 +64,7 @@ import com.rigatoni534.pastaboard.ime.tools.asItem
 import com.rigatoni534.pastaboard.ime.tools.Toolbar
 import com.rigatoni534.pastaboard.ime.tools.ToolbarHeight
 import com.rigatoni534.pastaboard.ime.tools.VoicePanel
+import com.rigatoni534.pastaboard.ime.tools.VoiceBar
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.MaxHeightScale
 import com.rigatoni534.pastaboard.settings.MinHeightScale
@@ -142,6 +143,9 @@ fun KeyboardRoot(
     // Live height while dragging the resize handle; saved on release.
     var liveScale by remember { mutableStateOf<Float?>(null) }
     val scale = liveScale ?: settings.heightScale
+    // Translate: the keys type into the translation box, and the translation is typed into the app live.
+    var translateSource by remember { mutableStateOf("") }
+    val currentAutoCaps by rememberUpdatedState(autoCaps)
 
     fun runTool(tool: Tool) {
         when (tool) {
@@ -190,6 +194,12 @@ fun KeyboardRoot(
     val keyboard: @Composable (floating: Boolean) -> Unit = { floating ->
         val resizing = panel == Panel.Open(Tool.Resize)
         val translating = panel == Panel.Open(Tool.Translate)
+        val voiceInBar = panel == Panel.Open(Tool.Voice) && settings.voiceCompact
+        fun closeTranslate() {
+            actions.finishDictation()
+            translateSource = ""
+            panel = Panel.None
+        }
         KeyboardLayout(
             enterAction = enterAction,
             useLetterModel = useLetterModel,
@@ -207,14 +217,23 @@ fun KeyboardRoot(
                         translating -> ({
                             TranslateBar(
                                 settings = settings,
-                                textVersion = textVersion,
-                                readText = actions::textForTranslation,
-                                onReplace = actions::replaceText,
+                                source = translateSource,
+                                onResult = { actions.dictate(it, final = false) },
                                 onOpenGoogleTranslate = {
-                                    panel = Panel.None
+                                    closeTranslate()
                                     actions.translate()
                                 },
-                                onClose = { panel = Panel.None },
+                                onClose = ::closeTranslate,
+                            )
+                        })
+                        voiceInBar -> ({
+                            VoiceBar(
+                                onPartial = { actions.dictate(it, final = false) },
+                                onFinal = { actions.dictate(it, final = true) },
+                                onStop = actions::finishDictation,
+                                onDone = { panel = Panel.None },
+                                onRequestPermission = actions::requestMicPermission,
+                                sentenceStart = { currentAutoCaps },
                             )
                         })
                         resizing -> ({
@@ -302,8 +321,9 @@ fun KeyboardRoot(
                             onOpenSettings = actions::openSettings,
                         )
                     }
-                    Tool.Voice -> { _ ->
+                    Tool.Voice -> if (settings.voiceCompact) null else { _ ->
                         VoicePanel(
+                            sentenceStart = { currentAutoCaps },
                             onPartial = { actions.dictate(it, final = false) },
                             onFinal = { actions.dictate(it, final = true) },
                             onStop = actions::finishDictation,
@@ -315,7 +335,24 @@ fun KeyboardRoot(
                     else -> null // Resize and Translate keep the keys visible
                 }
             },
-            onKey = actions::onKey,
+            onKey = { k ->
+                if (translating && settings.translateEnabled) {
+                    // Typing goes into the translation box.
+                    when (k) {
+                        is Key.Char -> translateSource += k.text
+                        Key.Space -> translateSource += " "
+                        Key.Backspace -> translateSource = translateSource.dropLast(1)
+                        Key.Enter -> {
+                            // Keep this translation and start a new one.
+                            actions.finishDictation()
+                            translateSource = ""
+                        }
+                        else -> Unit
+                    }
+                } else {
+                    actions.onKey(k)
+                }
+            },
         )
     }
 
@@ -331,6 +368,7 @@ fun KeyboardRoot(
             shape = settings.keyShape,
             hints = settings.keyHints,
             numberRow = settings.numberRow,
+            symbolRow = settings.symbolRow,
             longPressMs = settings.longPressMs.toLong(),
             keyGap = settings.keyGap,
             keyHeightFraction = settings.keyHeightFraction,
@@ -343,7 +381,21 @@ fun KeyboardRoot(
             Box(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth()) {
                     Spacer(Modifier.height(PreviewHeadroom))
-                    keyboard(false)
+                    Box {
+                        keyboard(false)
+                        // Extras: it snows on the keyboard too (in season).
+                        if (settings.snowfall && settings.snowKeyboard && com.rigatoni534.pastaboard.extras.snowSeason()) {
+                            com.rigatoni534.pastaboard.extras.SnowfallOverlay(
+                                pileUp = settings.snowPile,
+                                modifier = Modifier.matchParentSize(),
+                                speed = settings.snowSpeed,
+                                rate = settings.snowRate * 0.4f,
+                                keep = settings.snowKeep,
+                                stick = settings.snowStick,
+                                saveKey = "keyboard",
+                            )
+                        }
+                    }
                 }
                 KeyPreviewBubble(previewState)
             }

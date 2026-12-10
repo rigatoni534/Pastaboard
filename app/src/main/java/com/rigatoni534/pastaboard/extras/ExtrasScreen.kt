@@ -25,6 +25,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,7 +47,6 @@ import com.rigatoni534.pastaboard.settings.springIn
 /** Extras: just-for-fun things, like seasonal snow. */
 @Composable
 fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val season = snowSeason()
     Scaffold(
@@ -82,20 +83,46 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
                     }
                 }
             } }
+            val enabled = season && settings.snowfall
             item { Box(Modifier.springIn(entrance, 2)) {
-                val enabled = season && settings.snowfall
-                Group(position = GroupPosition.Last, onClick = if (enabled) ({ onChange { it.copy(snowPile = !it.snowPile) } }) else null) {
+                SnowToggle(GroupPosition.Middle, enabled, R.drawable.ms_keyboard, "Snow on the keyboard",
+                    "It snows on your keyboard too, and piles up under the keys", settings.snowKeyboard) { v -> onChange { it.copy(snowKeyboard = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 3)) {
+                SnowSlider(GroupPosition.Middle, enabled, R.drawable.ms_timer, "Snowfall speed", settings.snowSpeed, 0.3f..2.5f,
+                    { "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(snowSpeed = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 4)) {
+                SnowSlider(GroupPosition.Last, enabled, R.drawable.ms_cloud, "Snowfall rate", settings.snowRate, 0.2f..2f,
+                    { when { it < 0.5f -> "A few flakes"; it < 0.9f -> "Light"; it < 1.3f -> "Normal"; it < 1.7f -> "Heavy"; else -> "Blizzard" } }) { v -> onChange { it.copy(snowRate = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 5)) { SectionHeader("Snow on the ground") } }
+            item { Box(Modifier.springIn(entrance, 6)) {
+                SnowToggle(GroupPosition.First, enabled, R.drawable.ms_height, "Let it pile up",
+                    "Snow builds up along the bottom and slides around when you tilt", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
+            } }
+            val piling = enabled && settings.snowPile
+            item { Box(Modifier.springIn(entrance, 7)) {
+                SnowToggle(GroupPosition.Middle, piling, R.drawable.ms_history, "Keep it between visits",
+                    "The snow on the ground is still there next time you open Pastaboard", settings.snowKeep) { v -> onChange { it.copy(snowKeep = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 8)) {
+                SnowToggle(GroupPosition.Middle, piling, R.drawable.ms_lock, "Snow stays put",
+                    "Shaking or turning the phone over won't get rid of it. It still slides around when you tilt.", settings.snowStick) { v -> onChange { it.copy(snowStick = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 9)) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Group(position = GroupPosition.Last, onClick = if (piling) ({ SnowBus.clearAll(context) }) else null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f)) {
-                            SettingTitle(R.drawable.ms_height, "Let it pile up")
-                            SettingSubtitle("Snow builds up along the bottom and slides around when you tilt. Turn the phone over to dump it.")
+                        Column(Modifier.weight(1f).alpha(if (piling) 1f else 0.5f)) {
+                            SettingTitle(R.drawable.ms_delete, "Clear snow")
+                            SettingSubtitle("Sweep away all the snow on the ground, in the app and on the keyboard")
                         }
-                        if (enabled) ExpressiveSwitch(settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
-                        else Switch(checked = settings.snowPile, onCheckedChange = null, enabled = false)
+                        androidx.compose.material3.FilledTonalButton(onClick = { SnowBus.clearAll(context) }, enabled = piling) { Text("Clear") }
                     }
                 }
             } }
-            item { Box(Modifier.springIn(entrance, 3)) {
+            item { Box(Modifier.springIn(entrance, 10)) {
                 Text(
                     "More extras show up here over time.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -103,6 +130,58 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
                     modifier = Modifier.padding(start = 8.dp, top = 16.dp),
                 )
             } }
+        }
+    }
+}
+
+@Composable
+private fun SnowToggle(
+    position: GroupPosition,
+    enabled: Boolean,
+    icon: Int,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Group(position = position, onClick = if (enabled) ({ onChange(!checked) }) else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f)) {
+                SettingTitle(icon, title)
+                SettingSubtitle(subtitle)
+            }
+            if (enabled) ExpressiveSwitch(checked, onChange)
+            else Switch(checked = checked, onCheckedChange = null, enabled = false)
+        }
+    }
+}
+
+@Composable
+private fun SnowSlider(
+    position: GroupPosition,
+    enabled: Boolean,
+    icon: Int,
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    label: (Float) -> String,
+    onChange: (Float) -> Unit,
+) {
+    var live by androidx.compose.runtime.remember(value) { androidx.compose.runtime.mutableFloatStateOf(value) }
+    Group(position = position) {
+        Column(Modifier.alpha(if (enabled) 1f else 0.5f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SettingTitle(icon, title) }
+                Text(label(live), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            androidx.compose.material3.Slider(
+                value = live,
+                onValueChange = { live = it },
+                onValueChangeFinished = { onChange(live) },
+                valueRange = range,
+                enabled = enabled,
+                modifier = Modifier.padding(start = 26.dp),
+            )
         }
     }
 }
