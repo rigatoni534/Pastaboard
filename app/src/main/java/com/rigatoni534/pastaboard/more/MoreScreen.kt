@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.more
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import com.rigatoni534.pastaboard.settings.springIn
 import com.rigatoni534.pastaboard.settings.rememberEntrance
 import kotlinx.coroutines.launch
@@ -39,14 +41,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -163,7 +165,7 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
                                 Modifier
                                     .size(56.dp)
                                     .clip(MorphShape(morph, logoMorph.value, logoSpin.value))
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .glassBackground(MaterialTheme.colorScheme.primaryContainer, MorphShape(morph, logoMorph.value, logoSpin.value))
                                     .clickable(interactionSource = null, indication = null) {
                                         logoFrom = logoIndex
                                         logoIndex = (logoIndex + 1) % logoShapes.size

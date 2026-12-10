@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v17",
+        "Everything is glass",
+        listOf(
+            "Liquid glass now covers the whole app: buttons, switches, sliders, radio buttons, checkboxes, chips, toggle buttons, text fields, cards, icon badges and the top bars",
+            "Glass buttons and controls swell and bend when you press them; switch and slider knobs turn into clear lenses while held",
+            "Dialogs, sheets, menus and the date picker are see-through glass and blur the app behind them (Android 12+)",
+            "Scrolling under a title bar fades the page out softly, like iOS",
+        ),
+    ),
+    ReleaseNote(
         "v16",
         "Liquid tabs",
         listOf(

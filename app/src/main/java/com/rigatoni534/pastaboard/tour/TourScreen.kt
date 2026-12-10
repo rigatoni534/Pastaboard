@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.tour
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateDpAsState
@@ -27,16 +29,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -138,7 +140,7 @@ fun TourScreen(onDone: () -> Unit) {
                                 .size(190.dp)
                                 .graphicsLayer { rotationZ = spin }
                                 .clip(page.shape.toShape())
-                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                .glassBackground(MaterialTheme.colorScheme.primaryContainer, page.shape.toShape()),
                         )
                         Icon(
                             painterResource(page.icon),

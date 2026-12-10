@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -27,16 +29,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
+import com.rigatoni534.pastaboard.ui.glass.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.rigatoni534.pastaboard.ui.glass.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.ModalBottomSheet
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import com.rigatoni534.pastaboard.ui.glass.ToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -289,7 +291,7 @@ private fun <T> EntryList(
     if (items.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(72.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colors.secondaryContainer),
+                Modifier.size(72.dp).clip(MaterialShapes.Cookie9Sided.toShape()).glassBackground(colors.secondaryContainer, MaterialShapes.Cookie9Sided.toShape()),
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(icon), null, tint = colors.onSecondaryContainer, modifier = Modifier.size(32.dp)) }
             Spacer(Modifier.height(12.dp))

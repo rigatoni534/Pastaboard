@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.kyant.backdrop.highlight.Highlight
+import com.rigatoni534.pastaboard.ui.glass.glassFill
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -137,7 +138,7 @@ val liquidGlassOn: Boolean @Composable get() = LocalLiquidGlass.current != null
 
 /** A surface's color in liquid glass mode: clear, since [liquidGlass] paints it. */
 @Composable
-fun glassColor(color: Color): Color = if (liquidGlassOn) Color.Transparent else color
+fun glassColor(color: Color): Color = if (com.rigatoni534.pastaboard.ui.glass.glassActive()) Color.Transparent else color
 
 /**
  * Glass over [backdrop] in [shape], following the user's [GlassLook]: blurred, bent at the
@@ -190,7 +191,10 @@ fun Modifier.liquidGlass(
 object LiquidGlassShapes {
     /** A card or grouped row. */
     @Composable
-    fun Modifier.glass(shape: Shape): Modifier = liquidGlass(shape, tintAlpha = 0.55f)
+    fun Modifier.glass(shape: Shape): Modifier =
+        if (com.rigatoni534.pastaboard.ui.glass.glassActive()) {
+            glassFill(shape, MaterialTheme.colorScheme.surfaceContainer, 0.55f)
+        } else this
 
     /** The keyboard's toolbar: a straight strip of glass across the top. */
     @Composable

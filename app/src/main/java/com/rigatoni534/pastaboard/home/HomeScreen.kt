@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.home
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -30,21 +32,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.ModalBottomSheet
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -306,7 +308,7 @@ private fun WeekChart(stats: StatsSnapshot, onOpen: () -> Unit) {
                 Text("Words this week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 // The way into the full stats: all time, any year, month, week or day.
                 Box(
-                    Modifier.size(32.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(colors.primaryContainer),
+                    Modifier.size(32.dp).clip(MaterialShapes.Cookie6Sided.toShape()).glassBackground(colors.primaryContainer, MaterialShapes.Cookie6Sided.toShape()),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(painterResource(R.drawable.ms_arrow_forward), "All stats", tint = colors.onPrimaryContainer, modifier = Modifier.size(18.dp))
@@ -363,7 +365,7 @@ private fun ModulesCard(onOpenModules: () -> Unit) {
     Group(position = GroupPosition.Single, onClick = onOpenModules) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(48.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer),
+                Modifier.size(48.dp).clip(MaterialShapes.Cookie6Sided.toShape()).glassBackground(MaterialTheme.colorScheme.tertiaryContainer, MaterialShapes.Cookie6Sided.toShape()),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("${all.size}", style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -495,7 +497,7 @@ private fun StatTile(value: Long, format: (Long) -> String, label: String, @Draw
                         rotationZ = (1f - pop.value) * -60f
                     }
                     .clip(shape)
-                    .background(colors.primaryContainer),
+                    .glassBackground(colors.primaryContainer, shape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(22.dp))

@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import com.rigatoni534.pastaboard.ui.smartTap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -48,27 +50,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import com.rigatoni534.pastaboard.ui.glass.ModalBottomSheet
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
+import com.rigatoni534.pastaboard.ui.glass.Slider
 import androidx.compose.material3.rememberSliderState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.rigatoni534.pastaboard.ui.glass.Surface
+import com.rigatoni534.pastaboard.ui.glass.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
+import com.rigatoni534.pastaboard.ui.glass.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -457,7 +459,7 @@ internal fun CategoryRow(
                         scaleY = shapeScale
                     }
                     .clip(shape.toShape())
-                    .background(colors.primaryContainer),
+                    .glassBackground(colors.primaryContainer, shape.toShape()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

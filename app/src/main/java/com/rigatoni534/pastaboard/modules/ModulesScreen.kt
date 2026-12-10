@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.modules
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import com.rigatoni534.pastaboard.ui.theme.accentCard
 import com.rigatoni534.pastaboard.ui.theme.onAccentCard
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
@@ -37,29 +39,29 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.Button
+import com.rigatoni534.pastaboard.ui.glass.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import com.rigatoni534.pastaboard.ui.glass.ModalBottomSheet
+import com.rigatoni534.pastaboard.ui.glass.OutlinedButton
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -403,7 +405,7 @@ private fun MenuLabel(text: String) {
 @Composable
 internal fun ModuleIcon(manifest: ModuleManifest, size: Int = 48) {
     Box(
-        Modifier.size(size.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primaryContainer),
+        Modifier.size(size.dp).clip(MaterialShapes.Cookie9Sided.toShape()).glassBackground(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

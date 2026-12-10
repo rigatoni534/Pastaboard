@@ -33,7 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,8 +55,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.rigatoni534.pastaboard.update.UpdateNotice
 import com.rigatoni534.pastaboard.update.Updater
 import com.rigatoni534.pastaboard.tour.TourScreen
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import com.rigatoni534.pastaboard.update.WhatsNewDialog
 import com.rigatoni534.pastaboard.update.releaseNoteFor
 import com.rigatoni534.pastaboard.modules.ModuleStore

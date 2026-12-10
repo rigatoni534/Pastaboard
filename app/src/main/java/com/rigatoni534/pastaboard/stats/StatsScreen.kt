@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.stats
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -36,21 +38,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import com.rigatoni534.pastaboard.ui.glass.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.toShape
@@ -223,7 +225,12 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: (Int) -> Unit) {
                 }) { Text("Show") }
             },
             dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
+        ) {
+            DatePicker(
+                state,
+                colors = if (com.rigatoni534.pastaboard.ui.glass.glassActive()) androidx.compose.material3.DatePickerDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent) else androidx.compose.material3.DatePickerDefaults.colors(),
+            )
+        }
     }
 }
 
@@ -263,7 +270,7 @@ private fun BigTile(value: String, label: String, @DrawableRes icon: Int, shape:
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = modifier) {
         Column(Modifier.padding(vertical = 16.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(40.dp).clip(shape).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).clip(shape).glassBackground(colors.primaryContainer, shape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.height(8.dp))

@@ -2,12 +2,14 @@
 
 package com.rigatoni534.pastaboard.update
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.material3.IconButton
+import com.rigatoni534.pastaboard.ui.glass.IconButton
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
@@ -25,18 +27,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,7 +66,7 @@ fun WhatsNewDialog(note: ReleaseNote, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         icon = {
             Box(
-                Modifier.size(64.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primaryContainer),
+                Modifier.size(64.dp).clip(MaterialShapes.Cookie9Sided.toShape()).glassBackground(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -265,7 +267,7 @@ fun UpdatePopup() {
         onDismissRequest = { if (downloading == null) UpdateNotice.dismissed = true },
         icon = {
             Box(
-                Modifier.size(64.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(colors.primaryContainer),
+                Modifier.size(64.dp).clip(MaterialShapes.Cookie9Sided.toShape()).glassBackground(colors.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ms_download), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(32.dp))

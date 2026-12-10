@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.compose.foundation.lazy.LazyItemScope
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
@@ -50,25 +52,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.OutlinedButton
+import com.rigatoni534.pastaboard.ui.glass.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Slider
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
+import com.rigatoni534.pastaboard.ui.glass.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
@@ -681,7 +683,7 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
                         Text(title, style = MaterialTheme.typography.titleMedium)
                         Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.compose.material3.RadioButton(selected = settings.hideToolbar == id, onClick = null)
+                    com.rigatoni534.pastaboard.ui.glass.RadioButton(selected = settings.hideToolbar == id, onClick = null)
                 }
             }
         }
@@ -1278,7 +1280,7 @@ private fun PresetThumb(preset: BackgroundPreset, palette: PresetPalette, select
                     rotationZ = tilt.value
                 }
                 .clip(RoundedCornerShape(corner))
-                .background(colors.surfaceContainerHighest)
+                .glassBackground(colors.surfaceContainerHighest, RoundedCornerShape(corner))
                 .then(if (selected) Modifier.border(3.dp, colors.primary, RoundedCornerShape(corner)) else Modifier)
                 .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
             contentAlignment = Alignment.Center,

@@ -17,11 +17,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import com.rigatoni534.pastaboard.ui.glass.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -149,7 +149,7 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
                             SettingTitle(R.drawable.ms_delete, "Clear snow")
                             SettingSubtitle("Sweep away all the snow on the ground, in the app and on the keyboard")
                         }
-                        androidx.compose.material3.FilledTonalButton(onClick = { SnowBus.clearAll(context) }, enabled = piling) { Text("Clear") }
+                        com.rigatoni534.pastaboard.ui.glass.FilledTonalButton(onClick = { SnowBus.clearAll(context) }, enabled = piling) { Text("Clear") }
                     }
                 }
             } }
@@ -205,7 +205,7 @@ private fun SnowSlider(
                 Box(Modifier.weight(1f)) { SettingTitle(icon, title) }
                 Text(label(live), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            androidx.compose.material3.Slider(
+            com.rigatoni534.pastaboard.ui.glass.Slider(
                 value = live,
                 onValueChange = { live = it },
                 onValueChangeFinished = { onChange(live) },

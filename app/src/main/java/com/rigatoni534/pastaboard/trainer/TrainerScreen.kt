@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.trainer
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import android.content.Intent
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -13,8 +15,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Button
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -45,12 +47,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import com.rigatoni534.pastaboard.ui.glass.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -194,7 +196,7 @@ fun TrainerScreen() {
                             Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .glassBackground(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
                                 .padding(horizontal = 18.dp, vertical = 14.dp),
                         ) {
                             if (field.text.isEmpty()) {
