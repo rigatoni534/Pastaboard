@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,8 +59,12 @@ import kotlinx.coroutines.launch
  * app with new features first), then copy your data over to it. In Experimental: which build you're
  * on, and copying your data back to stable Pastaboard.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ExperimentalCard() {
+fun ExperimentalCard(
+    /** When set, this is the app's own card at the top of More: shown under the Experimental buttons. */
+    about: (@Composable () -> Unit)? = null,
+) {
     val context = LocalContext.current
     val inExperimental = DataTransfer.isExperimentalApp(context)
     val other = DataTransfer.otherApp(context)
@@ -155,19 +162,28 @@ fun ExperimentalCard() {
             status?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = onCard, modifier = Modifier.padding(top = 10.dp))
             }
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps onto a second line when both buttons don't fit, instead of squashing "Open Pastaboard".
+            FlowRow(
+                Modifier.padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (installed) {
                     Button(onClick = { confirmCopy = true }, enabled = !copying) {
-                        Text(if (copying) "Copying…" else if (inExperimental) "Copy my data to Pastaboard" else "Copy my data")
+                        Text(if (copying) "Copying…" else if (inExperimental) "Copy my data to Pastaboard" else "Copy my data", maxLines = 1, softWrap = false)
                     }
                     FilledTonalButton(onClick = {
                         context.packageManager.getLaunchIntentForPackage(other)?.let(context::startActivity)
-                    }) { Text(if (inExperimental) "Open Pastaboard" else "Open") }
+                    }) { Text(if (inExperimental) "Open Pastaboard" else "Open", maxLines = 1, softWrap = false) }
                 } else {
                     Button(onClick = ::download, enabled = progress == null) {
                         Text(progress?.let { "Downloading… ${(it * 100).toInt()}%" } ?: if (inExperimental) "Get Pastaboard" else "Download")
                     }
                 }
+            }
+            if (about != null) {
+                Spacer(Modifier.height(4.dp))
+                CompositionLocalProvider(LocalContentColor provides onCard) { about() }
             }
         }
     }

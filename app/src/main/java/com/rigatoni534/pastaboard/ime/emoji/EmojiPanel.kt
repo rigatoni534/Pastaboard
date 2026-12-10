@@ -592,7 +592,10 @@ internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: ()
     val names by produceState<Map<String, EmojiInfo>?>(null) { value = EmojiSearch.load(context) }
     val flat = remember(all) { all?.flatMap { it.emojis }.orEmpty() }
     val results = remember(query, flat, names) {
-        if (query.isBlank() || names == null) recents.get().map { Emoji(it, emptyList()) } else EmojiSearch.search(query, flat)
+        // The same emoji can sit in two categories (or twice in recents); duplicate keys crash the row.
+        runCatching {
+            if (query.isBlank() || names == null) recents.get().map { Emoji(it, emptyList()) } else EmojiSearch.search(query, flat)
+        }.getOrDefault(emptyList()).distinctBy { it.base }
     }
     val haptics = LocalKeyHaptics.current
     Row(Modifier.fillMaxWidth().height(TabsHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -638,7 +641,7 @@ internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: ()
             Text("No emoji found", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
         }
         androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            items(results.size, key = { results[it].base }) { i ->
+            items(results.size, key = { "$it:${results[it].base}" }) { i ->
                 val e = results[i].base
                 Box(
                     Modifier

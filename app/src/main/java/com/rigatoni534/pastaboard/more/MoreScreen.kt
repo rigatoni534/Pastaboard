@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.AppChannel
 import com.rigatoni534.pastaboard.settings.Group
 import com.rigatoni534.pastaboard.settings.GroupPosition
 import com.rigatoni534.pastaboard.settings.SectionHeader
@@ -105,84 +106,97 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item { Box(Modifier.springIn(entrance, 0)) {
-                Group(position = GroupPosition.Single) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Tap the logo: it squishes, spins and turns into the next shape.
-                        val logoShapes = remember { listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Sunny) }
-                        var logoIndex by remember { mutableIntStateOf(0) }
-                        val logoSpin = remember { Animatable(0f) }
-                        val logoMorph = remember { Animatable(1f) }
-                        var logoFrom by remember { mutableIntStateOf(0) }
-                        val logoScope = rememberCoroutineScope()
-                        val logoMotion = MaterialTheme.motionScheme
-                        val morph = remember(logoFrom, logoIndex) { Morph(logoShapes[logoFrom], logoShapes[logoIndex]) }
-                        Box(
-                            Modifier
-                                .size(56.dp)
-                                .clip(MorphShape(morph, logoMorph.value, logoSpin.value))
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                                .clickable(interactionSource = null, indication = null) {
-                                    logoFrom = logoIndex
-                                    logoIndex = (logoIndex + 1) % logoShapes.size
-                                    logoScope.launch {
-                                        logoMorph.snapTo(0f)
-                                        logoMorph.animateTo(1f, logoMotion.slowSpatialSpec())
-                                    }
-                                    logoScope.launch { logoSpin.animateTo(logoSpin.value + 90f, logoMotion.slowSpatialSpec()) }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ms_keyboard_fill),
-                                null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Column {
-                            Text("Pastaboard", style = MaterialTheme.typography.titleLargeEmphasized)
-                            Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+            // Everything under the name: what Pastaboard is, GitHub and credits.
+            val about: @Composable () -> Unit = {
+                Column {
+                Text(
+                    "A Material 3 Expressive keyboard for Android with smart, trainable hitboxes. " +
+                        "Open source. Your typing never leaves your phone; Pastaboard only goes online " +
+                        "to download extras you choose, like translation.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onClick = { openUrl(context, RepoUrl) }) {
+                        Icon(painterResource(R.drawable.ms_open_in_new), null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("View on GitHub")
                     }
-                    Text(
-                        "A Material 3 Expressive keyboard for Android with smart, trainable hitboxes. " +
-                            "Open source. Your typing never leaves your phone; Pastaboard only goes online " +
-                            "to download extras you choose, like translation.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = { openUrl(context, RepoUrl) }) {
-                            Icon(painterResource(R.drawable.ms_open_in_new), null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("View on GitHub")
-                        }
-                        TextButton(onClick = { showCredits = !showCredits }) {
-                            Text(if (showCredits) "Hide credits" else "Credits")
-                        }
+                    TextButton(onClick = { showCredits = !showCredits }) {
+                        Text(if (showCredits) "Hide credits" else "Credits")
                     }
-                    AnimatedVisibility(
-                        visible = showCredits,
-                        enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
-                        exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
-                    ) {
-                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Credits.forEach { (what, who) ->
-                                Column {
-                                    Text(what, style = MaterialTheme.typography.bodyMedium)
-                                    Text(who, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                }
+                AnimatedVisibility(
+                    visible = showCredits,
+                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
+                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Credits.forEach { (what, who) ->
+                            Column {
+                                Text(what, style = MaterialTheme.typography.bodyMedium)
+                                Text(who, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
+                }
+            }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                if (AppChannel.experimental) {
+                    // This app IS Pastaboard Experimental, so its card is the one at the top.
+                    ExperimentalCard(about = about)
+                } else {
+                    Group(position = GroupPosition.Single) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Tap the logo: it squishes, spins and turns into the next shape.
+                            val logoShapes = remember { listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Sunny) }
+                            var logoIndex by remember { mutableIntStateOf(0) }
+                            val logoSpin = remember { Animatable(0f) }
+                            val logoMorph = remember { Animatable(1f) }
+                            var logoFrom by remember { mutableIntStateOf(0) }
+                            val logoScope = rememberCoroutineScope()
+                            val logoMotion = MaterialTheme.motionScheme
+                            val morph = remember(logoFrom, logoIndex) { Morph(logoShapes[logoFrom], logoShapes[logoIndex]) }
+                            Box(
+                                Modifier
+                                    .size(56.dp)
+                                    .clip(MorphShape(morph, logoMorph.value, logoSpin.value))
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                    .clickable(interactionSource = null, indication = null) {
+                                        logoFrom = logoIndex
+                                        logoIndex = (logoIndex + 1) % logoShapes.size
+                                        logoScope.launch {
+                                            logoMorph.snapTo(0f)
+                                            logoMorph.animateTo(1f, logoMotion.slowSpatialSpec())
+                                        }
+                                        logoScope.launch { logoSpin.animateTo(logoSpin.value + 90f, logoMotion.slowSpatialSpec()) }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painterResource(R.drawable.ms_keyboard_fill),
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text("Pastaboard", style = MaterialTheme.typography.titleLargeEmphasized)
+                                Text("Version $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        about()
+                    }
+                }
             } }
 
-            item { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Updates") } }
-            item { Box(Modifier.springIn(entrance, 2)) { UpdateCard(version) } }
-            item { Box(Modifier.springIn(entrance, 3)) { Spacer(Modifier.height(2.dp)) } }
-            item { Box(Modifier.springIn(entrance, 4)) { ExperimentalCard() } }
+            if (!AppChannel.experimental) {
+                item { Box(Modifier.springIn(entrance, 1)) { Spacer(Modifier.height(6.dp)) } }
+                item { Box(Modifier.springIn(entrance, 1)) { ExperimentalCard() } }
+            }
+            item { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Updates") } }
+            item { Box(Modifier.springIn(entrance, 3)) { UpdateCard(version) } }
             item { Box(Modifier.springIn(entrance, 5)) { Spacer(Modifier.height(2.dp)) } }
             item { Box(Modifier.springIn(entrance, 6)) {
                 var showNotes by rememberSaveable { mutableStateOf(false) }
