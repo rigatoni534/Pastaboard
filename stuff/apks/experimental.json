@@ -1,7 +1,7 @@
 {
-  "version": "v12",
-  "name": "Pastaboard Experimental v12",
-  "notes": "- Emoji search no longer crashes the keyboard.\n- The Experimental card is now the card at the top of More, and Open Pastaboard finally fits.",
+  "version": "v13",
+  "name": "Pastaboard Experimental v13",
+  "notes": "- Liquid glass (More → Extras): the app and keyboard turn to glass that bends the colors behind it.\n- Superstorm: 8× the snow of a Blizzard.\n- Kept snow builds up anywhere and slides with gravity as you turn your phone.\n- Bottom bar icons look drawn into the snow once it covers them.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
