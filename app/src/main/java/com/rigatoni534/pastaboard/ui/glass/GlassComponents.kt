@@ -520,7 +520,7 @@ fun Surface(
         M3Surface(modifier = modifier, shape = shape, color = color, contentColor = contentColor, content = content)
         return
     }
-    M3Surface(modifier = modifier.glassFill(shape, color, 0.72f, semantic = false), shape = shape, color = Color.Transparent, contentColor = contentColor, content = content)
+    M3Surface(modifier = modifier.then(com.rigatoni534.pastaboard.ui.paneTint(color).let { (t, a) -> Modifier.glassFill(shape, t, a, refraction = 22.dp, semantic = false) }), shape = shape, color = Color.Transparent, contentColor = contentColor, content = content)
 }
 
 @Composable
@@ -541,7 +541,7 @@ fun Surface(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val lift = pressLift(source, enabled) * 0.4f
     M3Surface(
-        onClick = onClick, modifier = modifier.glassFill(shape, color, 0.72f, lift, semantic = false), enabled = enabled, shape = shape,
+        onClick = onClick, modifier = modifier.then(com.rigatoni534.pastaboard.ui.paneTint(color).let { (t, a) -> Modifier.glassFill(shape, t, a, lift, refraction = 22.dp, semantic = false) }), enabled = enabled, shape = shape,
         color = Color.Transparent, contentColor = contentColor, interactionSource = source, content = content,
     )
 }
