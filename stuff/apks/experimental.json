@@ -1,7 +1,7 @@
 {
-  "version": "v11",
-  "name": "Pastaboard Experimental v11",
-  "notes": "- Smart Expressive: what you tap swells up and melts into the page it opens.\n- Autopunctuation learns which marks you want.\n- Snowfall settings: snow on the keyboard, keep it between visits, make it stay put, speed and amount.\n- Steadier voice typing that can live in the toolbar.\n- Translate stays toolbar-sized and types as you go.\n- Extra symbol row, and predictive back everywhere.",
+  "version": "v12",
+  "name": "Pastaboard Experimental v12",
+  "notes": "- Emoji search no longer crashes the keyboard.\n- The Experimental card is now the card at the top of More, and Open Pastaboard finally fits.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
