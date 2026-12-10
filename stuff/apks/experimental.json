@@ -1,7 +1,7 @@
 {
-  "version": "v15",
-  "name": "Pastaboard Experimental v15",
-  "notes": "- Floating glass tab bar with a sliding glass pill, like iOS 26.\n- Normal background, no outlines on the glass.\n- Glass toolbar and tools on the keyboard.\n- Liquid glass settings: app/keyboard, clarity, blur, refraction, rainbow edges.",
+  "version": "v16",
+  "name": "Pastaboard Experimental v16",
+  "notes": "- Slide the glass pill along the tab bar; it lifts and magnifies under your finger.\n- The pill stretches like liquid as it moves.\n- Straight glass toolbar on the keyboard.\n- Glass clipboard items.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
