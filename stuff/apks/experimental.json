@@ -1,7 +1,7 @@
 {
-  "version": "v9",
-  "name": "Pastaboard Experimental v9",
-  "notes": "- All stats: tap the arrow on Home for words, characters and typing time for all time, any year, month, week or day.\n- Pastaboard Wrapped: on December 25, unwrap your year of typing with fun facts. Merry Christmas!\n- New Extras page in More with Snowfall (Dec 1 - Feb 1): snow that follows your tilt and piles up.",
+  "version": "v10",
+  "name": "Pastaboard Experimental v10",
+  "notes": "- Back up to a .board file (More → Backup), choosing exactly what goes in, and import it anywhere.\n- Emoji search, and long-press any emoji to see its name.\n- Hide toolbar: full hide with or without bigger keys, or hide just the tools.\n- Snowfall is more Expressive: spinning, squishy shape flakes and a jelly pile.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
