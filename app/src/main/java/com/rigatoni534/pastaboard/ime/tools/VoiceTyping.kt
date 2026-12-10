@@ -304,7 +304,7 @@ private fun MicButton(session: VoiceSession, size: Dp) {
         Modifier
             .size(size)
             .clip(MorphShape(morph, shapeProgress, spin.value))
-            .frosted(if (listening) colors.primary else colors.primaryContainer)
+            .frosted(if (listening) colors.primary else colors.primaryContainer, MorphShape(morph, shapeProgress, spin.value))
             .clickable { session.toggle() },
         contentAlignment = Alignment.Center,
     ) {

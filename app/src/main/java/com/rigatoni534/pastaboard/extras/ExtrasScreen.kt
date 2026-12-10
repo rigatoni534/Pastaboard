@@ -68,9 +68,34 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
         ) {
             item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Looks") } }
             item { Box(Modifier.springIn(entrance, 0)) {
-                SnowToggle(GroupPosition.Single, true, R.drawable.ms_auto_awesome, "Liquid glass",
-                    "The app and the keyboard turn to glass that bends and blurs the colors behind it. Bending needs Android 13 or newer.",
+                SnowToggle(GroupPosition.First, true, R.drawable.ms_auto_awesome, "Liquid glass",
+                    "Cards, bars, keys and tools turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
                     settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
+            } }
+            val glass = settings.liquidGlass
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_apps, "In the app",
+                    "Glass cards and a floating glass tab bar", settings.glassApp) { v -> onChange { it.copy(glassApp = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_keyboard, "On the keyboard",
+                    "Glass keys and a glass toolbar", settings.glassKeyboard) { v -> onChange { it.copy(glassKeyboard = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowSlider(GroupPosition.Middle, glass, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+                    { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowSlider(GroupPosition.Middle, glass, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
+                    { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowSlider(GroupPosition.Middle, glass, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
+                    { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowToggle(GroupPosition.Last, glass, R.drawable.ms_palette, "Rainbow edges",
+                    "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
             } }
             item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Seasonal") } }
             item { Box(Modifier.springIn(entrance, 1)) {

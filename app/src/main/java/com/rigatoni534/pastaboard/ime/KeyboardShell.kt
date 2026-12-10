@@ -369,7 +369,7 @@ fun KeyboardRoot(
             hints = settings.keyHints,
             numberRow = settings.numberRow,
             symbolRow = settings.symbolRow,
-            liquidGlass = settings.liquidGlass,
+            liquidGlass = settings.liquidGlass && settings.glassKeyboard,
             longPressMs = settings.longPressMs.toLong(),
             keyGap = settings.keyGap,
             keyHeightFraction = settings.keyHeightFraction,

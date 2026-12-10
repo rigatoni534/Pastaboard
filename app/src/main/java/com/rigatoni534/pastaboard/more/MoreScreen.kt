@@ -104,7 +104,7 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
         topBar = { LargeFlexibleTopAppBar(title = { Text("More") }, scrollBehavior = scrollBehavior) },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Everything under the name: what Pastaboard is, GitHub and credits.

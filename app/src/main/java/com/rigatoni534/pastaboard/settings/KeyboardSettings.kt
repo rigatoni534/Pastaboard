@@ -141,6 +141,18 @@ data class KeyboardSettings(
     val hideToolbar: String = "off",
     /** Liquid glass: the app and keyboard turn to bendy, see-through glass. */
     val liquidGlass: Boolean = false,
+    /** Liquid glass in the app. */
+    val glassApp: Boolean = true,
+    /** Liquid glass on the keyboard. */
+    val glassKeyboard: Boolean = true,
+    /** 0 = frosted, 1 = nearly clear. */
+    val glassClarity: Float = 0.5f,
+    /** Glass blur multiplier. */
+    val glassBlur: Float = 1f,
+    /** How much the glass bends at its edges (multiplier). */
+    val glassBend: Float = 1f,
+    /** Rainbow fringes where the glass bends. */
+    val glassRainbow: Boolean = false,
     /** Voice typing stays in the toolbar instead of covering the keys. */
     val voiceCompact: Boolean = false,
     /** Animations follow what you tapped: it swells into the page it opens. */
@@ -254,6 +266,12 @@ object SettingsRepository {
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SMART_EXPRESSIVE = booleanPreferencesKey("smart_expressive")
     private val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
+    private val GLASS_APP = booleanPreferencesKey("glass_app")
+    private val GLASS_KEYBOARD = booleanPreferencesKey("glass_keyboard")
+    private val GLASS_CLARITY = floatPreferencesKey("glass_clarity")
+    private val GLASS_BLUR = floatPreferencesKey("glass_blur")
+    private val GLASS_BEND = floatPreferencesKey("glass_bend")
+    private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
     private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
@@ -323,6 +341,12 @@ object SettingsRepository {
             snowfall = p[SNOWFALL] ?: d.snowfall,
             smartExpressive = p[SMART_EXPRESSIVE] ?: d.smartExpressive,
             liquidGlass = p[LIQUID_GLASS] ?: d.liquidGlass,
+            glassApp = p[GLASS_APP] ?: d.glassApp,
+            glassKeyboard = p[GLASS_KEYBOARD] ?: d.glassKeyboard,
+            glassClarity = p[GLASS_CLARITY] ?: d.glassClarity,
+            glassBlur = p[GLASS_BLUR] ?: d.glassBlur,
+            glassBend = p[GLASS_BEND] ?: d.glassBend,
+            glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
@@ -426,6 +450,12 @@ object SettingsRepository {
             p[SNOWFALL] = new.snowfall
             p[SMART_EXPRESSIVE] = new.smartExpressive
             p[LIQUID_GLASS] = new.liquidGlass
+            p[GLASS_APP] = new.glassApp
+            p[GLASS_KEYBOARD] = new.glassKeyboard
+            p[GLASS_CLARITY] = new.glassClarity
+            p[GLASS_BLUR] = new.glassBlur
+            p[GLASS_BEND] = new.glassBend
+            p[GLASS_RAINBOW] = new.glassRainbow
             p[VOICE_COMPACT] = new.voiceCompact
             p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile

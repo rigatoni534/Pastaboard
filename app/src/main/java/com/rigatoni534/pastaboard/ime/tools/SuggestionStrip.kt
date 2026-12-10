@@ -71,7 +71,7 @@ fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit) {
                         scaleY = scale
                     }
                     .clip(RoundedCornerShape(18.dp))
-                    .frosted(chip)
+                    .frosted(chip, RoundedCornerShape(18.dp))
                     .clickable(interactionSource = interaction, indication = ripple(), enabled = word.isNotEmpty()) {
                         haptics?.tap()
                         onPick(word)

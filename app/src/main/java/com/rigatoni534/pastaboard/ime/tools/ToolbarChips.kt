@@ -81,7 +81,7 @@ private fun Chip(modifier: Modifier, onClick: () -> Unit, onDismiss: () -> Unit,
         modifier
             .height(38.dp)
             .clip(RoundedCornerShape(19.dp))
-            .frosted(colors.secondaryContainer)
+            .frosted(colors.secondaryContainer, RoundedCornerShape(19.dp))
             .clickable {
                 haptics?.tap()
                 onClick()

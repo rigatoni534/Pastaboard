@@ -136,7 +136,7 @@ fun TrainerScreen() {
         }
     }
 
-    Column(Modifier.fillMaxSize().imePadding()) {
+    Column(Modifier.fillMaxSize().padding(bottom = com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current).imePadding()) {
         TopAppBar(
             title = { Text("Touch trainer") },
             actions = {

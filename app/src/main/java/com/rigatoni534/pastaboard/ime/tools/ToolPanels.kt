@@ -270,7 +270,7 @@ fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Keyb
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
+                        .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest, CircleShape)
                         .clickable { onChange { it.copy(themeMode = mode) } }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -287,7 +287,7 @@ fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Keyb
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
+                    .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest, CircleShape)
                     .clickable { onChange { it.copy(dynamicColor = true, amoled = false) } }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

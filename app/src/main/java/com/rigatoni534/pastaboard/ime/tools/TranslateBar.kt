@@ -97,7 +97,7 @@ fun TranslateBar(
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .frosted(colors.secondaryContainer)
+                    .frosted(colors.secondaryContainer, CircleShape)
                     .clickable { reversed = !reversed }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,

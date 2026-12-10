@@ -799,7 +799,7 @@ private fun KeyVisual(
             .then(
                 if (liquid) {
                     // Liquid glass key: the press color tints the glass instead of filling it.
-                    Modifier.liquidGlass(shape, shownColor, tintAlpha = if (pressed) 0.7f else 0.32f, blur = 2.dp, refraction = 10.dp, rim = false).clip(shape)
+                    Modifier.liquidGlass(shape, shownColor, tintAlpha = if (pressed) 0.7f else 0.32f, blur = 2.dp, refraction = 10.dp).clip(shape)
                 } else {
                     Modifier.clip(shape).then(glass).background(shownBackground)
                 },

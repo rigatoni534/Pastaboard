@@ -261,7 +261,7 @@ private fun SettingsHome(
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val pages = SettingsPage.entries
@@ -373,7 +373,7 @@ private fun SettingsPageScaffold(title: String, modifier: Modifier, onBack: () -
     ) { padding ->
         val entrance = rememberEntrance()
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp + com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Every row on every page springs in after the one above it.

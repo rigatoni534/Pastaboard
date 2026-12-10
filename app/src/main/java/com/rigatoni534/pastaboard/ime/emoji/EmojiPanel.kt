@@ -341,7 +341,7 @@ private fun CategoryTabs(tabs: List<Tab>, selected: Int, onSelect: (Int) -> Unit
                 .width((right - left).coerceAtLeast(0.dp))
                 .height(34.dp)
                 .clip(CircleShape)
-                .frosted(colors.secondaryContainer),
+                .frosted(colors.secondaryContainer, CircleShape),
         )
         Row(Modifier.fillMaxSize()) {
             tabs.forEachIndexed { i, tab ->
@@ -611,7 +611,7 @@ internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: ()
                 .widthIn(min = 96.dp, max = 150.dp)
                 .height(34.dp)
                 .clip(CircleShape)
-                .frosted(colors.secondaryContainer)
+                .frosted(colors.secondaryContainer, CircleShape)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

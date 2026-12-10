@@ -90,6 +90,14 @@ fun Toolbar(
         Modifier
             .fillMaxWidth()
             .then(if (toolbarBg != null) Modifier.background(toolbarBg) else Modifier)
+            // Liquid glass: the toolbar is a floating capsule of glass over the keyboard.
+            .then(
+                if (com.rigatoni534.pastaboard.ui.liquidGlassOn) {
+                    Modifier.padding(horizontal = 4.dp).then(
+                        with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.toolbarGlass() },
+                    )
+                } else Modifier,
+            )
             .heightIn(min = ToolbarHeight)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -177,7 +185,7 @@ private fun ToolbarButton(
                     rotationZ = tilt
                 }
                 .clip(RoundedCornerShape(corner.coerceAtLeast(0.dp)))
-                .frosted(bg)
+                .frosted(bg, RoundedCornerShape(corner.coerceAtLeast(0.dp)))
                 .combinedClickable(
                     interactionSource = interaction,
                     indication = ripple(),
@@ -249,7 +257,7 @@ private fun ScallopButton(
                     .fillMaxSize()
                     .graphicsLayer { rotationZ = spin }
                     .clip(shape)
-                    .frosted(bg),
+                    .frosted(bg, shape),
             )
             Icon(painter, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
         }
@@ -351,7 +359,7 @@ private fun ToolTile(tool: ToolbarItem, badge: Int?, highlighted: Boolean, onCli
                 Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .frosted(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest),
+                    .frosted(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -408,7 +416,7 @@ private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
-            .frosted(colors.surfaceContainerHigh),
+            .frosted(colors.surfaceContainerHigh, RoundedCornerShape(24.dp)),
     ) {
         val slotPx = with(LocalDensity.current) { (maxWidth / order.size).toPx() }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -463,7 +471,7 @@ private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>
                         Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .frosted(if (isDragging) colors.primary else colors.secondaryContainer),
+                            .frosted(if (isDragging) colors.primary else colors.secondaryContainer, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(

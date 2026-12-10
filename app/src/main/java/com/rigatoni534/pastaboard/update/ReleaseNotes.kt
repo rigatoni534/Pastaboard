@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v15",
+        "Glass, done properly",
+        listOf(
+            "Liquid glass gets a floating glass tab bar with a sliding glass pill, like iOS 26. The page scrolls under it and bends through it",
+            "The app keeps its normal dark background, and the glass has no outlines anywhere",
+            "The keyboard's toolbar and tools are glass too",
+            "Liquid glass settings (More → Extras): in the app, on the keyboard, clarity, blur, refraction and rainbow edges",
+        ),
+    ),
+    ReleaseNote(
         "v14",
         "Glass fixes",
         listOf(

@@ -1,5 +1,8 @@
 package com.rigatoni534.pastaboard.ime
 
+import com.rigatoni534.pastaboard.ui.liquidGlass
+import androidx.compose.foundation.shape.CircleShape
+
 import android.content.Context
 import android.graphics.Bitmap
 import com.rigatoni534.pastaboard.home.ExpressiveConfig
@@ -10,6 +13,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -267,7 +271,12 @@ private fun glassScrim(): Color =
  * otherwise it is a plain [color] background. Use after clipping to the surface's shape.
  */
 @Composable
-fun Modifier.frosted(color: Color): Modifier {
+fun Modifier.frosted(color: Color, shape: Shape = CircleShape): Modifier {
+    // Liquid glass: anything with a color turns to glass, tinted with it.
+    if (com.rigatoni534.pastaboard.ui.liquidGlassOn) {
+        return if (color.alpha <= 0.01f) this
+        else liquidGlass(shape, color, tintAlpha = 0.45f, blur = 2.dp, refraction = 8.dp)
+    }
     val backdrop = LocalKeyboardBackdrop.current ?: return background(color)
     return keyGlass(backdrop, glassScrim(), color.alpha).background(color.copy(alpha = color.alpha * backdrop.keyOpacity))
 }

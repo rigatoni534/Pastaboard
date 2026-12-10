@@ -71,6 +71,12 @@ import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.trainer.TrainerScreen
 import com.rigatoni534.pastaboard.ui.theme.PastaboardTheme
 import com.rigatoni534.pastaboard.extras.snowCarve
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
@@ -110,7 +116,7 @@ class MainActivity : ComponentActivity() {
             }
 
             PastaboardTheme(current) {
-              com.rigatoni534.pastaboard.ui.LiquidGlassRoot(current.liquidGlass) {
+              com.rigatoni534.pastaboard.ui.LiquidGlassRoot(current.liquidGlass && current.glassApp) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val motion = MaterialTheme.motionScheme
                     AnimatedContent(
@@ -239,46 +245,82 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { TextButton(onClick = { offerTour = false }) { Text("Maybe later") } },
             )
         }
+        val glassPage = com.rigatoni534.pastaboard.ui.LocalLiquidGlass.current?.let { com.kyant.backdrop.backdrops.rememberLayerBackdrop() }
         Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
-                ShortNavigationBar(
-                    containerColor = com.rigatoni534.pastaboard.ui.glassColor(androidx.compose.material3.ShortNavigationBarDefaults.containerColor),
-                    modifier = with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.navBarGlass() },
-                ) {
-                    Tab.entries.forEach { t ->
-                        val selected = t == tab
-                        // The picked tab's icon pops: a quick squash and a springy bounce back.
-                        val pop = remember { Animatable(1f) }
-                        val navMotion = MaterialTheme.motionScheme
-                        LaunchedEffect(selected) {
-                            if (selected) {
-                                pop.snapTo(0.78f)
-                                pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
-                            }
+              if (glassPage != null) {
+                // Liquid glass: a floating capsule over the page, like iOS 26.
+                com.rigatoni534.pastaboard.ui.GlassTabBar(glassPage, Tab.entries.size, tab.ordinal) { i, selected ->
+                    val t = Tab.entries[i]
+                    val pop = remember { Animatable(1f) }
+                    LaunchedEffect(selected) {
+                        if (selected) {
+                            pop.snapTo(0.78f)
+                            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
                         }
-                        ShortNavigationBarItem(
-                            selected = selected,
-                            onClick = {
+                    }
+                    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    androidx.compose.foundation.layout.Column(
+                        Modifier
+                            .fillMaxSize()
+                            .smartTap(MaterialTheme.colorScheme.secondaryContainer)
+                            .clickable(interactionSource = null, indication = null) {
                                 if (t != tab) com.rigatoni534.pastaboard.ui.SmartMotion.open()
                                 tab = t
                             },
-                            modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
-                            icon = {
-                                val iconPainter = painterResource(if (selected) t.iconFilled else t.icon)
-                                Icon(
-                                    iconPainter,
-                                    contentDescription = null,
-                                    modifier = Modifier.snowCarve(iconPainter).graphicsLayer {
-                                        scaleX = pop.value
-                                        scaleY = pop.value
-                                    },
-                                )
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) {
+                        val iconPainter = painterResource(if (selected) t.iconFilled else t.icon)
+                        Icon(
+                            iconPainter,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(24.dp).snowCarve(iconPainter).graphicsLayer {
+                                scaleX = pop.value
+                                scaleY = pop.value
                             },
-                            label = { Text(t.label) },
                         )
+                        Text(t.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
                     }
                 }
+              } else {
+                    ShortNavigationBar {
+                        Tab.entries.forEach { t ->
+                            val selected = t == tab
+                            // The picked tab's icon pops: a quick squash and a springy bounce back.
+                            val pop = remember { Animatable(1f) }
+                            val navMotion = MaterialTheme.motionScheme
+                            LaunchedEffect(selected) {
+                                if (selected) {
+                                    pop.snapTo(0.78f)
+                                    pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+                                }
+                            }
+                            ShortNavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (t != tab) com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                                    tab = t
+                                },
+                                modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
+                                icon = {
+                                    val iconPainter = painterResource(if (selected) t.iconFilled else t.icon)
+                                    Icon(
+                                        iconPainter,
+                                        contentDescription = null,
+                                        modifier = Modifier.snowCarve(iconPainter).graphicsLayer {
+                                            scaleX = pop.value
+                                            scaleY = pop.value
+                                        },
+                                    )
+                                },
+                                label = { Text(t.label) },
+                            )
+                        }
+                    }
+              }
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
@@ -288,7 +330,12 @@ class MainActivity : ComponentActivity() {
                 backTarget = Tab.Home,
                 enabled = tab != Tab.Home,
                 onBack = { tab = Tab.Home },
-                modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+                modifier = if (glassPage != null) {
+                    // The page runs under the glass bar (which bends it); lists leave room at the end.
+                    Modifier.fillMaxSize().layerBackdrop(glassPage).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current)
+                } else {
+                    Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
+                },
                 label = "tab",
                 // Fade through: the new tab rises in slightly smaller and grows to size, nudged
                 // toward the side it came from.
@@ -303,6 +350,9 @@ class MainActivity : ComponentActivity() {
                         )
                 },
             ) { t ->
+                  CompositionLocalProvider(
+                      com.rigatoni534.pastaboard.ui.LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
+                  ) {
                     when (t) {
                         Tab.Home -> HomeScreen(
                             settings = settings,
@@ -327,6 +377,7 @@ class MainActivity : ComponentActivity() {
                             onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },
                         )
                     }
+                  }
             }
         }
         val pageMotion = MaterialTheme.motionScheme
