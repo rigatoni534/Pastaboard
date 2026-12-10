@@ -1,7 +1,7 @@
 {
-  "version": "v19",
-  "name": "Pastaboard Experimental v19",
-  "notes": "- Glass cards are clear: a thin smoky tint instead of a muddy fill.\n- Light catches the rim of each pane, and edges bend what's behind more.\n- Home's shapes are full color behind every card.",
+  "version": "v20",
+  "name": "Pastaboard Experimental v20",
+  "notes": "- Snow piles up as smooth white drifts, and falling snow is white.\n- Icons in the snow are pressed in with thick rounded lines.\n- Popups are real liquid glass.\n- Every page has still shapes behind the glass.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
