@@ -253,6 +253,15 @@ fun KeyboardRoot(
                         })
                         else -> null
                     }
+                    val hide = settings.hideToolbar
+                    if (hide != "off" && panel == Panel.None) {
+                        // Hidden toolbar: only what's left of it. Emoji tabs and search always show.
+                        val keep = if (hide == "tools") center else emojiTabs
+                        if (keep != null || hide == "tools") {
+                            Box(Modifier.fillMaxWidth().height(ToolbarHeight), contentAlignment = Alignment.Center) { keep?.invoke() }
+                        }
+                        return@Column
+                    }
                     Toolbar(
                         tools = settings.toolbar.mapNotNull(::itemFor),
                         omni = itemFor(settings.omniTool),
@@ -314,7 +323,8 @@ fun KeyboardRoot(
         LocalKeyPreview provides previewState,
         LocalKeyHaptics provides haptics,
         LocalShowPressPreview provides settings.keyPopup,
-        LocalKeyScale provides scale,
+        // Full hide, grow keys: the keys take over the toolbar's height.
+        LocalKeyScale provides if (settings.hideToolbar == "grow") scale * GrowWithoutToolbar else scale,
         LocalStyleSheet provides style,
         LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
         LocalKeyAppearance provides KeyAppearance(
@@ -487,3 +497,6 @@ private fun FloatingKeyboard(
         }
     }
 }
+
+/** How much taller the keys get to fill the toolbar's space (four rows of keys plus their gaps). */
+private val GrowWithoutToolbar = (51f * 4 + 11f * 3 + 46f) / (51f * 4 + 11f * 3)

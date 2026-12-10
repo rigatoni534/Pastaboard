@@ -73,6 +73,7 @@ import com.rigatoni534.pastaboard.update.UpdateCard
 import com.rigatoni534.pastaboard.update.WhatsNewDialog
 import com.rigatoni534.pastaboard.update.releaseNoteFor
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 
 const val RepoUrl = "https://github.com/rigatoni534/Pastaboard"
 
@@ -80,6 +81,7 @@ private val Credits = listOf(
     "Material 3 Expressive & Jetpack Compose" to "Google · Apache 2.0",
     "Material Symbols Rounded icons" to "Google · Apache 2.0",
     "Emoji data (androidx.emoji2)" to "Google · Apache 2.0",
+    "Emoji names and search words (CLDR)" to "Unicode · Unicode License v3",
     "MaterialKolor color schemes" to "Jordon de Hoog · MIT",
     "On-device translation" to "Google ML Kit",
     "Letter statistics" to "Public-domain books from Project Gutenberg",
@@ -204,6 +206,8 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
                     }
                 }
             } }
+            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Backup") } }
+            item { Box(Modifier.springIn(entrance, 7)) { Column { BoardBackupRows() } } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Help") } }
             item { Box(Modifier.springIn(entrance, 8)) {
                 Group(position = GroupPosition.Single, onClick = onOpenTour) {
@@ -231,6 +235,15 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
                     SettingTitle(R.drawable.ms_restart_alt, "Run setup again")
                     SettingSubtitle("Enable or switch to Pastaboard")
                 }
+            } }
+            item { Box(Modifier.springIn(entrance, 13)) {
+                Text(
+                    "Eggdog has immense aura.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp),
+                )
             } }
         }
     }

@@ -653,6 +653,37 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
             m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
         }
     }
+    item { SectionHeader("Hide toolbar") }
+    val modes = listOf(
+        Triple("off", "Show the toolbar", "Tools, suggestions and chips above the keys"),
+        Triple("grow", "Full hide, grow keys", "No toolbar at all. The keys get taller to fill its space"),
+        Triple("shrink", "Full hide, don't grow keys", "No toolbar at all. The keyboard gets shorter"),
+        Triple("tools", "Only hide tools", "Keep word suggestions and clipboard chips, hide the tool buttons"),
+    )
+    modes.forEachIndexed { i, (id, title, sub) ->
+        item {
+            Group(
+                position = when (i) { 0 -> GroupPosition.First; modes.lastIndex -> GroupPosition.Last; else -> GroupPosition.Middle },
+                onClick = { onChange { it.copy(hideToolbar = id) } },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.RadioButton(selected = settings.hideToolbar == id, onClick = null)
+                }
+            }
+        }
+    }
+    item {
+        Text(
+            "With the toolbar hidden, tools like Translate and Resize can't be opened from the keyboard. Emoji tabs and emoji search still show.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+        )
+    }
     item { SectionHeader("Tools") }
     item {
         Group(position = GroupPosition.First) {

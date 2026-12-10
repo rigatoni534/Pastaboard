@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v9**, based on stable 1.0.1.
+**Current version: Experimental v10**, based on stable 1.0.1.
 **Download:** [the website](https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.apk), or the
 [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
@@ -20,6 +20,18 @@ replacing it.
 ## New in Experimental
 
 Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pastaboard)), plus:
+
+### Backups, emoji and the toolbar
+
+- **.board files** (More → Backup). Export your data to a `.board` file, ticking exactly what goes in: theme,
+  keyboard settings, toolbar, Smart Touch data, autocorrect & autopunctuation data, usage stats, clipboard
+  history, modules and recent emoji. Import one on this phone or another, choosing which parts to bring in
+  (modules are off unless you tick them, since they run code). Pastaboard restarts after importing.
+- **Emoji search.** The magnifier in the emoji keyboard's bottom row turns the letters into a search box: type
+  "dog", "heart", "party"... and tap a result. Names and search words come from Unicode CLDR, bundled in the app.
+  Long-press any emoji to see its name and search words.
+- **Hide toolbar** (Settings → Toolbar): show it (default); full hide and grow the keys into its space; full hide
+  and let the keyboard get shorter; or only hide the tools and keep word suggestions and clipboard chips.
 
 ### Stats, Wrapped and Extras
 
@@ -32,7 +44,8 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
   Gatsby's worth of words"). Earlier years' Wrapped are in All stats → Year any time.
 - **Extras** (More → Extras). **Snowfall**, available December 1 to February 1: snow falls over the app and follows
   your phone's tilt, piles up along the bottom, slides when you tilt, falls off when you turn the phone over, and
-  flies everywhere when you shake it.
+  flies everywhere when you shake it. The flakes are Material shapes that spin, stretch with speed and squish
+  like jelly, and the pile's surface ripples where they land.
 
 ### Backgrounds
 
@@ -166,10 +179,10 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 - **Not guaranteed to work.** New features in this branch get less testing than stable releases, and some
   haven't been tried on a real phone yet.
-- **v4 to v9 are signed with a temporary key.** Each updates over the one before, but none **can update over
+- **v4 to v10 are signed with a temporary key.** Each updates over the one before, but none **can update over
   v3 or earlier Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The
   next build signed with the usual key won't update over these either.
-- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v9.** Stable 1.0.1 only
+- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v10.** Stable 1.0.1 only
   accepts data from an app signed with its own key. Copying from stable *into* Experimental works.
 - **Noto Color Emoji makes the app about 10 MB bigger.** Noto is only used in the picker; the emoji you send
   look however the app you send them to shows them.

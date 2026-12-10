@@ -14,8 +14,8 @@ android {
         applicationId = "com.rigatoni534.pastaboard.experimental"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "v9"
+        versionCode = 10
+        versionName = "v10"
         buildConfigField("String", "CHANNEL", "\"experimental\"")
         // The stable version this branch is built on: modules check compatibility against it.
         buildConfigField("String", "BASE_VERSION", "\"1.0.1\"")

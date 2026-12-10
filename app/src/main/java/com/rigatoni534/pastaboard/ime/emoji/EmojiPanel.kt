@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -146,6 +147,7 @@ internal fun rememberEmojiPanelState(): EmojiPanelState {
     val state = remember { EmojiPanelState(gridState, scope) }
     val noto = EmojiFont.ready
     val categories by produceState(EmojiData.peek(), noto) { value = EmojiData.load(context) }
+    LaunchedEffect(Unit) { EmojiSearch.load(context) }
     LaunchedEffect(categories) {
         val cats = categories ?: return@LaunchedEffect
         val (items, tabs) = withContext(Dispatchers.Default) { buildGrid(cats, EmojiRecents(context).get()) }
@@ -180,6 +182,7 @@ internal fun EmojiPanel(
     onSpace: () -> Unit,
     onAbc: () -> Unit,
     onBackspace: () -> Unit,
+    onSearch: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val recentsStore = remember { EmojiRecents(context) }
@@ -192,7 +195,8 @@ internal fun EmojiPanel(
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth().height(height).onPlaced { panelCoords[0] = it }) {
-        val spaceWidth = maxWidth - sideKeyWidth * 2 - KeyGap * 2
+        val searchWidth = sideKeyWidth * 0.8f
+        val spaceWidth = maxWidth - sideKeyWidth * 2 - searchWidth - KeyGap * 3
 
         Column(Modifier.fillMaxSize()) {
             if (!state.loaded) {
@@ -255,6 +259,14 @@ internal fun EmojiPanel(
             Spacer(Modifier.height(6.dp))
             KeyRow {
                 LabelKey("ABC", sideKeyWidth, pill = true, onTap = onAbc)
+                IconKey(
+                    width = searchWidth,
+                    icon = R.drawable.ms_search,
+                    iconFilled = R.drawable.ms_search_fill,
+                    description = "Search emoji",
+                    style = KeyStyle.Secondary,
+                    onTap = onSearch,
+                )
                 SpaceKey(spaceWidth, onTap = onSpace)
                 IconKey(
                     width = sideKeyWidth,
@@ -472,11 +484,8 @@ private fun EmojiCell(
                         scope.launch { press.up(index) }
                     },
                     onTap = { onPick(currentEmoji.base) },
-                    onLongPress = if (hasVariants) {
-                        { coords[0]?.let { onShowVariants(currentEmoji, it) } }
-                    } else {
-                        null
-                    },
+                    // Long-press: skin tones / genders if it has them, and its name either way.
+                    onLongPress = { coords[0]?.let { onShowVariants(currentEmoji, it) } },
                 )
             },
         contentAlignment = Alignment.Center,
@@ -488,7 +497,8 @@ private fun EmojiCell(
 /** Skin-tone / gender chooser, drawn inside the keyboard (no separate window) and kept on screen. */
 @Composable
 private fun VariantsBubble(req: VariantRequest, onPick: (String) -> Unit) {
-    val all = req.emoji.variants
+    val all = req.emoji.variants.ifEmpty { listOf(req.emoji.base) }
+    val info = remember(req.emoji.base) { EmojiSearch.info(req.emoji.base) }
     val rows: List<List<String>> = when {
         all.size <= 7 -> listOf(all)
         else -> {
@@ -516,6 +526,24 @@ private fun VariantsBubble(req: VariantRequest, onPick: (String) -> Unit) {
                 },
             ) {
                 Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (info != null) {
+                        Text(
+                            info.name.replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp).widthIn(max = 260.dp),
+                        )
+                        if (info.keywords.isNotEmpty()) {
+                            Text(
+                                info.keywords.take(5).joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp).padding(bottom = 4.dp).widthIn(max = 260.dp),
+                            )
+                        }
+                    }
                     rows.forEach { row ->
                         Row {
                             row.forEach { v ->
@@ -546,6 +574,84 @@ private fun VariantsBubble(req: VariantRequest, onPick: (String) -> Unit) {
             val y = (if (above >= 0f) above else req.anchor.bottom + gap)
                 .coerceIn(0f, (constraints.maxHeight - bubble.height).coerceAtLeast(0).toFloat())
             bubble.place(x.roundToInt(), y.roundToInt())
+        }
+    }
+}
+
+/**
+ * Emoji search, shown in the toolbar while the letters type into it: back arrow, the query, and
+ * matching emojis to tap.
+ */
+@Composable
+internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val recents = remember { EmojiRecents(context) }
+    val noto = EmojiFont.ready
+    val all by produceState(EmojiData.peek(), noto) { value = EmojiData.load(context) }
+    val names by produceState<Map<String, EmojiInfo>?>(null) { value = EmojiSearch.load(context) }
+    val flat = remember(all) { all?.flatMap { it.emojis }.orEmpty() }
+    val results = remember(query, flat, names) {
+        if (query.isBlank() || names == null) recents.get().map { Emoji(it, emptyList()) } else EmojiSearch.search(query, flat)
+    }
+    val haptics = LocalKeyHaptics.current
+    Row(Modifier.fillMaxWidth().height(TabsHeight), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .combinedClickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) { Icon(painterResource(R.drawable.ms_arrow_back), "Back to emoji", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
+        Row(
+            Modifier
+                .widthIn(min = 96.dp, max = 150.dp)
+                .height(34.dp)
+                .clip(CircleShape)
+                .frosted(colors.secondaryContainer)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ms_search), null, tint = colors.onSecondaryContainer, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            // A blinking cursor after what you've typed.
+            val blink = remember { Animatable(1f) }
+            LaunchedEffect(query) {
+                blink.snapTo(1f)
+                while (true) {
+                    kotlinx.coroutines.delay(530)
+                    blink.snapTo(if (blink.value > 0.5f) 0f else 1f)
+                }
+            }
+            Text(
+                if (query.isEmpty()) "Search" else query,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (query.isEmpty()) colors.onSecondaryContainer.copy(alpha = 0.6f) else colors.onSecondaryContainer,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.StartEllipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Box(Modifier.width(1.5.dp).height(16.dp).graphicsLayer { alpha = blink.value }.background(colors.primary))
+        }
+        Spacer(Modifier.width(4.dp))
+        if (query.isNotBlank() && results.isEmpty()) {
+            Text("No emoji found", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        }
+        androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            items(results.size, key = { results[it].base }) { i ->
+                val e = results[i].base
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(MaterialShapes.Cookie6Sided.toShape())
+                        .combinedClickable(onClick = {
+                            haptics?.tap()
+                            onPick(e)
+                            recents.add(e)
+                        }),
+                    contentAlignment = Alignment.Center,
+                ) { BasicText(e, style = EmojiFont.style(24.sp), maxLines = 1) }
+            }
         }
     }
 }

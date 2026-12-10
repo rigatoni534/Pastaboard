@@ -135,6 +135,8 @@ data class KeyboardSettings(
     val backgroundPreset: String = "",
     /** How each Expressive background is tuned (see [com.rigatoni534.pastaboard.home.ExpressiveConfig]); "" = all default. */
     val expressive: String = "",
+    /** Hide the toolbar: "off", "grow" (all of it, keys get taller), "shrink" (all of it, keyboard gets shorter) or "tools" (keep suggestions). */
+    val hideToolbar: String = "off",
     /** Extras: snow falls over the app (only in season, Dec 1 – Feb 1). */
     val snowfall: Boolean = false,
     /** Extras: snow piles up at the bottom of the screen. */
@@ -232,6 +234,7 @@ object SettingsRepository {
     private val BG_DIM = floatPreferencesKey("background_dim")
     private val EXPRESSIVE = stringPreferencesKey("expressive_config")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
+    private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
     private val KEY_OPACITY = floatPreferencesKey("key_opacity")
     private val BG_ZOOM = floatPreferencesKey("background_zoom")
@@ -290,6 +293,7 @@ object SettingsRepository {
             backgroundPreset = p[BG_PRESET] ?: d.backgroundPreset,
             expressive = p[EXPRESSIVE] ?: d.expressive,
             snowfall = p[SNOWFALL] ?: d.snowfall,
+            hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
             backgroundDim = p[BG_DIM] ?: d.backgroundDim,
             keyOpacity = p[KEY_OPACITY] ?: d.keyOpacity,
@@ -308,6 +312,32 @@ object SettingsRepository {
         context.applicationContext.dataStore.data.map(::read).distinctUntilChanged()
 
     suspend fun current(context: Context): KeyboardSettings = flow(context).first()
+
+    /** Every stored setting whose name passes [keep], as it's stored (for .board files). */
+    suspend fun exportRaw(context: Context, keep: (String) -> Boolean): Map<String, Any> =
+        context.applicationContext.dataStore.data.first().asMap()
+            .filterKeys { keep(it.name) }
+            .mapKeys { it.key.name }
+
+    /** Replaces the stored settings whose names pass [keep] with [values]. */
+    @Suppress("UNCHECKED_CAST")
+    suspend fun importRaw(context: Context, keep: (String) -> Boolean, values: Map<String, Any>) {
+        context.applicationContext.dataStore.edit { p ->
+            p.asMap().keys.filter { keep(it.name) }.forEach { p.remove(it as Preferences.Key<Any>) }
+            for ((k, v) in values) {
+                if (!keep(k)) continue
+                when (v) {
+                    is Boolean -> p[booleanPreferencesKey(k)] = v
+                    is Int -> p[intPreferencesKey(k)] = v
+                    is Long -> p[longPreferencesKey(k)] = v
+                    is Float -> p[floatPreferencesKey(k)] = v
+                    is Double -> p[androidx.datastore.preferences.core.doublePreferencesKey(k)] = v
+                    is String -> p[stringPreferencesKey(k)] = v
+                    is Set<*> -> p[androidx.datastore.preferences.core.stringSetPreferencesKey(k)] = v.map { it.toString() }.toSet()
+                }
+            }
+        }
+    }
 
     suspend fun update(context: Context, transform: (KeyboardSettings) -> KeyboardSettings) {
         context.applicationContext.dataStore.edit { p ->
@@ -357,6 +387,7 @@ object SettingsRepository {
             p[BG_PRESET] = new.backgroundPreset
             p[EXPRESSIVE] = new.expressive
             p[SNOWFALL] = new.snowfall
+            p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile
             p[BG_DIM] = new.backgroundDim
             p[KEY_OPACITY] = new.keyOpacity

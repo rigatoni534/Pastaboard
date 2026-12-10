@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.ime.emoji.EmojiCategoryBar
 import com.rigatoni534.pastaboard.ime.emoji.EmojiPanel
+import com.rigatoni534.pastaboard.ime.emoji.EmojiSearchBar
 import com.rigatoni534.pastaboard.ime.emoji.rememberEmojiPanelState
 
 sealed interface Key {
@@ -210,6 +211,32 @@ internal fun KeyboardLayout(
     var shift by remember { mutableStateOf(ShiftState.Off) }
     var lastShiftTap by remember { mutableLongStateOf(0L) }
     var autoShifted by remember { mutableStateOf(false) }
+    // Emoji search: while this isn't null, the letters type into it instead of the text field.
+    var emojiQuery by remember { mutableStateOf<String?>(null) }
+    val sendKey = onKey
+    @Suppress("NAME_SHADOWING")
+    val onKey: (Key) -> Unit = { k ->
+        val q = emojiQuery
+        if (q == null || page == Page.Emoji) {
+            sendKey(k)
+        } else {
+            when (k) {
+                is Key.Char -> emojiQuery = q + k.text.lowercase()
+                Key.Space -> if (q.isNotEmpty() && !q.endsWith(" ")) emojiQuery = "$q "
+                Key.Backspace -> if (q.isEmpty()) {
+                    emojiQuery = null
+                    page = Page.Emoji
+                } else {
+                    emojiQuery = q.dropLast(1)
+                }
+                Key.Enter -> {
+                    emojiQuery = null
+                    page = Page.Emoji
+                }
+                else -> Unit
+            }
+        }
+    }
 
     // Auto-capitalization: shift on at the start of a sentence, off again once you've moved on.
     LaunchedEffect(autoCaps) {
@@ -239,7 +266,21 @@ internal fun KeyboardLayout(
     }
 
     val emojiState = if (page == Page.Emoji && panel == null && numpad == null) rememberEmojiPanelState() else null
-    val emojiTabs: (@Composable () -> Unit)? = if (emojiState != null) ({ EmojiCategoryBar(emojiState) }) else null
+    val searching = emojiQuery != null && page != Page.Emoji && panel == null && numpad == null
+    val emojiTabs: (@Composable () -> Unit)? = when {
+        emojiState != null -> ({ EmojiCategoryBar(emojiState) })
+        searching -> ({
+            EmojiSearchBar(
+                query = emojiQuery.orEmpty(),
+                onPick = { sendKey(Key.Char(it)) },
+                onClose = {
+                    emojiQuery = null
+                    page = Page.Emoji
+                },
+            )
+        })
+        else -> null
+    }
 
     val keyboardBg = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer
     Surface(color = keyboardBg) {
@@ -289,8 +330,16 @@ internal fun KeyboardLayout(
                             sideKeyWidth = span(1.5f),
                             onEmoji = { onKey(Key.Char(it)) },
                             onSpace = { onKey(Key.Space) },
-                            onAbc = { page = Page.Letters },
+                            onAbc = {
+                                emojiQuery = null
+                                page = Page.Letters
+                            },
                             onBackspace = { onKey(Key.Backspace) },
+                            onSearch = {
+                                emojiQuery = ""
+                                shift = ShiftState.Off
+                                page = Page.Letters
+                            },
                         )
                         return@AnimatedContent
                     }

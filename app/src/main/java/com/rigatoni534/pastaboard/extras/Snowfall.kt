@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.rigatoni534.pastaboard.extras
 
 import android.hardware.Sensor
@@ -22,6 +24,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.graphics.shapes.toPath
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -57,6 +66,18 @@ private class Snow(private val dp: Float) {
     val r = FloatArray(n) { (1.1f + Random.nextFloat() * Random.nextFloat() * 2.8f) * dp }
     private val phase = FloatArray(n) { Random.nextFloat() * 6.28f }
     private val sway = FloatArray(n) { 0.6f + Random.nextFloat() * 1.4f }
+    /** Expressive bits: which shape each flake is, how it spins, its tint and its jelly wobble. */
+    val shape = IntArray(n) { Random.nextInt(FlakeShapeCount) }
+    val angle = FloatArray(n) { Random.nextFloat() * 360f }
+    private val baseSpin = FloatArray(n) { (Random.nextFloat() - 0.5f) * 160f }
+    private val spin = baseSpin.copyOf()
+    val tint = FloatArray(n) { Random.nextFloat() * Random.nextFloat() }
+    /** Squish: a spring per flake, kicked when it's shaken or bumps the pile. */
+    val squish = FloatArray(n)
+    private val squishV = FloatArray(n)
+    /** The pile's surface wobbles like jelly: an offset per column, rippling to its neighbors. */
+    var bump = FloatArray(0)
+    private var bumpV = FloatArray(0)
 
     var w = 0f
     var h = 0f
@@ -77,7 +98,11 @@ private class Snow(private val dp: Float) {
         w = width
         h = height
         val cols = ceil(w / colW).toInt() + 1
-        if (pile.size != cols) pile = FloatArray(cols)
+        if (pile.size != cols) {
+            pile = FloatArray(cols)
+            bump = FloatArray(cols)
+            bumpV = FloatArray(cols)
+        }
         if (first) for (i in 0 until n) {
             x[i] = Random.nextFloat() * w
             y[i] = Random.nextFloat() * h
@@ -132,7 +157,10 @@ private class Snow(private val dp: Float) {
             for (i in 0 until n) {
                 vx[i] += (Random.nextFloat() - 0.5f) * 500f * dp * shake
                 vy[i] += (Random.nextFloat() - 0.5f) * 500f * dp * shake
+                squishV[i] += (Random.nextFloat() - 0.3f) * 40f * shake
+                spin[i] += (Random.nextFloat() - 0.5f) * 600f * shake
             }
+            for (c in 0 until cols) bumpV[c] += (Random.nextFloat() - 0.5f) * 300f * dp * shake
             shake = 0f
         }
 
@@ -146,15 +174,21 @@ private class Snow(private val dp: Float) {
             vy[i] += (ty - vy[i]) * drag
             x[i] += vx[i] * dt
             y[i] += vy[i] * dt
+            // Spin at its own pace (settling back after a shake), and wobble back from any squish.
+            spin[i] += (baseSpin[i] - spin[i]) * min(1f, dt * 0.8f)
+            angle[i] = (angle[i] + spin[i] * dt) % 360f
+            squishV[i] += (-170f * squish[i] - 7f * squishV[i]) * dt
+            squish[i] += squishV[i] * dt
 
             val m = 10f * dp
             if (x[i] < -m) x[i] += w + 2 * m else if (x[i] > w + m) x[i] -= w + 2 * m
 
             if (piling && gy > 0.25f && y[i] > 0f) {
                 val c = (x[i] / colW).toInt().coerceIn(0, cols - 1)
-                if (y[i] + r[i] >= h - pile[c]) {
-                    // A flake's worth of snow, packed loosely.
+                if (y[i] + r[i] >= h - pile[c] - bump[c]) {
+                    // A flake's worth of snow, packed loosely; the surface jiggles where it lands.
                     pile[c] = min(maxPile, pile[c] + r[i] * r[i] * 1.1f / colW)
+                    bumpV[c] -= vy[i] * 0.35f * (r[i] / (3f * dp))
                     respawn(i, ex, ey)
                     continue
                 }
@@ -165,6 +199,19 @@ private class Snow(private val dp: Float) {
         if (!piling) {
             pile.fill(0f)
             return
+        }
+        // Jelly surface: each column springs back and tugs its neighbors, so bumps ripple outward.
+        for (c in 0 until cols) {
+            val left = if (c > 0) bump[c - 1] else bump[c]
+            val right = if (c < cols - 1) bump[c + 1] else bump[c]
+            val a = -90f * bump[c] + 900f * (left + right - 2 * bump[c]) / (cols.coerceAtLeast(1) / 40f + 1f) - 6f * bumpV[c]
+            bumpV[c] += a * dt
+        }
+        val limit = 10f * dp
+        for (c in 0 until cols) {
+            bump[c] = (bump[c] + bumpV[c] * dt).coerceIn(-limit, limit)
+            // No pile, nothing to wobble.
+            if (pile[c] < 1f * dp) bump[c] *= pile[c] / (1f * dp)
         }
         // The pile settles: snow slides off steep bits, and toward whichever side is tilted down.
         val slope = 0.9f * colW
@@ -200,6 +247,13 @@ private class Snow(private val dp: Float) {
         }
     }
 }
+
+/** Expressive flakes: soft Material shapes instead of dots. */
+private val FlakeShapes = listOf(
+    MaterialShapes.Flower, MaterialShapes.Sunny, MaterialShapes.Cookie12Sided, MaterialShapes.SoftBurst,
+    MaterialShapes.Cookie6Sided, MaterialShapes.Puffy, MaterialShapes.Clover4Leaf,
+)
+private val FlakeShapeCount = FlakeShapes.size
 
 /** Snow over the whole app. Doesn't catch touches; pauses when the app isn't on screen. */
 @Composable
@@ -265,34 +319,60 @@ fun SnowfallOverlay(pileUp: Boolean, modifier: Modifier = Modifier) {
         }
     }
 
-    val edge = Color(0x664A6A8A)
-    val pileTop = Color(0xFFFFFFFF)
-    val pileBottom = Color(0xFFE3ECF5)
+    val colors = MaterialTheme.colorScheme
+    val edge = colors.primary.copy(alpha = 0.32f)
+    val accent = colors.primaryContainer
+    val accent2 = colors.tertiaryContainer
+    val pileTop = Color.White
+    val pileBottom = lerp(Color.White, colors.primaryContainer, 0.45f)
+    val shapes = remember { FlakeShapes.map { it.toPath().asComposePath() } }
+    val fills = remember(accent, accent2) {
+        Array(snow.n) { i -> lerp(Color.White, if (i % 2 == 0) accent else accent2, snow.tint[i] * 0.7f) }
+    }
     Canvas(modifier.fillMaxSize().onSizeChanged { snow.resize(it.width.toFloat(), it.height.toFloat()) }) {
         if (frame < 0L) return@Canvas // reading it redraws every frame
         for (i in 0 until snow.n) {
-            val c = Offset(snow.x[i], snow.y[i])
-            // A faint outline so the snow shows on light backgrounds too.
-            drawCircle(edge, snow.r[i] + 0.8f * dp, c)
-            drawCircle(Color.White, snow.r[i], c)
+            val r = snow.r[i]
+            val vx = snow.vx[i]
+            val vy = snow.vy[i]
+            // Stretch along the way it's moving (more when fast), squish when kicked, then the spin.
+            val speed = hypot(vx, vy)
+            val stretch = 1f + min(speed / (420f * dp), 0.45f) + snow.squish[i] * 0.06f
+            val dir = Math.toDegrees(kotlin.math.atan2(vy, vx).toDouble()).toFloat()
+            val size = r * 2.6f
+            withTransform({
+                translate(snow.x[i], snow.y[i])
+                rotate(dir, Offset.Zero)
+                scale(stretch, 1f / stretch, Offset.Zero)
+                rotate(snow.angle[i] - dir, Offset.Zero)
+                scale(size, size, Offset.Zero)
+                translate(-0.5f, -0.5f)
+            }) {
+                val path = shapes[snow.shape[i]]
+                // A faint outline so the snow shows on light backgrounds too.
+                drawPath(path, edge, style = Stroke(1.4f / size))
+                drawPath(path, fills[i])
+            }
         }
         val p = snow.pile
         if (p.isNotEmpty() && p.any { it > 0.5f }) {
             val path = Path()
             val h = size.height
             path.moveTo(0f, h)
-            path.lineTo(0f, h - p[0])
+            val b = snow.bump
+            fun top(c: Int) = (p[c] + b[c]).coerceAtLeast(0f)
+            path.lineTo(0f, h - top(0))
             for (c in 1 until p.size) {
                 val x0 = (c - 1) * snow.colW + snow.colW / 2
                 val x1 = c * snow.colW + snow.colW / 2
-                path.quadraticTo(x0, h - p[c - 1], (x0 + x1) / 2, h - (p[c - 1] + p[c]) / 2)
+                path.quadraticTo(x0, h - top(c - 1), (x0 + x1) / 2, h - (top(c - 1) + top(c)) / 2)
             }
-            path.lineTo(size.width, h - p.last())
+            path.lineTo(size.width, h - top(p.lastIndex))
             path.lineTo(size.width, h)
             path.close()
             val top = h - (p.maxOrNull() ?: 0f)
             drawPath(path, Brush.verticalGradient(listOf(pileTop, pileBottom), startY = top, endY = h))
-            drawPath(path, edge, style = Stroke(1.2f * dp))
+            drawPath(path, edge, style = Stroke(1.5f * dp))
         }
     }
 }

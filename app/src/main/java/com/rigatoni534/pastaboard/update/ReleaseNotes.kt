@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v10",
+        "Backups and emoji search",
+        listOf(
+            "Export your theme, settings, Smart Touch data and more to a .board file, choosing exactly what goes in, and import it anywhere (More → Backup)",
+            "Emoji search: tap the magnifier in the emoji keyboard and type. Long-press any emoji to see its name",
+            "Hide toolbar (Settings → Toolbar): hide all of it and grow the keys, hide all of it, or hide just the tools",
+            "Snowfall is more Expressive: spinning shape flakes that stretch and squish, and a jelly snow pile that ripples",
+        ),
+    ),
+    ReleaseNote(
         "v9",
         "Let it snow",
         listOf(
