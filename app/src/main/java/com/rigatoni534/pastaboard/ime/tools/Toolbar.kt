@@ -93,9 +93,7 @@ fun Toolbar(
             // Liquid glass: the toolbar is a floating capsule of glass over the keyboard.
             .then(
                 if (com.rigatoni534.pastaboard.ui.liquidGlassOn) {
-                    Modifier.padding(horizontal = 4.dp).then(
-                        with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.toolbarGlass() },
-                    )
+                    with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.toolbarGlass() }
                 } else Modifier,
             )
             .heightIn(min = ToolbarHeight)

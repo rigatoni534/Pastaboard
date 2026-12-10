@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v16",
+        "Liquid tabs",
+        listOf(
+            "Grab the glass pill in the tab bar and slide it between tabs: it lifts and magnifies under your finger, then settles on a tab",
+            "The pill stretches like a drop of liquid as it moves",
+            "The keyboard's glass toolbar is a straight strip again, no rounded ends",
+            "Clipboard items are liquid glass too",
+        ),
+    ),
+    ReleaseNote(
         "v15",
         "Glass, done properly",
         listOf(

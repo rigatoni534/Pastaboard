@@ -251,7 +251,13 @@ class MainActivity : ComponentActivity() {
             bottomBar = {
               if (glassPage != null) {
                 // Liquid glass: a floating capsule over the page, like iOS 26.
-                com.rigatoni534.pastaboard.ui.GlassTabBar(glassPage, Tab.entries.size, tab.ordinal) { i, selected ->
+                com.rigatoni534.pastaboard.ui.GlassTabBar(
+                    glassPage, Tab.entries.size, tab.ordinal,
+                    onSelect = { i ->
+                        com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                        tab = Tab.entries[i]
+                    },
+                ) { i, selected ->
                     val t = Tab.entries[i]
                     val pop = remember { Animatable(1f) }
                     LaunchedEffect(selected) {

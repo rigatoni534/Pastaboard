@@ -185,12 +185,19 @@ private fun ClipCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalKeyHaptics.current
+    val cardColor = if (pinned) colors.secondaryContainer else colors.surfaceContainerHighest
+    val glass = com.rigatoni534.pastaboard.ui.liquidGlassOn
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = frostedColor(if (pinned) colors.secondaryContainer else colors.surfaceContainerHighest),
+        // Liquid glass: each clip is a pane of glass, pinned ones tinted.
+        color = if (glass) androidx.compose.ui.graphics.Color.Transparent else frostedColor(cardColor),
         modifier = Modifier
+            .then(
+                if (glass) Modifier.then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.clipGlass(RoundedCornerShape(16.dp), cardColor) })
+                else Modifier,
+            )
             .clip(RoundedCornerShape(16.dp))
-            .frostedBehind(RoundedCornerShape(16.dp))
+            .then(if (glass) Modifier else Modifier.frostedBehind(RoundedCornerShape(16.dp)))
             .combinedClickable(
                 onClick = {
                     if (showActions) onShowActions(null) else {

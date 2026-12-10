@@ -14,9 +14,19 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -141,6 +151,7 @@ fun Modifier.glassOver(
     blur: Dp = 3.dp,
     refraction: Dp = 14.dp,
     highlight: Highlight? = null,
+    layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = null,
 ): Modifier {
     val look = GlassLook.style
     // The lens only knows rounded rectangles; other shapes (a cookie key, say) skip the bend.
@@ -157,6 +168,7 @@ fun Modifier.glassOver(
         },
         highlight = if (highlight != null) ({ highlight }) else null,
         shadow = null,
+        layerBlock = layerBlock,
         onDrawSurface = { if (alpha > 0f) drawRect(tint.copy(alpha = tint.alpha * alpha)) },
     )
 }
@@ -180,45 +192,93 @@ object LiquidGlassShapes {
     @Composable
     fun Modifier.glass(shape: Shape): Modifier = liquidGlass(shape, tintAlpha = 0.55f)
 
-    /** The keyboard's toolbar: one long capsule. */
+    /** The keyboard's toolbar: a straight strip of glass across the top. */
     @Composable
     fun Modifier.toolbarGlass(): Modifier =
-        liquidGlass(CircleShape, MaterialTheme.colorScheme.surfaceContainerHighest, tintAlpha = 0.4f, blur = 4.dp, refraction = 12.dp)
+        liquidGlass(RoundedCornerShape(0.dp), MaterialTheme.colorScheme.surfaceContainerHighest, tintAlpha = 0.4f, blur = 4.dp, refraction = 10.dp)
+
+    /** A clipboard card. */
+    @Composable
+    fun Modifier.clipGlass(shape: Shape, tint: Color): Modifier = liquidGlass(shape, tint, tintAlpha = 0.5f, blur = 3.dp, refraction = 12.dp)
 }
 
 /**
  * A floating glass tab bar, like iOS 26: a capsule of glass over the page, with a smaller
- * glass pill that slides to the picked tab. [backdrop] is the page under it.
+ * glass pill on the picked tab. The pill stretches like a drop of liquid as it moves, and you
+ * can grab it and slide it along: it lifts and magnifies under your finger, then settles on
+ * the nearest tab. [backdrop] is the page under the bar.
  */
 @Composable
 fun GlassTabBar(
     backdrop: Backdrop,
     count: Int,
     selected: Int,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     item: @Composable (index: Int, selected: Boolean) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    // Where the pill is, in tabs (0 = first tab). Fractions while it slides.
+    val pos = remember { Animatable(selected.toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    val settle = spring<Float>(dampingRatio = 0.6f, stiffness = 360f)
+    LaunchedEffect(selected) { if (!dragging) pos.animateTo(selected.toFloat(), settle) }
+    // Held: the pill swells up and bends more, like a lens lifted off the bar.
+    val lift by animateFloatAsState(if (dragging) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "pillLift")
+    val shown = pos.value.roundToInt().coerceIn(0, count - 1)
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .glassOver(backdrop, CircleShape, colors.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 20.dp, highlight = Highlight(alpha = 0.3f)),
+                .glassOver(backdrop, CircleShape, colors.surfaceContainer, tintAlpha = 0.5f, blur = 8.dp, refraction = 20.dp, highlight = Highlight(alpha = 0.3f))
+                .pointerInput(count) {
+                    val tabPx = size.width / count.toFloat()
+                    fun release() {
+                        val t = pos.value.roundToInt().coerceIn(0, count - 1)
+                        dragging = false
+                        scope.launch { pos.animateTo(t.toFloat(), settle) }
+                        if (t != selected) onSelect(t)
+                    }
+                    detectHorizontalDragGestures(
+                        onDragStart = { at ->
+                            dragging = true
+                            // The pill jumps to your finger.
+                            scope.launch { pos.animateTo((at.x / tabPx - 0.5f).coerceIn(0f, count - 1f), spring(0.7f, 900f)) }
+                        },
+                        onDragEnd = ::release,
+                        onDragCancel = ::release,
+                    ) { change, dx ->
+                        change.consume()
+                        scope.launch { pos.snapTo((pos.value + dx / tabPx).coerceIn(-0.25f, count - 0.75f)) }
+                    }
+                },
         ) {
             val w = maxWidth / count
-            val x by animateDpAsState(w * selected, spring(dampingRatio = 0.68f, stiffness = 420f), label = "tabPill")
+            // Stretch along the way it's going, faster = longer and thinner, like a drop of liquid.
+            val stretch = (kotlin.math.abs(pos.velocity) * 0.07f).coerceAtMost(0.5f)
+            val sx = 1f + stretch + lift * 0.16f
+            val sy = 1f - stretch * 0.28f + lift * 0.16f
             Box(
                 Modifier
-                    .offset(x = x)
+                    .offset(x = w * pos.value)
                     .width(w)
                     .fillMaxHeight()
                     .padding(5.dp)
-                    .glassOver(backdrop, CircleShape, colors.onSurface, tintAlpha = 0.14f, blur = 2.dp, refraction = 12.dp),
+                    .glassOver(
+                        backdrop, CircleShape, colors.onSurface,
+                        tintAlpha = 0.14f * (1f - lift * 0.6f), blur = 2.dp * (1f - lift), refraction = 12.dp + 10.dp * lift,
+                        highlight = if (lift > 0.05f) Highlight(alpha = 0.5f * lift) else null,
+                        layerBlock = {
+                            scaleX = sx
+                            scaleY = sy
+                        },
+                    ),
             )
             Row(Modifier.fillMaxSize()) {
                 repeat(count) { i ->
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { item(i, i == selected) }
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { item(i, i == shown) }
                 }
             }
         }
