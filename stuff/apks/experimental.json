@@ -1,7 +1,7 @@
 {
-  "version": "v8",
-  "name": "Pastaboard Experimental v8",
-  "notes": "- New Expressives row in Background: Float, Bounce, Spin and React, four backgrounds that move.\n- Each one has its own settings: jellyness, shape count, speed, shape size and opacity, a style setting, and on/off for every shape.\n- React wakes the shapes up as you type.",
+  "version": "v9",
+  "name": "Pastaboard Experimental v9",
+  "notes": "- All stats: tap the arrow on Home for words, characters and typing time for all time, any year, month, week or day.\n- Pastaboard Wrapped: on December 25, unwrap your year of typing with fun facts. Merry Christmas!\n- New Extras page in More with Snowfall (Dec 1 - Feb 1): snow that follows your tilt and piles up.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
