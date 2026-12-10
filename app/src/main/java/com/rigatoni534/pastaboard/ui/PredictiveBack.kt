@@ -187,6 +187,7 @@ fun PredictiveBackPage(
                 clip = true
                 shadowElevation = 16.dp.toPx() * p
             }
-            .background(surface),
+            .background(surface)
+            .then(if (LocalGlassBase.current != Color.Transparent) Modifier.glassWallpaper() else Modifier),
     ) { content() }
 }

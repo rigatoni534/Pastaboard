@@ -2,6 +2,28 @@
 
 package com.rigatoni534.pastaboard.ui.glass
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import com.rigatoni534.pastaboard.ui.glassOver
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,20 +34,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -39,10 +55,8 @@ import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.TextFieldDefaults
@@ -53,16 +67,13 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -83,7 +94,6 @@ import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.ui.GlassLook
 import com.rigatoni534.pastaboard.ui.LocalGlassBase
 import com.rigatoni534.pastaboard.ui.LocalLiquidGlass
-import com.rigatoni534.pastaboard.ui.glassOver
 import kotlin.math.max
 import kotlin.math.min
 import androidx.compose.material3.AlertDialog as M3AlertDialog
@@ -703,6 +713,11 @@ fun AlertDialog(
         )
         return
     }
+    val dismiss by rememberUpdatedState(onDismissRequest)
+    val floated = com.rigatoni534.pastaboard.ui.glassOverlay {
+        GlassAlert({ dismiss() }, confirmButton, modifier, dismissButton, icon, title, text)
+    }
+    if (floated) return
     M3AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
@@ -720,6 +735,84 @@ fun AlertDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
         tonalElevation = 0.dp,
     )
+}
+
+/**
+ * An alert as a real pane of liquid glass over the whole app: it blurs and bends whatever is
+ * behind it, catches light on its rim, and pops in with a little spring.
+ */
+@Composable
+private fun GlassAlert(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier,
+    dismissButton: (@Composable () -> Unit)?,
+    icon: (@Composable () -> Unit)?,
+    title: (@Composable () -> Unit)?,
+    text: (@Composable () -> Unit)?,
+) {
+    val app = com.rigatoni534.pastaboard.ui.LocalAppBackdrop.current ?: return
+    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
+    androidx.activity.compose.BackHandler(onBack = onDismissRequest)
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(34.dp)
+    Box(
+        Modifier.fillMaxSize()
+            .drawBehind { drawRect(Color.Black.copy(alpha = 0.38f * appear.value.coerceIn(0f, 1f))) }
+            .pointerInput(Unit) { detectTapGestures { onDismissRequest() } }
+            .systemBarsPadding()
+            .imePadding()
+            .padding(horizontal = 28.dp, vertical = 40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier
+                .widthIn(min = 280.dp, max = 560.dp)
+                .glassOver(
+                    app, shape, com.rigatoni534.pastaboard.ui.LocalGlassBase.current, tintAlpha = 0.42f,
+                    blur = 12.dp, refraction = 26.dp, highlight = com.rigatoni534.pastaboard.ui.PaneHighlight,
+                    layerBlock = {
+                        val a = appear.value
+                        val sc = 0.86f + 0.14f * a
+                        scaleX = sc
+                        scaleY = sc
+                        alpha = a.coerceIn(0f, 1f)
+                    },
+                )
+                .pointerInput(Unit) { detectTapGestures { } }
+                .padding(24.dp),
+        ) {
+            InDialog {
+                CompositionLocalProvider(LocalContentColor provides c.onSurface) {
+                    if (icon != null) {
+                        CompositionLocalProvider(LocalContentColor provides c.secondary) {
+                            Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) { icon() }
+                        }
+                    }
+                    if (title != null) {
+                        ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                            Box(
+                                Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                                contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
+                            ) { title() }
+                        }
+                    }
+                    if (text != null) {
+                        CompositionLocalProvider(LocalContentColor provides c.onSurfaceVariant) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { text() }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

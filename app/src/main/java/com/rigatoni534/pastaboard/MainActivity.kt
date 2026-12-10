@@ -77,6 +77,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import com.kyant.backdrop.backdrops.layerBackdrop
+import com.rigatoni534.pastaboard.ui.glassWallpaper
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
@@ -338,7 +339,7 @@ class MainActivity : ComponentActivity() {
                 onBack = { tab = Tab.Home },
                 modifier = if (glassPage != null) {
                     // The page runs under the glass bar (which bends it); lists leave room at the end.
-                    Modifier.fillMaxSize().layerBackdrop(glassPage).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current)
+                    Modifier.fillMaxSize().layerBackdrop(glassPage).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current).glassWallpaper()
                 } else {
                     Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
                 },

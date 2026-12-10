@@ -122,6 +122,13 @@ private class Snow(private val dp: Float) {
     private var settled = false
     private var lastDir = -1
     private var settleAcc = 0f
+    private var depthBuf = IntArray(0)
+    /** Scratch space for how deep each cell of snow is, reused between frames. */
+    fun depthScratch(size: Int): IntArray {
+        if (depthBuf.size != size) depthBuf = IntArray(size)
+        return depthBuf
+    }
+
     /** A saved grid, put back once we know the size. */
     var pendingGrid: String? = null
     /** Which way is down for the grid, one cell at a time. */
@@ -535,6 +542,27 @@ private val FlakeShapes = listOf(
 private val FlakeShapeCount = FlakeShapes.size
 
 /** Snow over the whole app. Doesn't catch touches; pauses when the app isn't on screen. */
+/**
+ * Cuts the smoothly scaled-up snow field at half strength, so the drift gets a crisp, round,
+ * anti-aliased edge. The shadow version keeps only a faint dark copy for light backgrounds.
+ */
+private fun snowThreshold(shadow: Boolean): androidx.compose.ui.graphics.ColorFilter {
+    val k = 14f
+    val off = -0.47f * k * 255f
+    val m = if (shadow) floatArrayOf(
+        0f, 0f, 0f, 0f, 30f,
+        0f, 0f, 0f, 0f, 40f,
+        0f, 0f, 0f, 0f, 60f,
+        0f, 0f, 0f, 0.6f, -0.6f * 0.25f * 255f,
+    ) else floatArrayOf(
+        1f, 0f, 0f, 0f, 0f,
+        0f, 1f, 0f, 0f, 0f,
+        0f, 0f, 1f, 0f, 0f,
+        0f, 0f, 0f, k, off,
+    )
+    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(m))
+}
+
 @Composable
 fun SnowfallOverlay(
     pileUp: Boolean,
@@ -642,21 +670,26 @@ fun SnowfallOverlay(
     }
 
     val colors = MaterialTheme.colorScheme
-    val edge = colors.primary.copy(alpha = 0.32f)
+    val edge = Color(0xFF6E7F96).copy(alpha = 0.32f)
     val accent = colors.primaryContainer
     val accent2 = colors.tertiaryContainer
     val pileTop = Color.White
-    val pileBottom = lerp(Color.White, colors.primaryContainer, 0.45f)
+    val pileBottom = Color(0xFFC4D2E4)
     val shapes = remember { FlakeShapes.map { it.toPath().asComposePath() } }
     val fills = remember(accent, accent2) {
-        Array(snow.n) { i -> lerp(Color.White, if (i % 2 == 0) accent else accent2, snow.tint[i] * 0.7f) }
+        // White snow, a few flakes with the faintest cool blue.
+        Array(snow.n) { i -> lerp(Color.White, Color(0xFFD6E4F5), snow.tint[i] * 0.6f) }
     }
     // The grid of snow on the ground, as a tiny picture scaled up smooth (soft, rounded edges).
     val gridPicture = remember { arrayOfNulls<android.graphics.Bitmap>(1) }
     val gridPixels = remember { arrayOf(IntArray(0)) }
-    val surfaceSnow = android.graphics.Color.WHITE
-    val deepSnow = lerp(Color.White, colors.primaryContainer, 0.35f).toArgb()
-    val groove = lerp(colors.primary, colors.primaryContainer, 0.25f)
+    // Real snow colours, not the theme's: white on top, cool blue-grey in the depths.
+    val snowDeepR = 0xC4
+    val snowDeepG = 0xD2
+    val snowDeepB = 0xE4
+    val carveColor = Color(0xFF93A6BF)
+    val snowCut = remember { snowThreshold(shadow = false) }
+    val snowShadowCut = remember { snowThreshold(shadow = true) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val carving = saveKey == "app"
     Canvas(
@@ -699,64 +732,82 @@ fun SnowfallOverlay(
                 snow.gridDirty = true
             }
             if (snow.gridDirty) {
+                // Each cell's snow amount, softened with its neighbours, so the edge drawn where it
+                // crosses half comes out round instead of in steps. Colour shades from bright white on
+                // top to a cool blue-grey deeper in, like a real drift.
                 val px = gridPixels[0]
                 val g = snow.grid
                 val ux = -snow.gdx
                 val uy = if (snow.gdx == 0 && snow.gdy == 0) -1 else -snow.gdy
-                for (y in 0 until gh) for (x in 0 until gw) {
+                fun at(x: Int, y: Int): Int = if (x < 0 || y < 0 || x >= gw || y >= gh) 0 else g[x + y * gw].toInt()
+                val depth = snow.depthScratch(gw * gh)
+                // How deep each cell is: snow cells counted back toward "up", capped.
+                val ys: IntProgression = if (uy > 0) (gh - 1 downTo 0) else (0 until gh)
+                val xs: IntProgression = if (ux > 0) (gw - 1 downTo 0) else (0 until gw)
+                for (y in ys) for (x in xs) {
                     val i = x + y * gw
-                    px[i] = if (g[i].toInt() == 0) 0 else {
-                        // The top layer (open to the air above) is bright; deeper snow a little blue.
+                    depth[i] = if (g[i].toInt() == 0) 0 else {
                         val ax = x + ux
                         val ay = y + uy
-                        val open = ax < 0 || ay < 0 || ax >= gw || ay >= gh || g[ax + ay * gw].toInt() == 0
-                        if (open) surfaceSnow else deepSnow
+                        val above = if (ax < 0 || ay < 0 || ax >= gw || ay >= gh) 0 else depth[ax + ay * gw]
+                        minOf(above + 1, 14)
                     }
+                }
+                for (y in 0 until gh) for (x in 0 until gw) {
+                    val i = x + y * gw
+                    val own = g[i].toInt()
+                    val sum = 4 * own +
+                        2 * (at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1)) +
+                        at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1)
+                    val field = maxOf(sum / 16f, own * 0.62f)
+                    if (field <= 0f) {
+                        px[i] = 0
+                        continue
+                    }
+                    val d = ((maxOf(depth[i], 1) - 1) / 13f).coerceIn(0f, 1f)
+                    val t = d * d * (3 - 2 * d)
+                    val r = (255 + (snowDeepR - 255) * t).toInt()
+                    val gr = (255 + (snowDeepG - 255) * t).toInt()
+                    val bl = (255 + (snowDeepB - 255) * t).toInt()
+                    px[i] = android.graphics.Color.argb((field * 255).toInt().coerceIn(0, 255), r, gr, bl)
                 }
                 bmp.setPixels(px, 0, gw, 0, 0, gw, gh)
                 snow.gridDirty = false
             }
             val img = bmp.asImageBitmap()
             val dst = androidx.compose.ui.unit.IntSize((gw * snow.cell).toInt(), (gh * snow.cell).toInt())
-            // A faint rim on the upper side so it reads on light backgrounds too.
-            val rim = 1.3f * dp
+            // Scaled up smooth, then cut at half: soft round drifts with a crisp edge.
             val ux = -snow.gdx.toFloat()
             val uy = if (snow.gdx == 0 && snow.gdy == 0) -1f else -snow.gdy.toFloat()
+            val shadow = 1.6f * dp
             drawImage(
-                img, dstOffset = androidx.compose.ui.unit.IntOffset((ux * rim).toInt(), (uy * rim).toInt()), dstSize = dst,
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(edge), filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+                img, dstOffset = androidx.compose.ui.unit.IntOffset((-ux * shadow).toInt(), (-uy * shadow).toInt()), dstSize = dst,
+                colorFilter = snowShadowCut, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
             )
-            drawImage(img, dstSize = dst, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+            drawImage(img, dstSize = dst, colorFilter = snowCut, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
         }
         if (carving) for (m in SnowCarve.marks.values) {
             val r = m.rect.translate(-origin)
             if (!snow.covered(r.center.x, r.center.y)) continue
-            // Drawn in the snow by hand: a bright lip, then two slightly-off strokes.
-            val rnd = Random(m.seed)
-            val c = androidx.compose.ui.geometry.Offset(r.width / 2, r.height / 2)
+            // Pressed into the snow: the icon in a darker snow colour, thickened all round so its
+            // lines come out fat and rounded, like it was drawn with a finger.
             val painter = m.painter
-            for (k in 0..2) {
-                val jx = (rnd.nextFloat() - 0.5f) * 2.6f * dp
-                val jy = (rnd.nextFloat() - 0.5f) * 2.6f * dp
-                val rot = (rnd.nextFloat() - 0.5f) * 10f
-                val sc = 0.93f + rnd.nextFloat() * 0.14f
-                val lip = k == 0
+            val c = androidx.compose.ui.geometry.Offset(r.width / 2, r.height / 2)
+            val thick = 1.5f * dp
+            val tint = androidx.compose.ui.graphics.ColorFilter.tint(carveColor)
+            for (k in 0 until 13) {
+                val a = k * (2 * Math.PI / 12).toFloat()
+                val ox = if (k == 12) 0f else kotlin.math.cos(a) * thick
+                val oy = if (k == 12) 0f else kotlin.math.sin(a) * thick
                 withTransform({
-                    translate(r.left + jx + (if (lip) 0.8f * dp else 0f), r.top + jy + (if (lip) 1.4f * dp else 0f))
-                    rotate(rot, c)
-                    scale(sc, sc * (0.96f + rnd.nextFloat() * 0.08f), c)
+                    translate(r.left + ox, r.top + oy)
+                    scale(1.04f, 1.04f, c)
                 }) {
-                    with(painter) {
-                        draw(
-                            r.size,
-                            alpha = if (lip) 0.9f else if (k == 1) 0.75f else 0.45f,
-                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(if (lip) Color.White else groove),
-                        )
-                    }
+                    with(painter) { draw(r.size, colorFilter = tint) }
                 }
             }
         }
-        val p = snow.pile
+                val p = snow.pile
         if (!snow.gridMode && p.isNotEmpty() && p.any { it > 0.5f }) {
             val path = Path()
             val h = size.height

@@ -1,5 +1,15 @@
 package com.rigatoni534.pastaboard.ui
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.geometry.Offset
+import androidx.graphics.shapes.toPath
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,14 +32,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import com.kyant.backdrop.highlight.Highlight
 import com.rigatoni534.pastaboard.ui.glass.glassFill
@@ -39,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -119,19 +124,109 @@ fun LiquidGlassRoot(enabled: Boolean, content: @Composable () -> Unit) {
         return
     }
     val backdrop = rememberLayerBackdrop()
+    // Everything on screen, for popups to bend: they float over the whole app.
+    val appLayer = rememberLayerBackdrop()
+    val overlays = remember { GlassOverlayHost() }
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface))
-        MaterialTheme(
-            colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
-            motionScheme = MaterialTheme.motionScheme,
-            shapes = MaterialTheme.shapes,
-            typography = MaterialTheme.typography,
-        ) {
-            CompositionLocalProvider(LocalLiquidGlass provides backdrop, LocalGlassBase provides scheme.surface, content = content)
+        Box(Modifier.fillMaxSize().layerBackdrop(appLayer)) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface).glassWallpaper())
+            MaterialTheme(
+                colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
+                motionScheme = MaterialTheme.motionScheme,
+                shapes = MaterialTheme.shapes,
+                typography = MaterialTheme.typography,
+            ) {
+                CompositionLocalProvider(
+                    LocalLiquidGlass provides backdrop,
+                    LocalGlassBase provides scheme.surface,
+                    LocalGlassOverlay provides overlays,
+                    content = content,
+                )
+            }
+        }
+        CompositionLocalProvider(LocalGlassBase provides scheme.surface, LocalAppBackdrop provides appLayer) {
+            for (entry in overlays.entries) androidx.compose.runtime.key(entry) { entry.content() }
         }
     }
 }
+
+/** Popups shown over the whole app in glass mode, so their glass can bend everything behind. */
+class GlassOverlayHost {
+    val entries = androidx.compose.runtime.mutableStateListOf<GlassOverlayEntry>()
+}
+
+class GlassOverlayEntry {
+    var content: @Composable () -> Unit by mutableStateOf({})
+}
+
+val LocalGlassOverlay = compositionLocalOf<GlassOverlayHost?> { null }
+
+/** The whole app, recorded for popups (set only inside popups). */
+val LocalAppBackdrop = compositionLocalOf<Backdrop?> { null }
+
+/**
+ * Shows [content] over the whole app while this is in composition (glass mode only). Returns
+ * false when there's no glass app to float over, so the caller falls back to a real dialog.
+ */
+@Composable
+fun glassOverlay(content: @Composable () -> Unit): Boolean {
+    val host = LocalGlassOverlay.current ?: return false
+    if (LocalLiquidGlass.current == null) return false
+    val entry = remember { GlassOverlayEntry() }
+    val latest by androidx.compose.runtime.rememberUpdatedState(content)
+    androidx.compose.runtime.SideEffect { entry.content = { latest() } }
+    androidx.compose.runtime.DisposableEffect(host) {
+        host.entries += entry
+        onDispose { host.entries -= entry }
+    }
+    return true
+}
+
+/**
+ * A still scatter of the Home shapes, painted behind every page in glass mode so the glass always
+ * has something to bend. The same spots every time, so every copy lines up.
+ */
+@Composable
+fun Modifier.glassWallpaper(): Modifier {
+    val c = MaterialTheme.colorScheme
+    val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
+    return drawWithCache {
+        val u = minOf(size.width, size.height)
+        val paths = WallpaperSpots.map { spot ->
+            val px = spot.size * u
+            com.rigatoni534.pastaboard.home.Polygons[spot.shape].toPath().apply {
+                transform(android.graphics.Matrix().apply { setScale(px, px) })
+            }.asComposePath()
+        }
+        onDrawBehind {
+            WallpaperSpots.forEachIndexed { i, spot ->
+                val px = spot.size * u
+                translate(spot.x * size.width - px / 2, spot.y * size.height - px / 2) {
+                    rotate(spot.rot, pivot = Offset(px / 2, px / 2)) {
+                        drawPath(paths[i], palette[spot.color].copy(alpha = 0.8f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class WallpaperSpot(val x: Float, val y: Float, val size: Float, val rot: Float, val shape: Int, val color: Int)
+
+private val WallpaperSpots = listOf(
+    WallpaperSpot(0.06f, 0.07f, 0.42f, 15f, 0, 0),
+    WallpaperSpot(0.86f, 0.15f, 0.30f, -20f, 2, 3),
+    WallpaperSpot(0.50f, 0.22f, 0.22f, 30f, 8, 4),
+    WallpaperSpot(0.20f, 0.33f, 0.36f, 40f, 4, 1),
+    WallpaperSpot(0.92f, 0.42f, 0.40f, 10f, 1, 2),
+    WallpaperSpot(0.10f, 0.56f, 0.34f, -30f, 5, 4),
+    WallpaperSpot(0.60f, 0.60f, 0.28f, 25f, 9, 0),
+    WallpaperSpot(0.88f, 0.74f, 0.38f, -10f, 3, 1),
+    WallpaperSpot(0.25f, 0.81f, 0.40f, 60f, 6, 3),
+    WallpaperSpot(0.70f, 0.94f, 0.34f, 5f, 10, 2),
+    WallpaperSpot(0.04f, 0.97f, 0.30f, -45f, 7, 0),
+)
 
 /** True when surfaces should be glass instead of solid. */
 val liquidGlassOn: Boolean @Composable get() = LocalLiquidGlass.current != null

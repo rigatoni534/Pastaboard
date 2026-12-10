@@ -5,6 +5,17 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v20",
+        "Real snow, glass popups",
+        listOf(
+            "Snow that piles up is smooth and rounded, white on top and a cool blue-grey deeper in, instead of peach-colored steps with an outline",
+            "Falling snow is white",
+            "Icons in the snow are pressed in: a darker snow color, with thick rounded lines",
+            "Popups like the update dialog are real liquid glass now, bending and blurring the app behind them",
+            "In liquid glass mode every page has still shapes behind it, so Settings, Modules, Train and More aren't flat black",
+        ),
+    ),
+    ReleaseNote(
         "v19",
         "Clear glass",
         listOf(
