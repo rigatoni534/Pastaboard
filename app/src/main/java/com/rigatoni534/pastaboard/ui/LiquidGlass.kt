@@ -99,16 +99,23 @@ fun Modifier.liquidGlass(
     tintAlpha: Float = 0.38f,
     blur: Dp = 3.dp,
     refraction: Dp = 14.dp,
+    /** The bright rim around the edge. Off for keys, where it reads as an outline. */
+    rim: Boolean = true,
 ): Modifier {
     val backdrop = LocalLiquidGlass.current ?: return this
+    // The lens only knows rounded rectangles; any other shape (a cookie key, say) skips the bend
+    // instead of crashing.
+    val bends = shape is androidx.compose.foundation.shape.CornerBasedShape
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
             vibrancy()
             blur(blur.toPx())
-            lens(refraction.toPx(), refraction.toPx() * 2f)
+            if (bends) lens(refraction.toPx(), refraction.toPx() * 2f)
         },
+        highlight = if (rim) ({ com.kyant.backdrop.highlight.Highlight.Default }) else null,
+        shadow = if (rim) ({ com.kyant.backdrop.shadow.Shadow() }) else null,
         onDrawSurface = { drawRect(tint.copy(alpha = tint.alpha * tintAlpha)) },
     )
 }
@@ -122,5 +129,5 @@ object LiquidGlassShapes {
     /** The bottom navigation bar: a sheet of glass. */
     @Composable
     fun Modifier.navBarGlass(): Modifier =
-        liquidGlass(androidx.compose.ui.graphics.RectangleShape, MaterialTheme.colorScheme.surfaceContainer, tintAlpha = 0.45f, blur = 6.dp, refraction = 18.dp)
+        liquidGlass(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), MaterialTheme.colorScheme.surfaceContainer, tintAlpha = 0.45f, blur = 6.dp, refraction = 18.dp)
 }
