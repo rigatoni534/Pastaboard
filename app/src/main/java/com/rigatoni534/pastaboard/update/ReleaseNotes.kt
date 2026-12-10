@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v18",
+        "Brighter glass",
+        listOf(
+            "Liquid glass is no longer darker than the normal app: cards and panels are lighter and catch a soft glow from the top",
+            "Clarity only makes panes clearer now; switches, buttons and accent colors stay solid at every setting, even Crystal",
+            "Cards on Home are glass over the bouncing shapes, so you can see them bend and blur behind",
+            "Extras, Stats, Wrapped and the tour no longer show the More page through them",
+        ),
+    ),
+    ReleaseNote(
         "v17",
         "Everything is glass",
         listOf(

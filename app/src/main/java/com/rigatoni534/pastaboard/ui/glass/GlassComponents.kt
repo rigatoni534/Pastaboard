@@ -136,11 +136,13 @@ fun Modifier.glassFill(
     lift: Float = 0f,
     blur: Dp = 3.dp,
     refraction: Dp = 12.dp,
+    semantic: Boolean = true,
 ): Modifier {
+    // Controls (switches, buttons, accents) keep their colour at any clarity; only panes go clear.
     val backdrop = LocalLiquidGlass.current
     val sc = 1f + 0.06f * lift
     if (backdrop == null) {
-        val a = (tintAlpha * (1.8f - 1.6f * GlassLook.style.clarity) + 0.12f).coerceIn(0.08f, 1f)
+        val a = (tintAlpha * (if (semantic) 1f else com.rigatoni534.pastaboard.ui.clarityScale(GlassLook.style.clarity)) + 0.12f).coerceIn(0.08f, 1f)
         return graphicsLayer {
             scaleX = sc
             scaleY = sc
@@ -153,6 +155,8 @@ fun Modifier.glassFill(
             scaleX = sc
             scaleY = sc
         },
+        respectClarity = !semantic,
+        sheen = !semantic,
     )
 }
 
@@ -516,7 +520,7 @@ fun Surface(
         M3Surface(modifier = modifier, shape = shape, color = color, contentColor = contentColor, content = content)
         return
     }
-    M3Surface(modifier = modifier.glassFill(shape, color, 0.55f), shape = shape, color = Color.Transparent, contentColor = contentColor, content = content)
+    M3Surface(modifier = modifier.glassFill(shape, color, 0.72f, semantic = false), shape = shape, color = Color.Transparent, contentColor = contentColor, content = content)
 }
 
 @Composable
@@ -537,7 +541,7 @@ fun Surface(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val lift = pressLift(source, enabled) * 0.4f
     M3Surface(
-        onClick = onClick, modifier = modifier.glassFill(shape, color, 0.55f, lift), enabled = enabled, shape = shape,
+        onClick = onClick, modifier = modifier.glassFill(shape, color, 0.72f, lift, semantic = false), enabled = enabled, shape = shape,
         color = Color.Transparent, contentColor = contentColor, interactionSource = source, content = content,
     )
 }

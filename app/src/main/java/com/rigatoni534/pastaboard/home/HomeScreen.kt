@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,8 +126,18 @@ fun HomeScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by rememberSaveable { mutableStateOf(false) }
     val entrance = rememberEntrance()
+    // In glass mode the shapes get their own layer so the cards on top bend and blur them.
+    val outerGlass = com.rigatoni534.pastaboard.ui.LocalLiquidGlass.current
+    val homeLayer = outerGlass?.let { com.kyant.backdrop.backdrops.rememberLayerBackdrop() }
     Box(Modifier.fillMaxSize()) {
-        BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f)
+        if (homeLayer != null) {
+            Box(Modifier.fillMaxSize().layerBackdrop(homeLayer).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current)) {
+                BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f)
+            }
+        } else {
+            BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f)
+        }
+        androidx.compose.runtime.CompositionLocalProvider(com.rigatoni534.pastaboard.ui.LocalLiquidGlass provides (homeLayer ?: outerGlass)) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
@@ -226,6 +237,7 @@ fun HomeScreen(
                 } }
             }
         }
+    }
     }
     if (editing) {
         QuickSettingsEditor(settings.homeQuick, onDone = { editing = false }) { ids -> onChange { it.copy(homeQuick = ids) } }

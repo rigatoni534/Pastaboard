@@ -140,6 +140,9 @@ val liquidGlassOn: Boolean @Composable get() = LocalLiquidGlass.current != null
 @Composable
 fun glassColor(color: Color): Color = if (com.rigatoni534.pastaboard.ui.glass.glassActive()) Color.Transparent else color
 
+/** How much of a tint survives at a given clarity: 1.35 at Frosted down to 0.65 at Crystal. */
+fun clarityScale(clarity: Float): Float = 1.35f - 0.7f * clarity
+
 /**
  * Glass over [backdrop] in [shape], following the user's [GlassLook]: blurred, bent at the
  * edges and tinted with [tint]. No outline unless [highlight] is given.
@@ -153,11 +156,13 @@ fun Modifier.glassOver(
     refraction: Dp = 14.dp,
     highlight: Highlight? = null,
     layerBlock: (androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit)? = null,
+    respectClarity: Boolean = true,
+    sheen: Boolean = false,
 ): Modifier {
     val look = GlassLook.style
     // The lens only knows rounded rectangles; other shapes (a cookie key, say) skip the bend.
     val bends = shape is CornerBasedShape && look.bend > 0.01f
-    val alpha = (tintAlpha * (1.8f - 1.6f * look.clarity)).coerceIn(0f, 1f)
+    val alpha = (tintAlpha * (if (respectClarity) clarityScale(look.clarity) else 1f)).coerceIn(0f, 1f)
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
@@ -170,7 +175,19 @@ fun Modifier.glassOver(
         highlight = if (highlight != null) ({ highlight }) else null,
         shadow = null,
         layerBlock = layerBlock,
-        onDrawSurface = { if (alpha > 0f) drawRect(tint.copy(alpha = tint.alpha * alpha)) },
+        onDrawSurface = {
+            if (alpha > 0f) drawRect(tint.copy(alpha = tint.alpha * alpha))
+            if (sheen) {
+                // Glass catches light: a faint lift over the whole pane and a soft glow from the top.
+                drawRect(Color.White.copy(alpha = 0.045f))
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.09f), 1f to Color.Transparent,
+                        endY = size.height * 0.6f,
+                    ),
+                )
+            }
+        },
     )
 }
 
@@ -193,7 +210,7 @@ object LiquidGlassShapes {
     @Composable
     fun Modifier.glass(shape: Shape): Modifier =
         if (com.rigatoni534.pastaboard.ui.glass.glassActive()) {
-            glassFill(shape, MaterialTheme.colorScheme.surfaceContainer, 0.55f)
+            glassFill(shape, MaterialTheme.colorScheme.surfaceContainerHigh, 0.72f, semantic = false)
         } else this
 
     /** The keyboard's toolbar: a straight strip of glass across the top. */

@@ -168,7 +168,8 @@ fun PredictiveBackPage(
         }
     }
 
-    val surface = MaterialTheme.colorScheme.surface
+    // Glass mode makes the theme's surface see-through; a page on top still needs a solid floor.
+    val surface = LocalGlassBase.current.takeIf { it != Color.Transparent } ?: MaterialTheme.colorScheme.surface
     Box(
         modifier
             .fillMaxSize()
