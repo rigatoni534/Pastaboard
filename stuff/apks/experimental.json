@@ -1,7 +1,7 @@
 {
-  "version": "v17",
-  "name": "Pastaboard Experimental v17",
-  "notes": "- Liquid glass covers the whole app: buttons, switches, sliders, checkboxes, chips, text fields, cards and title bars.\n- Glass controls swell and turn into lenses when pressed.\n- Dialogs, sheets and menus are glass and blur the app behind them.",
+  "version": "v18",
+  "name": "Pastaboard Experimental v18",
+  "notes": "- Liquid glass is lighter, not darker, with a soft glow along the top.\n- Clarity only clears panes; switches, buttons and accents stay solid.\n- Home cards blur and bend the bouncing shapes behind them.\n- Extras, Stats and Wrapped no longer show the More page through them.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
