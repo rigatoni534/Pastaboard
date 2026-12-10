@@ -93,6 +93,8 @@ import androidx.compose.ui.unit.sp
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.ime.emoji.EmojiCategoryBar
 import com.rigatoni534.pastaboard.ime.emoji.EmojiPanel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.rigatoni534.pastaboard.ui.liquidGlass
 import com.rigatoni534.pastaboard.ime.emoji.EmojiSearchBar
 import com.rigatoni534.pastaboard.ime.emoji.rememberEmojiPanelState
 
@@ -142,6 +144,8 @@ data class KeyAppearance(
     val keyHeightFraction: Float = DefaultKeyHeightFraction,
     /** With [numberRow], symbol pages get a fifth row of symbols instead of stretching four. */
     val symbolRow: Boolean = true,
+    /** Liquid glass keys over a colorful layer. */
+    val liquidGlass: Boolean = false,
 )
 
 internal val LocalKeyAppearance = staticCompositionLocalOf { KeyAppearance() }
@@ -288,10 +292,27 @@ internal fun KeyboardLayout(
     }
 
     val keyboardBg = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer
+    // Liquid glass: the background goes into a layer that the keys bend and blur.
+    val glassLayer = if (LocalKeyAppearance.current.liquidGlass) com.kyant.backdrop.backdrops.rememberLayerBackdrop() else null
     Surface(color = keyboardBg) {
         Box {
-            // Expressive background: Home's jelly shapes bouncing around behind the keys.
-            LocalKeyboardBackdrop.current?.takeIf { it.live }?.let { LiveShapesBackdrop(it, Modifier.matchParentSize()) }
+            if (glassLayer != null) {
+                val bd = LocalKeyboardBackdrop.current
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .layerBackdrop(glassLayer)
+                        .keyboardBackdrop(bd, keyboardBg),
+                ) {
+                    // A picture of your own wins; otherwise colorful blobs for the glass to bend.
+                    if (bd == null) com.rigatoni534.pastaboard.ui.LiquidGlassBackground(MaterialTheme.colorScheme, Modifier.matchParentSize(), keyboardBg)
+                    bd?.takeIf { it.live }?.let { LiveShapesBackdrop(it, Modifier.matchParentSize()) }
+                }
+            } else {
+                // Expressive background: Home's jelly shapes bouncing around behind the keys.
+                LocalKeyboardBackdrop.current?.takeIf { it.live }?.let { LiveShapesBackdrop(it, Modifier.matchParentSize()) }
+            }
+            CompositionLocalProvider(com.rigatoni534.pastaboard.ui.LocalLiquidGlass provides glassLayer) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -468,6 +489,7 @@ internal fun KeyboardLayout(
                         else -> Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panels[t]?.invoke(sideWidth) }
                     }
                 }
+            }
             }
             }
         }
@@ -758,6 +780,7 @@ private fun KeyVisual(
     val keyOpacity = backdrop?.keyOpacity ?: 1f
     val glass = Modifier.keyGlass(backdrop, sheet.color("keyboard.background") ?: colors.surfaceContainer)
     val shownBackground = if (keyOpacity < 1f) shownColor.copy(alpha = shownColor.alpha * keyOpacity) else shownColor
+    val liquid = com.rigatoni534.pastaboard.ui.liquidGlassOn
     val borderWidth = sheet.keyDp(id, style, "border.width")
     val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
     val shadow = sheet.keyDp(id, style, "shadow")
@@ -773,9 +796,14 @@ private fun KeyVisual(
                 rotationZ = tilt
             }
             .then(if (shadow != null && shadow > 0.dp) Modifier.shadow(shadow, shape) else Modifier)
-            .clip(shape)
-            .then(glass)
-            .background(shownBackground)
+            .then(
+                if (liquid) {
+                    // Liquid glass key: the press color tints the glass instead of filling it.
+                    Modifier.liquidGlass(shape, shownColor, tintAlpha = if (pressed) 0.7f else 0.32f, blur = 2.dp, refraction = 10.dp).clip(shape)
+                } else {
+                    Modifier.clip(shape).then(glass).background(shownBackground)
+                },
+            )
             .then(if (borderWidth != null && borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

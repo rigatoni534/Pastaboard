@@ -84,6 +84,7 @@ private val Credits = listOf(
     "Emoji data (androidx.emoji2)" to "Google · Apache 2.0",
     "Emoji names and search words (CLDR)" to "Unicode · Unicode License v3",
     "MaterialKolor color schemes" to "Jordon de Hoog · MIT",
+    "Liquid glass (Backdrop)" to "Kyant · Apache 2.0",
     "On-device translation" to "Google ML Kit",
     "Letter statistics" to "Public-domain books from Project Gutenberg",
 )

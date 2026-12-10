@@ -66,6 +66,12 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Looks") } }
+            item { Box(Modifier.springIn(entrance, 0)) {
+                SnowToggle(GroupPosition.Single, true, R.drawable.ms_auto_awesome, "Liquid glass",
+                    "The app and the keyboard turn to glass that bends and blurs the colors behind it. Bending needs Android 13 or newer.",
+                    settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
+            } }
             item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Seasonal") } }
             item { Box(Modifier.springIn(entrance, 1)) {
                 val on = settings.snowfall && season
@@ -93,18 +99,18 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
                     { "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(snowSpeed = v) } }
             } }
             item { Box(Modifier.springIn(entrance, 4)) {
-                SnowSlider(GroupPosition.Last, enabled, R.drawable.ms_cloud, "Snowfall rate", settings.snowRate, 0.2f..2f,
-                    { when { it < 0.5f -> "A few flakes"; it < 0.9f -> "Light"; it < 1.3f -> "Normal"; it < 1.7f -> "Heavy"; else -> "Blizzard" } }) { v -> onChange { it.copy(snowRate = v) } }
+                SnowSlider(GroupPosition.Last, enabled, R.drawable.ms_cloud, "Snowfall rate", settings.snowRate, 0.2f..2.3f,
+                    { when { it < 0.5f -> "A few flakes"; it < 0.9f -> "Light"; it < 1.3f -> "Normal"; it < 1.7f -> "Heavy"; it < SuperstormFrom -> "Blizzard"; else -> "Superstorm" } }) { v -> onChange { it.copy(snowRate = v) } }
             } }
             item { Box(Modifier.springIn(entrance, 5)) { SectionHeader("Snow on the ground") } }
             item { Box(Modifier.springIn(entrance, 6)) {
                 SnowToggle(GroupPosition.First, enabled, R.drawable.ms_height, "Let it pile up",
-                    "Snow builds up along the bottom and slides around when you tilt", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
+                    "Snow builds up along the bottom and slides around when you tilt. With Keep it between visits on, it never stops piling up", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
             } }
             val piling = enabled && settings.snowPile
             item { Box(Modifier.springIn(entrance, 7)) {
                 SnowToggle(GroupPosition.Middle, piling, R.drawable.ms_history, "Keep it between visits",
-                    "The snow on the ground is still there next time you open Pastaboard", settings.snowKeep) { v -> onChange { it.copy(snowKeep = v) } }
+                    "The snow is still there next time. It can build up anywhere, as high as it likes, and slides wherever gravity pulls it", settings.snowKeep) { v -> onChange { it.copy(snowKeep = v) } }
             } }
             item { Box(Modifier.springIn(entrance, 8)) {
                 SnowToggle(GroupPosition.Middle, piling, R.drawable.ms_lock, "Snow stays put",

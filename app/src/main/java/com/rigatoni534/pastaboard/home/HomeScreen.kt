@@ -300,7 +300,7 @@ private fun StatsCard(onOpenStats: () -> Unit) {
 private fun WeekChart(stats: StatsSnapshot, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val maxWords = (stats.days.maxOfOrNull { it.words } ?: 0L).coerceAtLeast(1L)
-    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth().smartTap(colors.surfaceContainerHigh)) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = com.rigatoni534.pastaboard.ui.glassColor(colors.surfaceContainer), modifier = Modifier.fillMaxWidth().then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.glass(RoundedCornerShape(24.dp)) }).smartTap(colors.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Words this week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -484,7 +484,7 @@ private fun StatTile(value: Long, format: (Long) -> String, label: String, @Draw
         kotlinx.coroutines.delay(100L + index * 90L)
         pop.animateTo(1f, spatial)
     }
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = modifier) {
+    Surface(shape = RoundedCornerShape(24.dp), color = com.rigatoni534.pastaboard.ui.glassColor(colors.surfaceContainer), modifier = modifier.then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.glass(RoundedCornerShape(24.dp)) })) {
         Column(Modifier.padding(vertical = 18.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier

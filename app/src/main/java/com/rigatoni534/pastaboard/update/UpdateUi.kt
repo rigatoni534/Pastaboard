@@ -122,7 +122,7 @@ fun UpdateCard(appVersion: String) {
         }
     }
 
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(24.dp), color = com.rigatoni534.pastaboard.ui.glassColor(MaterialTheme.colorScheme.surfaceContainer), modifier = Modifier.fillMaxWidth().then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.glass(RoundedCornerShape(24.dp)) })) {
         Column(Modifier.padding(20.dp)) {
             val error = UpdateNotice.error ?: (check as? CheckState.Failed)?.message
             Row(verticalAlignment = Alignment.CenterVertically) {

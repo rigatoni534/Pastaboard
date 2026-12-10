@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v13",
+        "Liquid glass and a Superstorm",
+        listOf(
+            "Liquid glass (More → Extras): the app and the keyboard turn to glass that bends and blurs the colors behind it",
+            "Superstorm: a new snowfall rate past Blizzard, with 8 times the snow",
+            "With Keep it between visits on, snow builds up anywhere on screen, as high as it likes, and slides wherever gravity pulls it as you turn your phone",
+            "Once the snow covers the bottom bar, its icons look drawn into the snow",
+        ),
+    ),
+    ReleaseNote(
         "v12",
         "Fixes",
         listOf(

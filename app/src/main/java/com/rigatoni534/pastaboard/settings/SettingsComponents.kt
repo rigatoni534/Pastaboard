@@ -158,13 +158,14 @@ internal fun Group(
     }
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = com.rigatoni534.pastaboard.ui.glassColor(MaterialTheme.colorScheme.surfaceContainer),
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
+            .then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.glass(shape) })
             .clip(shape)
             .then(if (onClick != null) Modifier.smartTap().clickable(interactionSource = interaction, indication = ripple(), onClick = onClick) else Modifier),
     ) {

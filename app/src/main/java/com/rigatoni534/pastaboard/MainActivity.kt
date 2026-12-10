@@ -70,6 +70,7 @@ import com.rigatoni534.pastaboard.setup.rememberImeStatus
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.trainer.TrainerScreen
 import com.rigatoni534.pastaboard.ui.theme.PastaboardTheme
+import com.rigatoni534.pastaboard.extras.snowCarve
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
@@ -109,6 +110,7 @@ class MainActivity : ComponentActivity() {
             }
 
             PastaboardTheme(current) {
+              com.rigatoni534.pastaboard.ui.LiquidGlassRoot(current.liquidGlass) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val motion = MaterialTheme.motionScheme
                     AnimatedContent(
@@ -134,6 +136,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+              }
             }
         }
     }
@@ -239,7 +242,10 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
-                ShortNavigationBar {
+                ShortNavigationBar(
+                    containerColor = com.rigatoni534.pastaboard.ui.glassColor(androidx.compose.material3.ShortNavigationBarDefaults.containerColor),
+                    modifier = with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.navBarGlass() },
+                ) {
                     Tab.entries.forEach { t ->
                         val selected = t == tab
                         // The picked tab's icon pops: a quick squash and a springy bounce back.
@@ -259,10 +265,11 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
                             icon = {
+                                val iconPainter = painterResource(if (selected) t.iconFilled else t.icon)
                                 Icon(
-                                    painterResource(if (selected) t.iconFilled else t.icon),
+                                    iconPainter,
                                     contentDescription = null,
-                                    modifier = Modifier.graphicsLayer {
+                                    modifier = Modifier.snowCarve(iconPainter).graphicsLayer {
                                         scaleX = pop.value
                                         scaleY = pop.value
                                     },

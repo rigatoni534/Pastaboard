@@ -139,6 +139,8 @@ data class KeyboardSettings(
     val expressive: String = "",
     /** Hide the toolbar: "off", "grow" (all of it, keys get taller), "shrink" (all of it, keyboard gets shorter) or "tools" (keep suggestions). */
     val hideToolbar: String = "off",
+    /** Liquid glass: the app and keyboard turn to bendy, see-through glass. */
+    val liquidGlass: Boolean = false,
     /** Voice typing stays in the toolbar instead of covering the keys. */
     val voiceCompact: Boolean = false,
     /** Animations follow what you tapped: it swells into the page it opens. */
@@ -251,6 +253,7 @@ object SettingsRepository {
     private val EXPRESSIVE = stringPreferencesKey("expressive_config")
     private val SNOWFALL = booleanPreferencesKey("snowfall")
     private val SMART_EXPRESSIVE = booleanPreferencesKey("smart_expressive")
+    private val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
     private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
@@ -319,6 +322,7 @@ object SettingsRepository {
             expressive = p[EXPRESSIVE] ?: d.expressive,
             snowfall = p[SNOWFALL] ?: d.snowfall,
             smartExpressive = p[SMART_EXPRESSIVE] ?: d.smartExpressive,
+            liquidGlass = p[LIQUID_GLASS] ?: d.liquidGlass,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
@@ -421,6 +425,7 @@ object SettingsRepository {
             p[EXPRESSIVE] = new.expressive
             p[SNOWFALL] = new.snowfall
             p[SMART_EXPRESSIVE] = new.smartExpressive
+            p[LIQUID_GLASS] = new.liquidGlass
             p[VOICE_COMPACT] = new.voiceCompact
             p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile

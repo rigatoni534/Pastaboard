@@ -14,8 +14,8 @@ android {
         applicationId = "com.rigatoni534.pastaboard.experimental"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "v12"
+        versionCode = 13
+        versionName = "v13"
         buildConfigField("String", "CHANNEL", "\"experimental\"")
         // The stable version this branch is built on: modules check compatibility against it.
         buildConfigField("String", "BASE_VERSION", "\"1.0.1\"")
@@ -61,6 +61,10 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.material.kolor)
     implementation(libs.mlkit.translate)
+    implementation(libs.kyant.backdrop) {
+        // Annotations only; the stdlib already brings a copy.
+        exclude(group = "org.jetbrains", module = "annotations")
+    }
     implementation(libs.androidx.compose.ui.text.google.fonts)
 
     implementation(platform(libs.androidx.compose.bom))
