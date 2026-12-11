@@ -332,6 +332,8 @@ fun KeyboardRoot(
                         )
                     }
                     Tool.Theme -> { _ -> ThemePanel(settings, actions::updateSettings) }
+                    // The number pad on demand: only digits, a point and a minus, like a calculator's.
+                    Tool.Numpad -> { _ -> Numpad(NumpadMode.SignedDecimal, enterAction, actions::onKey) }
                     else -> null // Resize and Translate keep the keys visible
                 }
             },

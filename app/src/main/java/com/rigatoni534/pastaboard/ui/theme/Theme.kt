@@ -60,14 +60,15 @@ fun PastaboardTheme(
     }
     val useDynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val amoled = settings.amoled && dark
-    val colorScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, settings.ultraMax) {
-        val base = if (useDynamic && !settings.ultraMax) {
+    val colorScheme: ColorScheme = remember(useDynamic, dark, amoled, settings.seedColor, settings.colorStyle, settings.contrast, settings.ultraMax, settings.faithfulExpressive) {
+        val rainbowMax = settings.ultraMax && !settings.faithfulExpressive
+        val base = if (useDynamic && !rainbowMax) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
             dynamicColorScheme(
                 seedColor = Color(settings.seedColor),
                 isDark = dark,
-                style = if (settings.ultraMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
+                style = if (rainbowMax) PaletteStyle.Rainbow else settings.colorStyle.toPaletteStyle(),
                 contrastLevel = settings.contrast.toDouble(),
                 specVersion = ColorSpec.SpecVersion.SPEC_2025,
             )
@@ -78,20 +79,26 @@ fun PastaboardTheme(
         settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
     }
 
-    val ultra = settings.ultraExpressive || settings.ultraMax
-    com.rigatoni534.pastaboard.ui.SmartMotion.enabled = settings.smartExpressive
-    com.rigatoni534.pastaboard.ui.GlassLook.style = com.rigatoni534.pastaboard.ui.GlassStyle(
-        settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow,
-    )
-    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides settings.ultraMax) {
+    // Faithful Expressive: Material 3 Expressive by the book, none of Pastaboard's own extras.
+    val byTheBook = settings.faithfulExpressive
+    val ultraMax = settings.ultraMax && !byTheBook
+    val ultra = (settings.ultraExpressive || settings.ultraMax) && !byTheBook
+    com.rigatoni534.pastaboard.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
+    // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
+    com.rigatoni534.pastaboard.ui.GlassLook.style = if (settings.faithfulGlass) {
+        com.rigatoni534.pastaboard.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true)
+    } else {
+        com.rigatoni534.pastaboard.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow)
+    }
+    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = when {
-                settings.ultraMax -> UltraMaxMotionScheme
+                ultraMax -> UltraMaxMotionScheme
                 ultra -> UltraMotionScheme
                 else -> MotionScheme.expressive()
             },
-            typography = if (settings.ultraMax) typography.allEmphasized() else typography,
+            typography = if (ultraMax) typography.allEmphasized() else typography,
             content = content,
         )
     }

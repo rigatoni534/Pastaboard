@@ -93,7 +93,13 @@ private val Credits = listOf(
 
 /** More: about the project, feedback, and switching keyboards. */
 @Composable
-fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () -> Unit = {}) {
+fun MoreScreen(
+    settings: com.rigatoni534.pastaboard.settings.KeyboardSettings,
+    onChange: ((com.rigatoni534.pastaboard.settings.KeyboardSettings) -> com.rigatoni534.pastaboard.settings.KeyboardSettings) -> Unit,
+    onRunSetup: () -> Unit,
+    onOpenTour: () -> Unit,
+    onOpenExtras: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showCredits by rememberSaveable { mutableStateOf(false) }
@@ -223,6 +229,8 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
                     }
                 }
             } }
+            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Experimental") } }
+            item { Box(Modifier.springIn(entrance, 7)) { com.rigatoni534.pastaboard.extras.LiquidGlassSettings(settings, onChange) } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Backup") } }
             item { Box(Modifier.springIn(entrance, 7)) { Column { BoardBackupRows() } } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Help") } }
@@ -240,17 +248,24 @@ fun MoreScreen(onRunSetup: () -> Unit, onOpenTour: () -> Unit, onOpenExtras: () 
                 }
             } }
             item { Box(Modifier.springIn(entrance, 11)) {
-                Group(position = GroupPosition.Middle, onClick = {
+                Group(position = GroupPosition.Last, onClick = {
                     context.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
                 }) {
                     SettingTitle(R.drawable.ms_keyboard, "Change keyboard")
                     SettingSubtitle("Switch to another keyboard")
                 }
             } }
+            item { Box(Modifier.springIn(entrance, 12)) { SectionHeader("Developer options") } }
             item { Box(Modifier.springIn(entrance, 12)) {
-                Group(position = GroupPosition.Last, onClick = onRunSetup) {
-                    SettingTitle(R.drawable.ms_restart_alt, "Run setup again")
-                    SettingSubtitle("Enable or switch to Pastaboard")
+                Group(position = GroupPosition.First, onClick = onRunSetup) {
+                    SettingTitle(R.drawable.ms_restart_alt, "Redo setup flow")
+                    SettingSubtitle("Go through setup again, for real")
+                }
+            } }
+            item { Box(Modifier.springIn(entrance, 12)) {
+                Group(position = GroupPosition.Last, onClick = { com.rigatoni534.pastaboard.setup.SetupLarp.active = true }) {
+                    SettingTitle(R.drawable.ms_science_fill, "Redo setup flow (Larp)")
+                    SettingSubtitle("See every setup screen, even if Pastaboard is already on. Changes nothing.")
                 }
             } }
             item { Box(Modifier.springIn(entrance, 13)) {

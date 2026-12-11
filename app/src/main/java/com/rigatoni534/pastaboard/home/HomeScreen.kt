@@ -133,10 +133,10 @@ fun HomeScreen(
         if (homeLayer != null) {
             Box(Modifier.fillMaxSize().layerBackdrop(homeLayer).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current)) {
                 // Under glass the shapes are the point: full colour, all the way down the page.
-                BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home.copy(opacity = 1.6f))
+                BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home.copy(opacity = 1.6f), running = !com.rigatoni534.pastaboard.ui.LocalTabsCovered.current)
             }
         } else {
-            BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f)
+            BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f, running = !com.rigatoni534.pastaboard.ui.LocalTabsCovered.current)
         }
         androidx.compose.runtime.CompositionLocalProvider(com.rigatoni534.pastaboard.ui.LocalLiquidGlass provides (homeLayer ?: outerGlass)) {
         Scaffold(

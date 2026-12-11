@@ -4,6 +4,7 @@ package com.rigatoni534.pastaboard.extras
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -66,37 +67,6 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Looks") } }
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowToggle(GroupPosition.First, true, R.drawable.ms_auto_awesome, "Liquid glass",
-                    "Cards, bars, keys and tools turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
-                    settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
-            } }
-            val glass = settings.liquidGlass
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_apps, "In the app",
-                    "Glass cards and a floating glass tab bar", settings.glassApp) { v -> onChange { it.copy(glassApp = v) } }
-            } }
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_keyboard, "On the keyboard",
-                    "Glass keys and a glass toolbar", settings.glassKeyboard) { v -> onChange { it.copy(glassKeyboard = v) } }
-            } }
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowSlider(GroupPosition.Middle, glass, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
-                    { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
-            } }
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowSlider(GroupPosition.Middle, glass, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
-                    { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
-            } }
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowSlider(GroupPosition.Middle, glass, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
-                    { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
-            } }
-            item { Box(Modifier.springIn(entrance, 0)) {
-                SnowToggle(GroupPosition.Last, glass, R.drawable.ms_palette, "Rainbow edges",
-                    "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
-            } }
             item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Seasonal") } }
             item { Box(Modifier.springIn(entrance, 1)) {
                 val on = settings.snowfall && season
@@ -166,7 +136,7 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
 }
 
 @Composable
-private fun SnowToggle(
+internal fun SnowToggle(
     position: GroupPosition,
     enabled: Boolean,
     icon: Int,
@@ -188,7 +158,7 @@ private fun SnowToggle(
 }
 
 @Composable
-private fun SnowSlider(
+internal fun SnowSlider(
     position: GroupPosition,
     enabled: Boolean,
     icon: Int,
@@ -214,5 +184,37 @@ private fun SnowSlider(
                 modifier = Modifier.padding(start = 26.dp),
             )
         }
+    }
+}
+
+
+/** Liquid glass and the two "by the book" switches, shown in More under Experimental. */
+@Composable
+internal fun LiquidGlassSettings(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val glass = settings.liquidGlass
+    val tunable = glass && !settings.faithfulGlass
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SnowToggle(GroupPosition.First, true, R.drawable.ms_auto_awesome, "Liquid glass",
+            "Bars, buttons, keys and tools turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
+            settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
+        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_verified, "Faithful Liquid Glass",
+            "Like Apple does it: glass only for navigation and controls, content stays solid, with Apple's look instead of the sliders below",
+            settings.faithfulGlass) { v -> onChange { it.copy(faithfulGlass = v) } }
+        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_apps, "In the app",
+            "Glass in the app and a floating glass tab bar", settings.glassApp) { v -> onChange { it.copy(glassApp = v) } }
+        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_keyboard, "On the keyboard",
+            "Glass keys and a glass toolbar", settings.glassKeyboard) { v -> onChange { it.copy(glassKeyboard = v) } }
+        SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+            { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
+        SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
+            { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
+        SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
+            { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
+        SnowToggle(GroupPosition.Last, tunable, R.drawable.ms_palette, "Rainbow edges",
+            "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
+        androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+        SnowToggle(GroupPosition.Single, true, R.drawable.ms_verified, "Faithful Expressive",
+            "Material 3 Expressive by the book: the standard motion springs and type scale. Ultra Expressive and Smart Expressive stay off while this is on.",
+            settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
     }
 }

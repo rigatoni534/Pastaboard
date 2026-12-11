@@ -8,6 +8,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -56,13 +58,44 @@ class KeyPreviewState {
     fun hide(id: Long) {
         if (current?.id == id) current = null
     }
+
+    /** The long-press menu, if open. */
+    var picker by mutableStateOf<KeyPicker?>(null)
+        private set
+
+    fun showPicker(options: List<String>, keyBounds: Rect, rootWidth: Float, minCell: Float) {
+        current = null
+        // Cells as wide as the key (at least [minCell]), shrunk if the row wouldn't fit.
+        val n = options.size
+        val maxW = if (rootWidth > 0f) rootWidth else keyBounds.width * n
+        val cell = maxOf(keyBounds.width, minCell).coerceAtMost(maxW / n)
+        val width = cell * n
+        val left = (keyBounds.center.x - cell / 2).coerceAtMost(maxW - width).coerceAtLeast(0f)
+        picker = KeyPicker(options, keyBounds, left, cell, 0)
+    }
+
+    /** Follows the finger at [rootX]; true when the highlighted choice changed. */
+    fun movePicker(rootX: Float): Boolean {
+        val p = picker ?: return false
+        val i = ((rootX - p.left) / p.cell).toInt().coerceIn(0, p.options.lastIndex)
+        if (i == p.selected) return false
+        picker = p.copy(selected = i)
+        return true
+    }
+
+    fun hidePicker() {
+        picker = null
+    }
 }
+
+data class KeyPicker(val options: List<String>, val keyBounds: Rect, val left: Float, val cell: Float, val selected: Int)
 
 val LocalKeyPreview = staticCompositionLocalOf<KeyPreviewState?> { null }
 
 /** The bubble that pops above a pressed key. Alternate (long-press) characters use the accent color. */
 @Composable
 fun KeyPreviewBubble(state: KeyPreviewState) {
+    state.picker?.let { KeyPickerPopup(it) }
     val preview = state.current ?: return
     val density = LocalDensity.current
     BoxWithConstraints {
@@ -107,6 +140,57 @@ fun KeyPreviewBubble(state: KeyPreviewState) {
             ) { text ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(text, fontSize = 30.sp, style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+        }
+    }
+}
+
+
+/** The long-press menu: a row of choices over the key; the one under your finger is highlighted. */
+@Composable
+private fun KeyPickerPopup(p: KeyPicker) {
+    val density = LocalDensity.current
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val h = p.keyBounds.height * 1.1f
+    val y = p.keyBounds.top - h - with(density) { 4.dp.toPx() }
+    val appear = remember(p.keyBounds, p.options) { Animatable(0.7f) }
+    LaunchedEffect(p.keyBounds, p.options) { appear.animateTo(1f, motion.fastSpatialSpec()) }
+    val shape = RoundedCornerShape(18.dp)
+    Surface(
+        modifier = Modifier
+            .offset { IntOffset(p.left.roundToInt(), y.roundToInt()) }
+            .size(with(density) { (p.cell * p.options.size).toDp() }, with(density) { h.toDp() })
+            .graphicsLayer {
+                scaleX = appear.value
+                scaleY = appear.value
+                transformOrigin = TransformOrigin(((p.keyBounds.center.x - p.left) / (p.cell * p.options.size)).coerceIn(0f, 1f), 1f)
+            }
+            .frostedBehind(shape),
+        shape = shape,
+        color = frostedColor(LocalStyleSheet.current.color("preview.background") ?: colors.surfaceContainerHighest),
+        contentColor = LocalStyleSheet.current.color("preview.foreground") ?: colors.onSurface,
+        shadowElevation = 6.dp,
+    ) {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+            p.options.forEachIndexed { i, option ->
+                val on = i == p.selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxSize()
+                        .padding(3.dp)
+                        .then(if (on) Modifier.background(colors.primary, RoundedCornerShape(14.dp)) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        option,
+                        fontSize = 22.sp,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (on) colors.onPrimary else androidx.compose.material3.LocalContentColor.current,
+                        maxLines = 1,
+                    )
                 }
             }
         }

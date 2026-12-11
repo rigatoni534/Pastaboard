@@ -137,6 +137,18 @@ class MainActivity : ComponentActivity() {
                                     change { it.copy(onboarded = true) }
                                 },
                             )
+                        } else if (com.rigatoni534.pastaboard.setup.SetupLarp.active) {
+                            // Larp: every setup screen, on a throwaway copy of the settings.
+                            var pretend by remember { mutableStateOf(current) }
+                            SetupScreen(
+                                status = com.rigatoni534.pastaboard.setup.ImeStatus(enabled = false, selected = false),
+                                settings = pretend,
+                                onChange = { t -> pretend = t(pretend) },
+                                onOpenKeyboardSettings = {},
+                                onShowPicker = {},
+                                onFinish = { com.rigatoni534.pastaboard.setup.SetupLarp.active = false },
+                                larp = true,
+                            )
                         } else {
                             MainTabs(current, ::change)
                             WhatsNewOnUpdate()
@@ -359,6 +371,7 @@ class MainActivity : ComponentActivity() {
             ) { t ->
                   CompositionLocalProvider(
                       com.rigatoni534.pastaboard.ui.LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
+                      com.rigatoni534.pastaboard.ui.LocalTabsCovered provides (page != null),
                   ) {
                     when (t) {
                         Tab.Home -> HomeScreen(
@@ -379,6 +392,8 @@ class MainActivity : ComponentActivity() {
                         Tab.Train -> TrainerScreen()
                         Tab.Modules -> ModulesScreen()
                         Tab.More -> MoreScreen(
+                            settings = settings,
+                            onChange = change,
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
                             onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },

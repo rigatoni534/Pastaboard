@@ -153,6 +153,10 @@ data class KeyboardSettings(
     val glassBend: Float = 1f,
     /** Rainbow fringes where the glass bends. */
     val glassRainbow: Boolean = false,
+    /** Liquid glass the way Apple does it: glass only for controls and navigation, content stays solid. */
+    val faithfulGlass: Boolean = false,
+    /** Material 3 Expressive by the book: the stock motion, type and components, none of Pastaboard's extras. */
+    val faithfulExpressive: Boolean = false,
     /** Voice typing stays in the toolbar instead of covering the keys. */
     val voiceCompact: Boolean = false,
     /** Animations follow what you tapped: it swells into the page it opens. */
@@ -272,6 +276,8 @@ object SettingsRepository {
     private val GLASS_BLUR = floatPreferencesKey("glass_blur")
     private val GLASS_BEND = floatPreferencesKey("glass_bend")
     private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
+    private val FAITHFUL_GLASS = booleanPreferencesKey("faithful_glass")
+    private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
     private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
@@ -347,6 +353,8 @@ object SettingsRepository {
             glassBlur = p[GLASS_BLUR] ?: d.glassBlur,
             glassBend = p[GLASS_BEND] ?: d.glassBend,
             glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
+            faithfulGlass = p[FAITHFUL_GLASS] ?: d.faithfulGlass,
+            faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
@@ -456,6 +464,8 @@ object SettingsRepository {
             p[GLASS_BLUR] = new.glassBlur
             p[GLASS_BEND] = new.glassBend
             p[GLASS_RAINBOW] = new.glassRainbow
+            p[FAITHFUL_GLASS] = new.faithfulGlass
+            p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
             p[VOICE_COMPACT] = new.voiceCompact
             p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile

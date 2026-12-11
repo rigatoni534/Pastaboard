@@ -15,6 +15,7 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
 import com.rigatoni534.pastaboard.touch.KeyGeom
 import com.rigatoni534.pastaboard.touch.TouchModel
@@ -55,6 +56,9 @@ class KeyRegistry {
         var longPressPreview: String? = null
         /** Horizontal swipes on this key (the space bar moves the caret): called with ±1 per step. */
         var onSwipe: ((Int) -> Unit)? = null
+        /** Long-press menu (accents, more symbols): slide along it and let go to type one. */
+        var alternates: List<String>? = null
+        var onPick: ((String) -> Unit)? = null
     }
 
     val entries = LinkedHashMap<String, Entry>()
@@ -109,6 +113,8 @@ fun rememberKeyTouchModifier(
                     var swiped = false
                     /** Smoothed finger speed along the key, in px per ms. */
                     var speed = 0f
+                    /** The long-press menu is open. */
+                    var picking = false
                 }
                 val active = HashMap<PointerId, Active>()
 
@@ -142,10 +148,17 @@ fun rememberKeyTouchModifier(
                     a.job?.cancel()
                     registry.pressed.remove(a.entry.id)
                     previews?.hide(a.previewId)
+                    if (!commit && a.picking) previews?.hidePicker()
                     if (!commit || a.swiped) return
                     val e = a.entry
                     when {
                         e.repeat -> Unit // already fired on press
+                        a.picking -> {
+                            val picked = previews?.picker?.let { it.options.getOrNull(it.selected) }
+                            previews?.hidePicker()
+                            if (picked != null) e.onPick?.invoke(picked)
+                            currentObserver?.onSpecial("alternate")
+                        }
                         a.longFired -> {
                             e.onLongPress?.invoke()
                             currentObserver?.onSpecial("alternate")
@@ -183,9 +196,19 @@ fun rememberKeyTouchModifier(
                                 }
                             }
                         }
-                        entry.onLongPress != null -> a.job = launch {
+                        entry.onLongPress != null || (entry.alternates?.size ?: 0) > 1 -> a.job = launch {
                             delay(longPressMs)
                             a.longFired = true
+                            val options = entry.alternates
+                            if (options != null && options.size > 1 && rootBounds != null && previews != null) {
+                                // Several choices: open the menu, slide to pick.
+                                previews.hide(a.previewId)
+                                val rootW = container[0]?.takeIf { it.isAttached }?.findRootCoordinates()?.size?.width?.toFloat() ?: 0f
+                                previews.showPicker(options, rootBounds, rootW, 44.dp.toPx())
+                                a.picking = true
+                                haptics?.longPress()
+                                return@launch
+                            }
                             val alt = entry.longPressPreview
                             if (alt != null && rootBounds != null) {
                                 a.previewId = previews?.show(alt, rootBounds, alternate = true) ?: -1L
@@ -215,6 +238,15 @@ fun rememberKeyTouchModifier(
                                 change.pressed -> {
                                     // Swipe along the space bar to move the caret.
                                     val a = active[change.id] ?: continue
+                                    if (a.picking && !a.done) {
+                                        val c = container[0]?.takeIf { it.isAttached }
+                                        if (c != null) {
+                                            val rootX = c.localToRoot(change.position).x
+                                            if (previews?.movePicker(rootX) == true) haptics?.tick()
+                                        }
+                                        change.consume()
+                                        continue
+                                    }
                                     val onSwipe = a.entry.onSwipe ?: continue
                                     if (a.done) continue
                                     val dx = change.position.x - change.previousPosition.x

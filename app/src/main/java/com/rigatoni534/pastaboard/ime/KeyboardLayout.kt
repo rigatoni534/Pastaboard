@@ -185,6 +185,90 @@ private val extraSymbolKeys = keys("%^~|<>[]{}")
 private val extraMoreSymbolKeys = keys("¡¿«»§…–—·‰")
 private val moreSymbolRows = listOf(keys("~`|•√π÷×¶∆"), keys("£¢€¥^°={}\\"), keys("%©®™✓[]"))
 
+/**
+ * What long-pressing a key offers, like Gboard: accents on letters, related symbols on the symbol
+ * pages. Letters also keep their number or symbol hint as the first choice.
+ */
+internal val KeyAlternates: Map<String, List<String>> = buildMap {
+    fun alt(key: String, options: String) { put(key, options.split(' ').filter { it.isNotEmpty() }) }
+    // Letters
+    alt("a", "à á â ä æ ã å ā")
+    alt("c", "ç ć č")
+    alt("d", "ď ð")
+    alt("e", "è é ê ë ē ė ę")
+    alt("g", "ğ")
+    alt("i", "î ï í ī į ì")
+    alt("l", "ł")
+    alt("n", "ñ ń ň")
+    alt("o", "ô ö ò ó œ ø ō õ")
+    alt("r", "ř")
+    alt("s", "ß ś š ş")
+    alt("t", "ť þ")
+    alt("u", "û ü ù ú ū ů")
+    alt("y", "ÿ ý")
+    alt("z", "ž ź ż")
+    // Numbers
+    alt("1", "¹ ½ ⅓ ¼ ⅛")
+    alt("2", "² ⅔")
+    alt("3", "³ ¾ ⅜")
+    alt("4", "⁴")
+    alt("5", "⅝")
+    alt("7", "⅞")
+    alt("0", "ⁿ ∅ °")
+    // Symbols
+    val money = "¢ £ € ¥ ₹ ₩ ₽ ₿ \$"
+    alt("\$", money)
+    alt("£", money)
+    alt("€", money)
+    alt("¥", money)
+    alt("¢", money)
+    alt("#", "№")
+    alt("&", "§ ¶")
+    alt("-", "_ – — ·")
+    alt("_", "– —")
+    alt("+", "± ∓")
+    alt("(", "[ { <")
+    alt(")", "] } >")
+    alt("/", "\\ ÷ |")
+    alt("*", "† ‡ ★ × •")
+    alt("\"", "“ ” „ « »")
+    alt("'", "‘ ’ ‚ ‹ › `")
+    alt("!", "¡ ‼")
+    alt("?", "¿ ‽")
+    alt("%", "‰ ℅")
+    alt("^", "↑ ↓ ← →")
+    alt("~", "≈ ∼")
+    alt("<", "≤ « ‹")
+    alt(">", "≥ » ›")
+    alt("=", "≠ ≈ ≡ ∞")
+    alt("[", "{ (")
+    alt("]", "} )")
+    alt("{", "[ (")
+    alt("}", "] )")
+    alt("|", "¦ ‖")
+    alt("π", "Π ∏ φ θ Ω")
+    alt("√", "∛ ∜ ∑ ∫")
+    alt("•", "· ○ ♪ ♥ ♠ ♦ ♣")
+    alt("÷", "/ ⁄")
+    alt("×", "* ·")
+    alt("¶", "§")
+    alt("∆", "∇ ∂")
+    alt("°", "′ ″ ℃ ℉")
+    alt("✓", "✔ ✗ ✘ ☐ ☑")
+    alt("©", "® ℗")
+    alt("™", "℠")
+    alt("…", "⋯")
+    alt("–", "— -")
+    alt("—", "– -")
+    alt("·", "• ∙")
+    alt("¡", "!")
+    alt("¿", "?")
+    alt("«", "» ‹ ›")
+    alt("»", "« › ‹")
+    alt("§", "¶")
+    alt("‰", "% ‱")
+}
+
 /** Whether pressing a character key shows a preview bubble (long-press bubbles always show). */
 internal val LocalShowPressPreview = staticCompositionLocalOf { true }
 
@@ -523,15 +607,23 @@ private fun CharacterKey(
     style: KeyStyle = KeyStyle.Normal,
 ) {
     val text = if (caps) key.char.uppercase() else key.char
+    // Long-press: the hint first (so a quick hold still types it), then accents or more symbols.
+    val choices = remember(key, caps) {
+        val more = KeyAlternates[key.char.lowercase()]?.map { if (caps) it.uppercase() else it }.orEmpty()
+        (listOfNotNull(key.hint) + more).distinct().filter { it != text }
+    }
+    val single = choices.singleOrNull()
     KeyBase(
         width = width,
         style = style,
         id = "c:" + key.char,
         modelKey = key.char.lowercase(),
         onTap = { onType(text) },
-        onLongPress = key.hint?.let { hint -> { onType(hint) } },
+        onLongPress = single?.let { alt -> { onType(alt) } },
         pressPreview = text,
-        longPressPreview = key.hint,
+        longPressPreview = single,
+        alternates = choices.takeIf { it.size > 1 },
+        onPick = onType,
     ) {
         val label = LocalKeyLabel.current
         val sheet = LocalStyleSheet.current
@@ -616,13 +708,15 @@ internal fun KeyBase(
     pressPreview: String? = null,
     longPressPreview: String? = null,
     onSwipe: ((Int) -> Unit)? = null,
+    alternates: List<String>? = null,
+    onPick: ((String) -> Unit)? = null,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
 ) {
     val registry = LocalKeyRegistry.current
     if (registry != null && id != null) {
         RegisteredKey(
             registry, id, modelKey, width, style, pill, repeat,
-            onTap, onLongPress, pressPreview, longPressPreview, onSwipe, content,
+            onTap, onLongPress, pressPreview, longPressPreview, onSwipe, alternates, onPick, content,
         )
         return
     }
@@ -836,10 +930,14 @@ private fun RegisteredKey(
     pressPreview: String?,
     longPressPreview: String?,
     onSwipe: ((Int) -> Unit)?,
+    alternates: List<String>?,
+    onPick: ((String) -> Unit)?,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
 ) {
     val entry = remember(registry, id) { KeyRegistry.Entry(id) }
     entry.onSwipe = onSwipe
+    entry.alternates = alternates
+    entry.onPick = onPick
     entry.modelKey = modelKey
     entry.onTap = onTap
     entry.onLongPress = onLongPress

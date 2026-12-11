@@ -101,11 +101,16 @@ data class GlassStyle(
     val bend: Float = 1f,
     /** Rainbow fringes where the glass bends. */
     val rainbow: Boolean = false,
+    /** Apple's rules: glass only for navigation and controls; content (cards, lists, fields) stays solid. */
+    val faithful: Boolean = false,
 )
 
 object GlassLook {
     var style by mutableStateOf(GlassStyle())
 }
+
+/** True while a page (Extras, Stats, ...) covers the tabs, so hidden animations can pause. */
+val LocalTabsCovered = compositionLocalOf { false }
 
 /** Room the floating glass tab bar takes at the bottom, for lists to scroll clear of it. */
 val LocalBottomBarSpace = compositionLocalOf { 0.dp }
@@ -129,7 +134,9 @@ fun LiquidGlassRoot(enabled: Boolean, content: @Composable () -> Unit) {
     val overlays = remember { GlassOverlayHost() }
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().layerBackdrop(appLayer)) {
+        // Copying the whole app every frame is costly, so it's only recorded while a popup needs it.
+        val recordApp = overlays.entries.isNotEmpty()
+        Box(Modifier.fillMaxSize().then(if (recordApp) Modifier.layerBackdrop(appLayer) else Modifier)) {
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(scheme.surface).glassWallpaper())
             MaterialTheme(
                 colorScheme = scheme.copy(background = Color.Transparent, surface = Color.Transparent),
@@ -189,6 +196,8 @@ fun glassOverlay(content: @Composable () -> Unit): Boolean {
  */
 @Composable
 fun Modifier.glassWallpaper(): Modifier {
+    // Apple's apps keep their own plain backgrounds.
+    if (GlassLook.style.faithful) return this
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
     return drawWithCache {
@@ -233,7 +242,7 @@ val liquidGlassOn: Boolean @Composable get() = LocalLiquidGlass.current != null
 
 /** A surface's color in liquid glass mode: clear, since [liquidGlass] paints it. */
 @Composable
-fun glassColor(color: Color): Color = if (com.rigatoni534.pastaboard.ui.glass.glassActive()) Color.Transparent else color
+fun glassColor(color: Color): Color = if (com.rigatoni534.pastaboard.ui.glass.glassActive() && !GlassLook.style.faithful) Color.Transparent else color
 
 /** The light catching a pane's rim from the top left, like iOS glass: specular, not an outline. */
 val PaneHighlight = Highlight(width = 1.dp, alpha = 0.6f)
@@ -284,7 +293,7 @@ fun Modifier.glassOver(
             if (b > 0.1f) blur(b)
             if (bends) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
         },
-        highlight = (highlight ?: if (sheen) PaneHighlight else null)?.let { h -> { h } },
+        highlight = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.let { h -> { h } },
         shadow = null,
         layerBlock = layerBlock,
         onDrawSurface = {
@@ -311,7 +320,7 @@ object LiquidGlassShapes {
     /** A card or grouped row. */
     @Composable
     fun Modifier.glass(shape: Shape): Modifier =
-        if (com.rigatoni534.pastaboard.ui.glass.glassActive()) {
+        if (com.rigatoni534.pastaboard.ui.glass.glassActive() && !GlassLook.style.faithful) {
             paneTint(MaterialTheme.colorScheme.surfaceContainer).let { (t, a) -> glassFill(shape, t, a, refraction = 22.dp, semantic = false) }
         } else this
 

@@ -5,6 +5,18 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v21",
+        "Hold for more",
+        listOf(
+            "Long-press keys for more: accents on letters, and several related symbols on the symbol pages. Slide to the one you want and let go",
+            "New Number pad tool: the number pad whenever you want it, just digits, a point and a minus",
+            "Setup looks like a Pixel's now: a big tilted rounded square, and a shape that bounces in front of it, turning into the next shape every time it lands",
+            "Developer options in More: redo setup for real, or Larp it to see every screen without changing anything",
+            "Liquid glass moved to More, under Experimental, with Faithful Liquid Glass (Apple's way) and Faithful Expressive (Material 3 Expressive by the book)",
+            "Faster liquid glass: the app is only captured for glass while a popup is open, and Home's shapes pause while another page covers them",
+        ),
+    ),
+    ReleaseNote(
         "v20",
         "Real snow, glass popups",
         listOf(

@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -141,6 +143,11 @@ private val steps = listOf(
     ),
 )
 
+/** Developer options' "Redo setup flow (Larp)": setup shown over the app, changing nothing. */
+object SetupLarp {
+    var active by mutableStateOf(false)
+}
+
 /** "Hi there" in a few languages, cycling like a Pixel's first screen. */
 private val Greetings = listOf(
     "Hi there", "Hola", "Bonjour", "Hallo", "Ciao", "Olá", "Hej", "Merhaba", "Namaste", "Konnichiwa", "Annyeong", "Salam",
@@ -159,15 +166,19 @@ fun SetupScreen(
     onOpenKeyboardSettings: () -> Unit,
     onShowPicker: () -> Unit,
     onFinish: () -> Unit,
+    /** Just for show: every screen, nothing opened, nothing changed. */
+    larp: Boolean = false,
 ) {
     var step by rememberSaveable { mutableIntStateOf(0) }
 
     // Advance automatically once the system reports the step is done.
     LaunchedEffect(status, step) {
+        if (larp) return@LaunchedEffect
         if (step == 1 && status.enabled) step = if (status.selected) 3 else 2
         if (step == 2 && status.selected) step = 3
     }
-    val start = { step = if (status.enabled) (if (status.selected) 3 else 2) else 1 }
+    val start = { step = if (larp) 1 else if (status.enabled) (if (status.selected) 3 else 2) else 1 }
+    if (larp) androidx.activity.compose.BackHandler(onBack = onFinish)
     val motion = MaterialTheme.motionScheme
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -187,8 +198,8 @@ fun SetupScreen(
                     onChange = onChange,
                     onBack = { step = if (step <= 3) 0 else 3 },
                     onNext = when (step) {
-                        1 -> onOpenKeyboardSettings
-                        2 -> onShowPicker
+                        1 -> if (larp) ({ step = 2 }) else onOpenKeyboardSettings
+                        2 -> if (larp) ({ step = 3 }) else onShowPicker
                         3 -> ({ step = 4 })
                         else -> onFinish
                     },
@@ -201,6 +212,23 @@ fun SetupScreen(
 
 // ---- Welcome -------------------------------------------------------------------------------------
 
+/** Every rounded Material shape (the pointy bursts and pixel shapes left out), in bounce order. */
+private val BounceShapes = listOf(
+    MaterialShapes.Circle, MaterialShapes.Cookie4Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny,
+    MaterialShapes.Pill, MaterialShapes.Cookie6Sided, MaterialShapes.Flower, MaterialShapes.Gem,
+    MaterialShapes.Square, MaterialShapes.SoftBurst, MaterialShapes.Puffy, MaterialShapes.Heart,
+    MaterialShapes.Cookie7Sided, MaterialShapes.Clover8Leaf, MaterialShapes.Pentagon, MaterialShapes.Ghostish,
+    MaterialShapes.Cookie9Sided, MaterialShapes.Arch, MaterialShapes.Oval, MaterialShapes.VerySunny,
+    MaterialShapes.Bun, MaterialShapes.Cookie12Sided, MaterialShapes.PuffyDiamond, MaterialShapes.Slanted,
+    MaterialShapes.Diamond, MaterialShapes.ClamShell, MaterialShapes.Triangle, MaterialShapes.SoftBoom,
+    MaterialShapes.Fan, MaterialShapes.SemiCircle, MaterialShapes.Arrow,
+)
+
+/**
+ * The first screen, like a Pixel's setup: a big rounded square tilted on its corner, a shape
+ * bouncing in front of it that morphs into the next rounded Material shape every time it lands,
+ * and a greeting cycling through languages. Tap the shape area to kick it back up.
+ */
 @Composable
 private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
     val haptics = LocalHapticFeedback.current
@@ -212,71 +240,152 @@ private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
         }
     }
     val motion = MaterialTheme.motionScheme
-    Box(Modifier.fillMaxSize()) {
-        // Shapes you can poke and fling while you read.
-        BouncingShapes(
-            Modifier.fillMaxSize(),
-            interactive = true,
-            onPoke = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-        )
-        // A soft wash behind the greeting, so shapes drifting under it don't fight the text.
-        val surface = MaterialTheme.colorScheme.surface
-        Box(
-            Modifier.fillMaxSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0.45f to surface.copy(alpha = 0f),
-                    0.72f to surface.copy(alpha = 0.82f),
-                    1f to surface.copy(alpha = 0.9f),
-                ),
-            ),
-        )
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 20.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onSkip) { Text("Skip") }
-            }
-            Spacer(Modifier.weight(1f))
-            AnimatedContent(
-                targetState = greeting,
-                transitionSpec = {
-                    (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(motion.defaultEffectsSpec()))
-                        .togetherWith(slideOutVertically(motion.fastSpatialSpec()) { -it / 2 } + fadeOut(motion.fastEffectsSpec()))
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 20.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onSkip) { Text("Skip") }
+        }
+        BouncingHero(Modifier.weight(1f).fillMaxWidth()) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+        Spacer(Modifier.height(24.dp))
+        AnimatedContent(
+            targetState = greeting,
+            transitionSpec = {
+                (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(motion.defaultEffectsSpec()))
+                    .togetherWith(slideOutVertically(motion.fastSpatialSpec()) { -it / 2 } + fadeOut(motion.fastEffectsSpec()))
+            },
+            label = "greeting",
+        ) { g ->
+            Text(Greetings[g], style = MaterialTheme.typography.displayLargeEmphasized, color = colors.onSurface)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(steps[0].body, style = MaterialTheme.typography.titleMedium, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(40.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Button(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onStart()
                 },
-                label = "greeting",
-            ) { g ->
-                Text(
-                    Greetings[g],
-                    style = MaterialTheme.typography.displayLargeEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
+                modifier = Modifier.height(ButtonDefaults.MediumContainerHeight),
+            ) {
+                Text("Get started", style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight))
+                Spacer(Modifier.width(8.dp))
+                Icon(painterResource(R.drawable.ms_arrow_forward), null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                steps[0].body,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+    }
+}
+
+@Composable
+private fun BouncingHero(modifier: Modifier, onKick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val square = colors.primaryContainer
+    val ball = colors.tertiary
+    // Physics in px, in this box. One bounce height every time, like a metronome.
+    class Ball {
+        var x = 0f
+        var y = 0f
+        var vx = 0f
+        var vy = 0f
+        var angle = 0f
+        var size = 0f
+        var started = false
+    }
+    val b = remember { Ball() }
+    var index by remember { mutableIntStateOf(0) }
+    val morph = remember(index) { Morph(BounceShapes[index], BounceShapes[(index + 1) % BounceShapes.size]) }
+    val progress = remember { Animatable(1f) }
+    val squash = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    var frame by remember { mutableStateOf(0L) }
+    var boxW by remember { mutableStateOf(0f) }
+    var boxH by remember { mutableStateOf(0f) }
+    val tilt by rememberInfiniteTransition(label = "tilt").animateFloat(
+        -48f, -42f, infiniteRepeatable(tween(5200), RepeatMode.Reverse), label = "tiltAngle",
+    )
+    val kick by androidx.compose.runtime.rememberUpdatedState(onKick)
+
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.033f)
+                last = now
+                val w = boxW
+                val h = boxH
+                if (w <= 0f || h <= 0f) return@withFrameNanos
+                if (!b.started) {
+                    b.size = minOf(w, h) * 0.3f
+                    b.x = w * 0.3f
+                    b.y = b.size
+                    b.vx = w * 0.22f
+                    b.started = true
+                }
+                val r = b.size / 2
+                val g = h * 5.5f
+                b.vy += g * dt
+                b.x += b.vx * dt
+                b.y += b.vy * dt
+                b.angle += b.vx * dt * 0.25f
+                if (b.x < r) { b.x = r; b.vx = kotlin.math.abs(b.vx) }
+                if (b.x > w - r) { b.x = w - r; b.vx = -kotlin.math.abs(b.vx) }
+                val floor = h - r
+                if (b.y >= floor && b.vy > 0f) {
+                    b.y = floor
+                    // Rise to about 70% of the box every time.
+                    b.vy = -kotlin.math.sqrt(2f * g * (h * 0.7f - b.size).coerceAtLeast(b.size))
+                    // Land: squash, and turn into the next shape.
+                    index = (index + 1) % BounceShapes.size
+                    scope.launch {
+                        progress.snapTo(0f)
+                        progress.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f))
+                    }
+                    scope.launch {
+                        squash.snapTo(0.72f)
+                        squash.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 520f))
+                    }
+                }
+                frame = now
+            }
+        }
+    }
+
+    Canvas(
+        modifier
+            .onSizeChanged { boxW = it.width.toFloat(); boxH = it.height.toFloat() }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    b.vy = -kotlin.math.sqrt(2f * size.height * 5.5f * size.height * 0.85f)
+                    b.vx = (if (Random.nextBoolean()) 1 else -1) * size.width * (0.2f + Random.nextFloat() * 0.25f)
+                    kick()
+                }
+            },
+    ) {
+        if (frame < 0L) return@Canvas
+        val w = size.width
+        val h = size.height
+        // The tilted rounded square, big and calm behind everything.
+        val side = minOf(w, h) * 0.78f
+        rotate(tilt, Offset(w / 2, h * 0.55f)) {
+            drawRoundRect(
+                square,
+                topLeft = Offset(w / 2 - side / 2, h * 0.55f - side / 2),
+                size = androidx.compose.ui.geometry.Size(side, side),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(side * 0.22f),
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Tap and drag the shapes. Go on.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            )
-            Spacer(Modifier.height(40.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onStart()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                    contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-                    modifier = Modifier.height(ButtonDefaults.MediumContainerHeight),
-                ) {
-                    Text("Get started", style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight))
-                    Spacer(Modifier.width(8.dp))
-                    Icon(painterResource(R.drawable.ms_arrow_forward), null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
+        }
+        if (!b.started) return@Canvas
+        val s = b.size
+        val path = morph.toPath(progress.value).asComposePath()
+        val sq = squash.value
+        translate(b.x - s / 2, b.y - s / 2) {
+            // Squash from the bottom (where it hit), then spin about the middle.
+            scale(2f - sq, sq, Offset(s / 2, s)) {
+                rotate(b.angle, Offset(s / 2, s / 2)) {
+                    scale(s, s, Offset.Zero) { drawPath(path, ball) }
                 }
             }
         }
