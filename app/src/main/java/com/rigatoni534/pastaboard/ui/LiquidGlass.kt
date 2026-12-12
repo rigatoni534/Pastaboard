@@ -134,8 +134,12 @@ fun PlainInGlass(plain: Boolean, content: @Composable () -> Unit) {
             LocalLiquidGlass provides null,
             com.rigatoni534.pastaboard.ui.glass.LocalGlassFallback provides false,
             LocalGlassBase provides Color.Transparent,
-            content = content,
-        )
+        ) {
+            // A solid floor, so the glass wallpaper (and anything else behind) can't show through.
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.fillMaxSize().background(base),
+            ) { content() }
+        }
     }
 }
 

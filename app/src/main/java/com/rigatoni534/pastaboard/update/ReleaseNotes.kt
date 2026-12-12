@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v24",
+        "Setup downloads",
+        listOf(
+            "New Modules step in setup: pick from Pastaboard-checked modules and they install when setup ends",
+            "Translation picked in setup now downloads after setup instead of right away",
+            "After setup, a loading screen with Home's bouncing shapes, the shape-shifting loader, a line saying what's happening and a progress bar",
+            "Touch trainer (and other pages) no longer show shapes behind them when glass is turned off for other pages",
+        ),
+    ),
+    ReleaseNote(
         "v23",
         "Expressive setup",
         listOf(

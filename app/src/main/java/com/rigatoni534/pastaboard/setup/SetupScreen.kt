@@ -105,7 +105,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-private enum class StepId { Welcome, Experimental, Enable, Select, Look, Feel, Glass, Extras, Done }
+private enum class StepId { Welcome, Experimental, Enable, Select, Look, Feel, Glass, Extras, Modules, Done }
 
 private data class Step(
     val id: StepId,
@@ -160,6 +160,11 @@ private fun stepsFor(experimental: Boolean): List<Step> = listOfNotNull(
         StepId.Extras, "Pick your extras",
         "All optional, and you can change them any time in Settings.",
         R.drawable.ms_download_fill, MaterialShapes.Clover8Leaf,
+    ),
+    Step(
+        StepId.Modules, "Add some modules",
+        "Modules add new tools to the keyboard. These are checked by Pastaboard; pick any and they'll install once setup ends.",
+        R.drawable.ms_extension_fill, MaterialShapes.Pill,
     ),
     Step(
         StepId.Done, "You're all set",
@@ -217,8 +222,21 @@ fun SetupScreen(
     LaunchedEffect(status, index) { if (index > 0 && done(index)) index = next(index) }
     if (larp) androidx.activity.compose.BackHandler(onBack = onFinish)
     val motion = MaterialTheme.motionScheme
+    // Downloads picked during setup wait for the loading screen at the end.
+    val queue = remember { SetupQueue() }
+    var loading by remember { mutableStateOf(false) }
+    val finish = { if (queue.isEmpty) onFinish() else loading = true }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    AnimatedContent(
+        targetState = loading,
+        transitionSpec = {
+            (fadeIn(motion.slowEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 1.06f))
+                .togetherWith(fadeOut(motion.defaultEffectsSpec()))
+        },
+        label = "setupLoading",
+    ) { isLoading ->
+    if (isLoading) SetupLoadingScreen(queue, larp, onFinish)
+    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         AnimatedContent(
             targetState = index == 0,
             transitionSpec = {
@@ -227,7 +245,7 @@ fun SetupScreen(
             },
             label = "setupWelcome",
         ) { welcome ->
-            if (welcome) WelcomePage(onStart = { index = next(0) }, onSkip = onFinish)
+            if (welcome) WelcomePage(onStart = { index = next(0) }, onSkip = finish)
             else com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { index = previous(index) }) {
                 val id = steps[index].id
                 StepPage(
@@ -235,17 +253,19 @@ fun SetupScreen(
                     index = index,
                     settings = settings,
                     onChange = onChange,
+                    queue = queue,
                     onBack = { index = previous(index) },
                     onNext = when {
                         id == StepId.Enable && !larp -> onOpenKeyboardSettings
                         id == StepId.Select && !larp -> onShowPicker
-                        id == StepId.Done -> onFinish
+                        id == StepId.Done -> finish
                         else -> ({ index = next(index) })
                     },
-                    onSkip = onFinish,
+                    onSkip = finish,
                 )
             }
         }
+    }
     }
 }
 
@@ -440,6 +460,7 @@ private fun StepPage(
     index: Int,
     settings: KeyboardSettings,
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    queue: SetupQueue,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
@@ -510,7 +531,8 @@ private fun StepPage(
                     StepId.Look -> LookCard(settings, onChange)
                     StepId.Feel -> FeelCard(settings, onChange)
                     StepId.Glass -> GlassCard(settings, onChange)
-                    StepId.Extras -> ExtrasCard(settings, onChange)
+                    StepId.Extras -> ExtrasCard(settings, onChange, queue)
+                    StepId.Modules -> ModulesCard(queue)
                     StepId.Done -> {
                         var text by rememberSaveable { mutableStateOf("") }
                         OutlinedTextField(
@@ -653,10 +675,21 @@ private fun GlassCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) 
 }
 
 @Composable
-private fun ExtrasCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+private fun ExtrasCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, queue: SetupQueue) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Surface(shape = RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-            Box(Modifier.padding(20.dp)) { TranslationExtra(settings, onChange) }
+            Box(Modifier.padding(20.dp)) {
+                val lang = settings.translateLanguage
+                ExtraSwitch(
+                    R.drawable.ms_translate, "Translation",
+                    "Translate as you type (English ↔ ${com.rigatoni534.pastaboard.extras.Translation.displayName(lang)}). " +
+                        "The model (about 30 MB) downloads once setup ends.",
+                    queue.translation != null,
+                ) { v ->
+                    queue.translation = if (v) lang else null
+                    onChange { it.copy(translateEnabled = v) }
+                }
+            }
         }
         Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Box(Modifier.padding(20.dp)) {
@@ -689,5 +722,41 @@ private fun ExtraSwitch(icon: Int, title: String, body: String, checked: Boolean
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ExpressiveSwitch(checked, onChange)
+    }
+}
+
+/** Pastaboard-checked modules from the repos, each one a switch; picks install after setup. */
+@Composable
+private fun ModulesCard(queue: SetupQueue) {
+    var listed by remember { mutableStateOf<List<com.rigatoni534.pastaboard.modules.ModuleManifest>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val (all, _) = runCatching { com.rigatoni534.pastaboard.modules.ModuleStore.fetchAll() }.getOrDefault(emptyList<com.rigatoni534.pastaboard.modules.ModuleManifest>() to emptyList())
+        val app = com.rigatoni534.pastaboard.modules.ModuleStore.appVersion
+        listed = all
+            .filter { it.verified && com.rigatoni534.pastaboard.modules.ModuleStore.get(it.id) == null && com.rigatoni534.pastaboard.modules.ModuleStore.isCompatible(it, app) }
+            .distinctBy { it.id }
+        failed = all.isEmpty()
+    }
+    val items = listed
+    when {
+        items == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.LoadingIndicator(Modifier.size(40.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Looking for modules…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items.isEmpty() -> Text(
+            if (failed) "Couldn't reach the module repos. You can add modules later in the Modules tab."
+            else "Nothing new to suggest right now. More are in the Modules tab.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> SetupGroup(*items.map { m ->
+            @Composable {
+                ExtraSwitch(R.drawable.ms_extension, m.name, m.description.ifBlank { "By ${m.creator}" }, queue.modules.any { it.id == m.id }) { v ->
+                    if (v) queue.modules += m else queue.modules.removeAll { it.id == m.id }
+                }
+            }
+        }.toTypedArray())
     }
 }
