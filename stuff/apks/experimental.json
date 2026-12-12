@@ -1,7 +1,7 @@
 {
-  "version": "v24",
-  "name": "Pastaboard Experimental v24",
-  "notes": "- New Modules step in setup.\n- After setup, a loading screen with bouncing shapes, a shape-shifting loader and a progress bar actually downloads what you picked.\n- Touch trainer no longer shows shapes when glass is off for other pages.",
+  "version": "v25",
+  "name": "Pastaboard Experimental v25",
+  "notes": "- Fixed a solid screen covering the whole app when glass was off for other pages.\n- From v24: Modules step in setup, and a loading screen after setup that downloads what you picked.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
