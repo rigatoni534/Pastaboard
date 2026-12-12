@@ -1,7 +1,7 @@
 {
-  "version": "v23",
-  "name": "Pastaboard Experimental v23",
-  "notes": "- The welcome cookie bounces on the big circle, with a random number of scallops each landing.\n- Setup steps get a sliding squiggly progress line and morphing icons.\n- New steps: look and feel, plus Experimental-only steps.",
+  "version": "v24",
+  "name": "Pastaboard Experimental v24",
+  "notes": "- New Modules step in setup.\n- After setup, a loading screen with bouncing shapes, a shape-shifting loader and a progress bar actually downloads what you picked.\n- Touch trainer no longer shows shapes when glass is off for other pages.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
