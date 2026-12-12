@@ -1,7 +1,7 @@
 {
-  "version": "v22",
-  "name": "Pastaboard Experimental v22",
-  "notes": "- Pixel-style setup.\n- Long-press menus are a 3\u00d73 grid; < and > are easier to reach.\n- Experimental and Developer options are pages in More.\n- Choose where liquid glass goes.",
+  "version": "v23",
+  "name": "Pastaboard Experimental v23",
+  "notes": "- The welcome cookie bounces on the big circle, with a random number of scallops each landing.\n- Setup steps get a sliding squiggly progress line and morphing icons.\n- New steps: look and feel, plus Experimental-only steps.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
