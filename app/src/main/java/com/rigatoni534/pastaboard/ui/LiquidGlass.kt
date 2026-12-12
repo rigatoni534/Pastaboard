@@ -118,7 +118,7 @@ object GlassLook {
  * look, no glass and no shapes behind it, while the rest of the app stays glass.
  */
 @Composable
-fun PlainInGlass(plain: Boolean, content: @Composable () -> Unit) {
+fun PlainInGlass(plain: Boolean, floor: Boolean = false, content: @Composable () -> Unit) {
     if (!plain || LocalLiquidGlass.current == null) {
         content()
         return
@@ -136,9 +136,9 @@ fun PlainInGlass(plain: Boolean, content: @Composable () -> Unit) {
             LocalGlassBase provides Color.Transparent,
         ) {
             // A solid floor, so the glass wallpaper (and anything else behind) can't show through.
-            androidx.compose.foundation.layout.Box(
+            if (floor) androidx.compose.foundation.layout.Box(
                 androidx.compose.ui.Modifier.fillMaxSize().background(base),
-            ) { content() }
+            ) { content() } else content()
         }
     }
 }

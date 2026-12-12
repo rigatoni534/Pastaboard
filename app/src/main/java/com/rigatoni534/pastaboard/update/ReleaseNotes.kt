@@ -5,6 +5,13 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v25",
+        "Fix",
+        listOf(
+            "Fixed a solid screen covering the whole app when glass was turned off for other pages",
+        ),
+    ),
+    ReleaseNote(
         "v24",
         "Setup downloads",
         listOf(

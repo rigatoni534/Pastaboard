@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
                       com.rigatoni534.pastaboard.ui.LocalTabsCovered provides (page != null),
                   ) {
                     when (t) {
-                        Tab.Home -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassHome) { HomeScreen(
+                        Tab.Home -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassHome, floor = true) { HomeScreen(
                             settings = settings,
                             status = status,
                             onChange = change,
@@ -385,7 +385,7 @@ class MainActivity : ComponentActivity() {
                             onOpenStats = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "stats" },
                             onOpenWrapped = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "wrapped:" + java.time.LocalDate.now().year },
                         ) }
-                        else -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages) { when (t) {
+                        else -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages, floor = true) { when (t) {
                         Tab.Settings -> SettingsScreen(
                             settings = settings,
                             onChange = change,
