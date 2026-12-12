@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -88,6 +89,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.extras.TranslationExtra
@@ -102,45 +105,66 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+private enum class StepId { Welcome, Experimental, Enable, Select, Look, Feel, Glass, Extras, Done }
+
 private data class Step(
+    val id: StepId,
     val title: String,
     val body: String,
     @param:DrawableRes val icon: Int,
     val shape: RoundedPolygon,
 )
 
-private val steps = listOf(
+/** Setup's screens. Experimental Pastaboard adds a heads-up and a liquid glass step. */
+private fun stepsFor(experimental: Boolean): List<Step> = listOfNotNull(
     Step(
-        "Hi there",
+        StepId.Welcome, "Hi there",
         "Welcome to Pastaboard, a Material 3 Expressive keyboard you can make completely your own.",
-        R.drawable.ms_keyboard_fill,
-        MaterialShapes.Cookie9Sided,
+        R.drawable.ms_keyboard_fill, MaterialShapes.Cookie9Sided,
     ),
+    if (experimental) Step(
+        StepId.Experimental, "This is Pastaboard Experimental",
+        "New things land here first, so some of them might break. It updates over older Experimental " +
+            "builds, and stable Pastaboard isn't touched. Found something broken? Send feedback from More.",
+        R.drawable.ms_science_fill, MaterialShapes.Gem,
+    ) else null,
     Step(
-        "Turn on Pastaboard",
+        StepId.Enable, "Turn on Pastaboard",
         "Switch Pastaboard on in your keyboard list. Android warns that any keyboard could collect " +
             "what you type. Pastaboard never sends your typing anywhere; it only goes online to download " +
             "extras you choose.",
-        R.drawable.ms_toggle_on_fill,
-        MaterialShapes.Clover4Leaf,
+        R.drawable.ms_toggle_on_fill, MaterialShapes.Clover4Leaf,
     ),
     Step(
-        "Make it your keyboard",
+        StepId.Select, "Make it your keyboard",
         "Pick Pastaboard from the keyboard chooser.",
-        R.drawable.ms_swap_horiz_fill,
-        MaterialShapes.SoftBurst,
+        R.drawable.ms_swap_horiz_fill, MaterialShapes.SoftBurst,
     ),
     Step(
-        "Pick your extras",
+        StepId.Look, "Pick a look",
+        "Light or dark, and colors from your wallpaper. There's lots more in Settings → Look & feel.",
+        R.drawable.ms_palette_fill, MaterialShapes.Cookie6Sided,
+    ),
+    Step(
+        StepId.Feel, "How it feels",
+        "The shape of the keys and what happens when you press them.",
+        R.drawable.ms_keyboard_fill, MaterialShapes.Puffy,
+    ),
+    if (experimental) Step(
+        StepId.Glass, "Try liquid glass",
+        "Only in Experimental: the keyboard and app can turn to glass that bends and blurs what's behind it. " +
+            "You can fine-tune it later in More → Experimental.",
+        R.drawable.ms_auto_awesome, MaterialShapes.Flower,
+    ) else null,
+    Step(
+        StepId.Extras, "Pick your extras",
         "All optional, and you can change them any time in Settings.",
-        R.drawable.ms_download_fill,
-        MaterialShapes.Flower,
+        R.drawable.ms_download_fill, MaterialShapes.Clover8Leaf,
     ),
     Step(
-        "You're all set",
+        StepId.Done, "You're all set",
         "Give it a try below, then make it yours with colors, backgrounds, fonts and vibration.",
-        R.drawable.ms_celebration_fill,
-        MaterialShapes.Sunny,
+        R.drawable.ms_celebration_fill, MaterialShapes.Sunny,
     ),
 )
 
@@ -170,39 +194,53 @@ fun SetupScreen(
     /** Just for show: every screen, nothing opened, nothing changed. */
     larp: Boolean = false,
 ) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-
-    // Advance automatically once the system reports the step is done.
-    LaunchedEffect(status, step) {
-        if (larp) return@LaunchedEffect
-        if (step == 1 && status.enabled) step = if (status.selected) 3 else 2
-        if (step == 2 && status.selected) step = 3
+    val steps = remember { stepsFor(com.rigatoni534.pastaboard.AppChannel.experimental) }
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    index = index.coerceIn(0, steps.lastIndex)
+    // Turning Pastaboard on and choosing it are skipped once Android says they're done (not when larping).
+    fun done(i: Int) = !larp && when (steps[i].id) {
+        StepId.Enable -> status.enabled
+        StepId.Select -> status.selected
+        else -> false
     }
-    val start = { step = if (larp) 1 else if (status.enabled) (if (status.selected) 3 else 2) else 1 }
+    fun next(from: Int): Int {
+        var i = from + 1
+        while (i < steps.lastIndex && done(i)) i++
+        return i.coerceAtMost(steps.lastIndex)
+    }
+    fun previous(from: Int): Int {
+        var i = from - 1
+        while (i > 0 && done(i)) i--
+        return i.coerceAtLeast(0)
+    }
+    // Move on by itself once Android reports the step is done.
+    LaunchedEffect(status, index) { if (index > 0 && done(index)) index = next(index) }
     if (larp) androidx.activity.compose.BackHandler(onBack = onFinish)
     val motion = MaterialTheme.motionScheme
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         AnimatedContent(
-            targetState = step == 0,
+            targetState = index == 0,
             transitionSpec = {
                 (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f))
                     .togetherWith(fadeOut(motion.fastEffectsSpec()))
             },
             label = "setupWelcome",
         ) { welcome ->
-            if (welcome) WelcomePage(onStart = start, onSkip = onFinish)
-            else com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { step = if (step <= 3) 0 else 3 }) {
+            if (welcome) WelcomePage(onStart = { index = next(0) }, onSkip = onFinish)
+            else com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { index = previous(index) }) {
+                val id = steps[index].id
                 StepPage(
-                    step = step,
+                    steps = steps,
+                    index = index,
                     settings = settings,
                     onChange = onChange,
-                    onBack = { step = if (step <= 3) 0 else 3 },
-                    onNext = when (step) {
-                        1 -> if (larp) ({ step = 2 }) else onOpenKeyboardSettings
-                        2 -> if (larp) ({ step = 3 }) else onShowPicker
-                        3 -> ({ step = 4 })
-                        else -> onFinish
+                    onBack = { index = previous(index) },
+                    onNext = when {
+                        id == StepId.Enable && !larp -> onOpenKeyboardSettings
+                        id == StepId.Select && !larp -> onShowPicker
+                        id == StepId.Done -> onFinish
+                        else -> ({ index = next(index) })
                     },
                     onSkip = onFinish,
                 )
@@ -284,52 +322,105 @@ private fun WelcomeRow(@DrawableRes icon: Int, text: String, onClick: (() -> Uni
     }
 }
 
-/** The shapes a Pixel's welcome draws in thin lines; the top one slowly cycles through these. */
-private val OutlineShapes = listOf(
-    MaterialShapes.Cookie12Sided, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Clover8Leaf, MaterialShapes.Sunny,
-)
+/**
+ * A cookie with [sides] scallops, like Material's Cookie shapes (the same depth and rounding),
+ * fitted to a unit square.
+ */
+private fun cookie(sides: Int): RoundedPolygon =
+    RoundedPolygon.star(numVerticesPerRadius = sides, innerRadius = 0.8f, rounding = CornerRounding(0.5f)).normalized()
 
 /**
- * Big outlined shapes behind the welcome, like a Pixel's setup: a scalloped circle at the top,
- * mostly off screen, turning slowly and morphing into the next outline every few seconds; a wide
- * arc sweeping across the middle; and a smaller arc in the bottom corner. Lines only, no fills.
+ * The lines behind the welcome, like a Pixel's setup: a wide arc sweeping across, a smaller arc
+ * in the bottom corner, and a scalloped cookie drawn in a thin accent line. The cookie is the only
+ * thing that moves: it bounces on top of the big circle, and every time it lands it squashes a
+ * little and becomes a cookie with a random number of scallops.
  */
 @Composable
 private fun PixelLines(modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary
     val line = colors.outline
-    var index by remember { mutableIntStateOf(0) }
-    val morph = remember(index) { Morph(OutlineShapes[index], OutlineShapes[(index + 1) % OutlineShapes.size]) }
-    val progress = remember { Animatable(0f) }
+    var sides by remember { mutableIntStateOf(12) }
+    var from by remember { mutableStateOf(cookie(12)) }
+    var to by remember { mutableStateOf(cookie(12)) }
+    val morph = remember(from, to) { Morph(from, to) }
+    val progress = remember { Animatable(1f) }
+    val squash = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    // How high the cookie's bottom is above where it lands, and its speed (down is +), in px.
+    val air = remember { floatArrayOf(-1f, 0f) }
+    var frame by remember { mutableStateOf(0L) }
+    var box by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+
+    // Where everything sits, from the size of the screen.
+    fun bigCenter(w: Float, h: Float) = Offset(w * 1.02f, h * 0.98f)
+    fun bigRadius(w: Float) = w * 1.05f
+    fun cookieSize(w: Float) = w * 0.62f
+    fun cookieX(w: Float) = w * 0.62f
+    /** Where the cookie's bottom touches the big circle (straight below its middle). */
+    fun landY(w: Float, h: Float): Float {
+        val c = bigCenter(w, h)
+        val dx = cookieX(w) - c.x
+        val r = bigRadius(w)
+        return c.y - kotlin.math.sqrt((r * r - dx * dx).coerceAtLeast(0f))
+    }
+
     LaunchedEffect(Unit) {
+        var last = 0L
         while (true) {
-            delay(4200)
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            index = (index + 1) % OutlineShapes.size
-            progress.snapTo(0f)
+            withFrameNanos { now ->
+                val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.033f)
+                last = now
+                val w = box.width
+                val h = box.height
+                if (w <= 0f || h <= 0f) return@withFrameNanos
+                // Up to just under the top of the screen, then back down.
+                val apex = (landY(w, h) - cookieSize(w) - h * 0.05f).coerceAtLeast(h * 0.08f)
+                val g = h * 2.6f
+                if (air[0] < 0f) air[0] = apex
+                air[1] += g * dt
+                air[0] -= air[1] * dt
+                if (air[0] <= 0f && air[1] > 0f) {
+                    air[0] = 0f
+                    air[1] = -kotlin.math.sqrt(2f * g * apex)
+                    // Landed: a new number of scallops.
+                    var n = sides
+                    while (n == sides) n = (4..15).random()
+                    sides = n
+                    from = to
+                    to = cookie(n)
+                    scope.launch {
+                        progress.snapTo(0f)
+                        progress.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 380f))
+                    }
+                    scope.launch {
+                        squash.snapTo(0.8f)
+                        squash.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f))
+                    }
+                }
+                frame = now
+            }
         }
     }
-    val time = rememberInfiniteTransition(label = "lines")
-    val spin by time.animateFloat(0f, 360f, infiniteRepeatable(tween(90_000, easing = LinearEasing)), label = "spin")
-    val drift by time.animateFloat(-1f, 1f, infiniteRepeatable(tween(9_000), RepeatMode.Reverse), label = "drift")
-    Canvas(modifier) {
+
+    Canvas(modifier.onSizeChanged { box = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }) {
+        if (frame < 0L) return@Canvas
         val w = size.width
         val h = size.height
-        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         val thin = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
-        // The wide arc across the middle.
-        drawCircle(line.copy(alpha = 0.55f), radius = w * 1.05f, center = Offset(w * 1.02f + drift * 6.dp.toPx(), h * 0.98f), style = thin)
+        // The wide arc across the middle: the cookie bounces on it.
+        drawCircle(line.copy(alpha = 0.55f), radius = bigRadius(w), center = bigCenter(w, h), style = thin)
         // A smaller arc in the bottom-left corner.
         drawCircle(line.copy(alpha = 0.4f), radius = w * 0.34f, center = Offset(-w * 0.08f, h * 1.02f), style = thin)
-        // The scalloped outline at the top, turning and morphing.
-        val side = w * 1.15f
+        // The cookie, standing on the circle.
+        val side = cookieSize(w)
+        val bottom = landY(w, h) - air[0].coerceAtLeast(0f)
+        val sq = squash.value
         val path = morph.toPath(progress.value).asComposePath()
-        translate(w * 0.58f - side / 2, -side * 0.42f + drift * 4.dp.toPx()) {
-            rotate(spin, Offset(side / 2, side / 2)) {
+        translate(cookieX(w) - side / 2, bottom - side) {
+            scale(2f - sq, sq, Offset(side / 2, side)) {
                 scale(side, side, Offset.Zero) {
-                    drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke.width / side, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx() / side, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
             }
         }
@@ -339,12 +430,14 @@ private fun PixelLines(modifier: Modifier) {
 // ---- Steps ---------------------------------------------------------------------------------------
 
 /**
- * One setup step, laid out like a Pixel's: an icon in the top-left, a big plain title, the words,
- * anything to fill in, then the secondary action on the left and the main one on the right.
+ * One setup step, laid out like a Pixel's with an Expressive touch: a squiggly progress line that
+ * slides from step to step, the step's icon in a shape that morphs into the next one, a big
+ * emphasized title, the words, anything to fill in, then Back / Skip and the main button.
  */
 @Composable
 private fun StepPage(
-    step: Int,
+    steps: List<Step>,
+    index: Int,
     settings: KeyboardSettings,
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
     onBack: () -> Unit,
@@ -354,9 +447,45 @@ private fun StepPage(
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
+    // Slides in from empty the first time, then from step to step.
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(index) { progress.animateTo(index / steps.lastIndex.toFloat(), motion.slowSpatialSpec()) }
+    // The badge morphs from the last step's shape into this one's.
+    var fromShape by remember { mutableStateOf(steps[index].shape) }
+    var toShape by remember { mutableStateOf(steps[index].shape) }
+    val morphing = remember { Animatable(1f) }
+    LaunchedEffect(index) {
+        val target = steps[index].shape
+        if (target != toShape) {
+            fromShape = toShape
+            toShape = target
+            morphing.snapTo(0f)
+            morphing.animateTo(1f, motion.slowSpatialSpec())
+        }
+    }
+    val badge = remember(fromShape, toShape) { Morph(fromShape, toShape) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        LinearWavyProgressIndicator(
+            progress = { progress.value },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 14.dp),
+        )
+        Box(
+            Modifier.padding(start = 32.dp, top = 24.dp).size(76.dp)
+                .clip(MorphShape(badge, morphing.value))
+                .background(colors.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = steps[index].icon,
+                transitionSpec = {
+                    (scaleIn(motion.defaultSpatialSpec(), initialScale = 0.4f) + fadeIn(motion.defaultEffectsSpec()))
+                        .togetherWith(fadeOut(motion.fastEffectsSpec()))
+                },
+                label = "badgeIcon",
+            ) { icon -> Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(34.dp)) }
+        }
         AnimatedContent(
-            targetState = step,
+            targetState = index,
             transitionSpec = {
                 val dir = if (targetState > initialState) 1 else -1
                 (slideInHorizontally(motion.defaultSpatialSpec()) { it / 5 * dir } + fadeIn(motion.defaultEffectsSpec()))
@@ -364,49 +493,52 @@ private fun StepPage(
             },
             modifier = Modifier.weight(1f),
             label = "step",
-        ) { s ->
+        ) { i ->
+            val step = steps[i]
             Column(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 32.dp),
             ) {
-                Spacer(Modifier.height(56.dp))
-                Icon(painterResource(steps[s].icon), null, tint = colors.primary, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.height(20.dp))
-                Text(steps[s].title, style = MaterialTheme.typography.headlineLarge, color = colors.onSurface)
-                Spacer(Modifier.height(16.dp))
-                Text(steps[s].body, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
-                if (s == 3) {
-                    Spacer(Modifier.height(24.dp))
-                    ExtrasCard(settings, onChange)
-                }
-                if (s == 4) {
-                    var text by rememberSaveable { mutableStateOf("") }
-                    Spacer(Modifier.height(24.dp))
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        label = { Text("Try it here") },
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                Text(step.title, style = MaterialTheme.typography.headlineLargeEmphasized, color = colors.onSurface)
+                Spacer(Modifier.height(14.dp))
+                Text(step.body, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                Spacer(Modifier.height(24.dp))
+                when (step.id) {
+                    StepId.Look -> LookCard(settings, onChange)
+                    StepId.Feel -> FeelCard(settings, onChange)
+                    StepId.Glass -> GlassCard(settings, onChange)
+                    StepId.Extras -> ExtrasCard(settings, onChange)
+                    StepId.Done -> {
+                        var text by rememberSaveable { mutableStateOf("") }
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it },
+                            label = { Text("Try it here") },
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    else -> Unit
                 }
                 Spacer(Modifier.height(24.dp))
             }
         }
+        val id = steps[index].id
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onBack) { Text("Back") }
-            if (step < 4) TextButton(onClick = onSkip) { Text("Skip") }
+            if (id != StepId.Done) TextButton(onClick = onSkip) { Text("Skip") }
             Spacer(Modifier.weight(1f))
-            val label = when (step) {
-                1 -> "Open keyboard list"
-                2 -> "Choose Pastaboard"
-                3 -> "Next"
-                else -> "Customize"
+            val label = when (id) {
+                StepId.Enable -> "Open keyboard list"
+                StepId.Select -> "Choose Pastaboard"
+                StepId.Done -> "Customize"
+                else -> "Next"
             }
             Button(
                 onClick = {
@@ -414,11 +546,110 @@ private fun StepPage(
                     onNext()
                 },
                 shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
+                modifier = Modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
             ) {
-                AnimatedContent(targetState = label, label = "nextLabel") { Text(it) }
+                AnimatedContent(targetState = label, label = "nextLabel") { Text(it, style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight)) }
             }
         }
     }
+}
+
+/** A run of grouped cards, rounder on the outside corners, like Settings. */
+@Composable
+private fun SetupGroup(vararg rows: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        rows.forEachIndexed { i, row ->
+            val top = if (i == 0) 24.dp else 6.dp
+            val bottom = if (i == rows.lastIndex) 24.dp else 6.dp
+            Surface(shape = RoundedCornerShape(top, top, bottom, bottom), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Box(Modifier.padding(20.dp)) { row() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    SetupGroup(
+        {
+            Column {
+                Text("Theme", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.rigatoni534.pastaboard.settings.ThemeMode.entries.forEach { mode ->
+                        com.rigatoni534.pastaboard.ui.glass.FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { onChange { it.copy(themeMode = mode) } },
+                            label = { Text(mode.name) },
+                        )
+                    }
+                }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_wallpaper, "Colors from your wallpaper", "Match your phone's colors (Android 12 or newer)", settings.dynamicColor) { v ->
+                onChange { it.copy(dynamicColor = v) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_dark_mode, "Pure black", "True black in dark mode, easy on OLED screens", settings.amoled) { v ->
+                onChange { it.copy(amoled = v) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun FeelCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    SetupGroup(
+        {
+            Column {
+                Text("Key shape", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.rigatoni534.pastaboard.settings.KeyShape.entries.forEach { shape ->
+                        com.rigatoni534.pastaboard.ui.glass.FilterChip(
+                            selected = settings.keyShape == shape,
+                            onClick = { onChange { it.copy(keyShape = shape) } },
+                            label = { Text(shape.label) },
+                        )
+                    }
+                }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_vibration, "Vibrate on key press", "A light tap you can feel", settings.vibration > 0f) { v ->
+                onChange { it.copy(vibration = if (v) 0.5f else 0f) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_dialpad, "Number row", "Numbers above the letters, always", settings.numberRow) { v ->
+                onChange { it.copy(numberRow = v) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_chat_bubble, "Pop-up on key press", "Show the letter above your finger", settings.keyPopup) { v ->
+                onChange { it.copy(keyPopup = v) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun GlassCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    SetupGroup(
+        {
+            ExtraSwitch(R.drawable.ms_auto_awesome, "Liquid glass", "Glass keys, bars and buttons that bend what's behind them (bending needs Android 13)", settings.liquidGlass) { v ->
+                onChange { it.copy(liquidGlass = v) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_verified, "Faithful Liquid Glass", "Apple's way: glass only for navigation and controls", settings.faithfulGlass) { v ->
+                onChange { it.copy(faithfulGlass = v) }
+            }
+        },
+    )
 }
 
 @Composable

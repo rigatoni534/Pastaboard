@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v23",
+        "Expressive setup",
+        listOf(
+            "On the welcome screen, the cookie bounces on the big circle and gets a random number of scallops every time it lands; nothing else moves",
+            "Setup steps get the Expressive touch: a squiggly progress line that slides between steps, and each step's icon in a shape that morphs into the next",
+            "New setup steps: pick a look (theme, wallpaper colors, pure black) and how it feels (key shape, vibration, number row, key pop-ups)",
+            "Experimental-only setup steps: a heads-up about Experimental, and a chance to try liquid glass",
+        ),
+    ),
+    ReleaseNote(
         "v22",
         "Pixel-style setup",
         listOf(
