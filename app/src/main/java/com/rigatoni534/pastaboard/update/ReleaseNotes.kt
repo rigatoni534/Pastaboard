@@ -5,6 +5,17 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v22",
+        "Pixel-style setup",
+        listOf(
+            "Setup looks like a Pixel's: thin outlined shapes, a big welcome low on the screen, a short list, and Skip / Get started at the bottom",
+            "Long-press menus are a grid of up to 3×3; slide up, down or sideways to pick",
+            "< and > are easier: hold ( or ) for them, or hold k or l and slide over",
+            "Experimental and Developer options are their own pages in More, like Extras",
+            "Liquid glass has a Where section: choose glass for the keyboard, Home, other pages, the tab bar and popups, and the shapes behind pages",
+        ),
+    ),
+    ReleaseNote(
         "v21",
         "Hold for more",
         listOf(

@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v21**, based on stable 1.0.1.
+**Current version: Experimental v22**, based on stable 1.0.1.
 **Download:** [the website](https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.apk), or the
 [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
@@ -179,10 +179,10 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 - **Not guaranteed to work.** New features in this branch get less testing than stable releases, and some
   haven't been tried on a real phone yet.
-- **v4 to v21 are signed with a temporary key.** Each updates over the one before, but none **can update over
+- **v4 to v22 are signed with a temporary key.** Each updates over the one before, but none **can update over
   v3 or earlier Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The
   next build signed with the usual key won't update over these either.
-- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v21.** Stable 1.0.1 only
+- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v22.** Stable 1.0.1 only
   accepts data from an app signed with its own key. Copying from stable *into* Experimental works.
 - **Noto Color Emoji makes the app about 10 MB bigger.** Noto is only used in the picker; the emoji you send
   look however the app you send them to shows them.

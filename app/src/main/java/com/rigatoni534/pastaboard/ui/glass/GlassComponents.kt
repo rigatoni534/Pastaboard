@@ -721,7 +721,7 @@ fun AlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         M3AlertDialog(
             onDismissRequest = onDismissRequest, confirmButton = confirmButton, modifier = modifier,
             dismissButton = dismissButton, icon = icon, title = title, text = text,
@@ -837,7 +837,7 @@ fun ModalBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         M3ModalBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, sheetState = sheetState, content = content)
         return
     }
@@ -857,7 +857,7 @@ fun ModalBottomSheet(
 
 @Composable
 fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         M3DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier, content = content)
         return
     }
@@ -888,7 +888,7 @@ fun DatePickerDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!glassActive()) {
+    if (!glassActive() || !GlassLook.style.popups) {
         androidx.compose.material3.DatePickerDialog(onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton, content = content)
         return
     }

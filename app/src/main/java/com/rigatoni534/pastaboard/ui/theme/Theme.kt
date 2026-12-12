@@ -86,9 +86,9 @@ fun PastaboardTheme(
     com.rigatoni534.pastaboard.ui.SmartMotion.enabled = settings.smartExpressive && !byTheBook
     // Faithful Liquid Glass: Apple's "regular" glass, always the same, no rainbow fringes.
     com.rigatoni534.pastaboard.ui.GlassLook.style = if (settings.faithfulGlass) {
-        com.rigatoni534.pastaboard.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true)
+        com.rigatoni534.pastaboard.ui.GlassStyle(clarity = 0.45f, blur = 1.2f, bend = 1f, rainbow = false, faithful = true, shapes = settings.glassShapes, popups = settings.glassPopups)
     } else {
-        com.rigatoni534.pastaboard.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow)
+        com.rigatoni534.pastaboard.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups)
     }
     CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
         MaterialExpressiveTheme(

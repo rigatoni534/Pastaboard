@@ -241,8 +241,8 @@ fun rememberKeyTouchModifier(
                                     if (a.picking && !a.done) {
                                         val c = container[0]?.takeIf { it.isAttached }
                                         if (c != null) {
-                                            val rootX = c.localToRoot(change.position).x
-                                            if (previews?.movePicker(rootX) == true) haptics?.tick()
+                                            val root = c.localToRoot(change.position)
+                                            if (previews?.movePicker(root.x, root.y) == true) haptics?.tick()
                                         }
                                         change.consume()
                                         continue

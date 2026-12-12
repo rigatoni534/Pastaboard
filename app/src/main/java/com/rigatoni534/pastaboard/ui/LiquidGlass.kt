@@ -103,10 +103,40 @@ data class GlassStyle(
     val rainbow: Boolean = false,
     /** Apple's rules: glass only for navigation and controls; content (cards, lists, fields) stays solid. */
     val faithful: Boolean = false,
+    /** Still Material shapes behind the pages. */
+    val shapes: Boolean = true,
+    /** Dialogs, sheets and menus as glass. */
+    val popups: Boolean = true,
 )
 
 object GlassLook {
     var style by mutableStateOf(GlassStyle())
+}
+
+/**
+ * Part of the app with liquid glass turned off (Liquid glass → Where): the usual solid Material 3
+ * look, no glass and no shapes behind it, while the rest of the app stays glass.
+ */
+@Composable
+fun PlainInGlass(plain: Boolean, content: @Composable () -> Unit) {
+    if (!plain || LocalLiquidGlass.current == null) {
+        content()
+        return
+    }
+    val base = LocalGlassBase.current
+    MaterialTheme(
+        colorScheme = MaterialTheme.colorScheme.copy(surface = base, background = base),
+        motionScheme = MaterialTheme.motionScheme,
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
+    ) {
+        CompositionLocalProvider(
+            LocalLiquidGlass provides null,
+            com.rigatoni534.pastaboard.ui.glass.LocalGlassFallback provides false,
+            LocalGlassBase provides Color.Transparent,
+            content = content,
+        )
+    }
 }
 
 /** True while a page (Extras, Stats, ...) covers the tabs, so hidden animations can pause. */
@@ -179,7 +209,7 @@ val LocalAppBackdrop = compositionLocalOf<Backdrop?> { null }
 @Composable
 fun glassOverlay(content: @Composable () -> Unit): Boolean {
     val host = LocalGlassOverlay.current ?: return false
-    if (LocalLiquidGlass.current == null) return false
+    if (LocalLiquidGlass.current == null || !GlassLook.style.popups) return false
     val entry = remember { GlassOverlayEntry() }
     val latest by androidx.compose.runtime.rememberUpdatedState(content)
     androidx.compose.runtime.SideEffect { entry.content = { latest() } }
@@ -196,8 +226,8 @@ fun glassOverlay(content: @Composable () -> Unit): Boolean {
  */
 @Composable
 fun Modifier.glassWallpaper(): Modifier {
-    // Apple's apps keep their own plain backgrounds.
-    if (GlassLook.style.faithful) return this
+    // Apple's apps keep their own plain backgrounds; and the shapes can be turned off.
+    if (GlassLook.style.faithful || !GlassLook.style.shapes) return this
     val c = MaterialTheme.colorScheme
     val palette = listOf(c.primaryContainer, c.tertiaryContainer, c.secondaryContainer, c.primary, c.tertiary)
     return drawWithCache {

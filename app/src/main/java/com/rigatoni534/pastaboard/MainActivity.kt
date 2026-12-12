@@ -258,7 +258,8 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { TextButton(onClick = { offerTour = false }) { Text("Maybe later") } },
             )
         }
-        val glassPage = com.rigatoni534.pastaboard.ui.LocalLiquidGlass.current?.let { com.kyant.backdrop.backdrops.rememberLayerBackdrop() }
+        // The floating glass tab bar bends the page under it, so the page is recorded for it.
+        val glassPage = com.rigatoni534.pastaboard.ui.LocalLiquidGlass.current?.takeIf { settings.glassTabBar }?.let { com.kyant.backdrop.backdrops.rememberLayerBackdrop() }
         Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
@@ -374,7 +375,7 @@ class MainActivity : ComponentActivity() {
                       com.rigatoni534.pastaboard.ui.LocalTabsCovered provides (page != null),
                   ) {
                     when (t) {
-                        Tab.Home -> HomeScreen(
+                        Tab.Home -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassHome) { HomeScreen(
                             settings = settings,
                             status = status,
                             onChange = change,
@@ -383,7 +384,8 @@ class MainActivity : ComponentActivity() {
                             onOpenModules = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); tab = Tab.Modules },
                             onOpenStats = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "stats" },
                             onOpenWrapped = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "wrapped:" + java.time.LocalDate.now().year },
-                        )
+                        ) }
+                        else -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages) { when (t) {
                         Tab.Settings -> SettingsScreen(
                             settings = settings,
                             onChange = change,
@@ -397,7 +399,11 @@ class MainActivity : ComponentActivity() {
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
                             onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },
+                            onOpenExperimental = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "experimental" },
+                            onOpenDeveloper = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "developer" },
                         )
+                        else -> Unit
+                        } }
                     }
                   }
             }
@@ -411,8 +417,22 @@ class MainActivity : ComponentActivity() {
             },
             label = "page",
         ) { p ->
+            com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages) {
             when {
                 p == null -> Unit
+                p == "experimental" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.extras.ExperimentalScreen(settings, change, onBack = { page = null })
+                }
+                p == "developer" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.extras.DeveloperScreen(
+                        onRedoSetup = {
+                            page = null
+                            change { it.copy(onboarded = false) }
+                        },
+                        onLarpSetup = { com.rigatoni534.pastaboard.setup.SetupLarp.active = true },
+                        onBack = { page = null },
+                    )
+                }
                 // Each page follows the predictive back gesture, with the tabs showing underneath.
                 p == "stats" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.stats.StatsScreen(onBack = { page = null }, onOpenWrapped = { y -> page = "wrapped:$y" })
@@ -426,6 +446,7 @@ class MainActivity : ComponentActivity() {
                         onClose = { page = null },
                     )
                 }
+            }
             }
         }
         WrappedOffer(settings.statsEnabled) { page = "wrapped:" + java.time.LocalDate.now().year }

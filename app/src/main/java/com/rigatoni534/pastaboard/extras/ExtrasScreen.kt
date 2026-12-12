@@ -188,23 +188,40 @@ internal fun SnowSlider(
 }
 
 
-/** Liquid glass and the two "by the book" switches, shown in More under Experimental. */
+/** Liquid glass: on/off, where it shows, how it looks. */
 @Composable
 internal fun LiquidGlassSettings(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     val glass = settings.liquidGlass
+    val inApp = glass && settings.glassApp
     val tunable = glass && !settings.faithfulGlass
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         SnowToggle(GroupPosition.First, true, R.drawable.ms_auto_awesome, "Liquid glass",
             "Bars, buttons, keys and tools turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
             settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
-        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_verified, "Faithful Liquid Glass",
+        SnowToggle(GroupPosition.Last, glass, R.drawable.ms_verified, "Faithful Liquid Glass",
             "Like Apple does it: glass only for navigation and controls, content stays solid, with Apple's look instead of the sliders below",
             settings.faithfulGlass) { v -> onChange { it.copy(faithfulGlass = v) } }
-        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_apps, "In the app",
-            "Glass in the app and a floating glass tab bar", settings.glassApp) { v -> onChange { it.copy(glassApp = v) } }
-        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_keyboard, "On the keyboard",
+
+        SectionHeader("Where")
+        SnowToggle(GroupPosition.First, glass, R.drawable.ms_keyboard, "Keyboard",
             "Glass keys and a glass toolbar", settings.glassKeyboard) { v -> onChange { it.copy(glassKeyboard = v) } }
-        SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_apps, "App",
+            "Glass in the app at all. The switches below choose which parts", settings.glassApp) { v -> onChange { it.copy(glassApp = v) } }
+        SnowToggle(GroupPosition.Middle, inApp, R.drawable.ms_home, "Home",
+            "Glass cards over the bouncing shapes", settings.glassHome) { v -> onChange { it.copy(glassHome = v) } }
+        SnowToggle(GroupPosition.Middle, inApp, R.drawable.ms_settings, "Other pages",
+            "Settings, Modules, Train, More, Extras and the rest. Off, they're the usual solid Material 3, without the shapes behind",
+            settings.glassPages) { v -> onChange { it.copy(glassPages = v) } }
+        SnowToggle(GroupPosition.Middle, inApp && settings.glassPages, R.drawable.ms_wallpaper, "Shapes behind pages",
+            "Still Material shapes behind the other pages, so the glass has something to bend",
+            settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
+        SnowToggle(GroupPosition.Middle, inApp, R.drawable.ms_more_horiz, "Tab bar",
+            "A floating glass capsule. Off, it's the usual navigation bar", settings.glassTabBar) { v -> onChange { it.copy(glassTabBar = v) } }
+        SnowToggle(GroupPosition.Last, inApp, R.drawable.ms_chat_bubble, "Popups",
+            "Dialogs, sheets and menus as glass", settings.glassPopups) { v -> onChange { it.copy(glassPopups = v) } }
+
+        SectionHeader("Look")
+        SnowSlider(GroupPosition.First, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
             { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
         SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
             { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
@@ -212,9 +229,65 @@ internal fun LiquidGlassSettings(settings: KeyboardSettings, onChange: ((Keyboar
             { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
         SnowToggle(GroupPosition.Last, tunable, R.drawable.ms_palette, "Rainbow edges",
             "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
-        androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
-        SnowToggle(GroupPosition.Single, true, R.drawable.ms_verified, "Faithful Expressive",
-            "Material 3 Expressive by the book: the standard motion springs and type scale. Ultra Expressive and Smart Expressive stay off while this is on.",
-            settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
+    }
+}
+
+/** A page opened from More, laid out like Extras: a big title bar with back, then a list. */
+@Composable
+internal fun MorePage(title: String, subtitle: String, onBack: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.(entrance: com.rigatoni534.pastaboard.settings.Entrance) -> Unit) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    BackHandler(onBack = onBack)
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(title) },
+                subtitle = { Text(subtitle) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ms_arrow_back), "Back") } },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        val entrance = rememberEntrance()
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) { content(entrance) }
+    }
+}
+
+/** More → Experimental: liquid glass, and Material 3 Expressive by the book. */
+@Composable
+fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, onBack: () -> Unit) {
+    MorePage("Experimental", "Looks that might change or break", onBack) { entrance ->
+        item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Liquid glass") } }
+        item { Box(Modifier.springIn(entrance, 1)) { LiquidGlassSettings(settings, onChange) } }
+        item { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Material 3 Expressive") } }
+        item { Box(Modifier.springIn(entrance, 2)) {
+            SnowToggle(GroupPosition.Single, true, R.drawable.ms_verified, "Faithful Expressive",
+                "Material 3 Expressive by the book: the standard motion springs and type scale. Ultra Expressive and Smart Expressive stay off while this is on.",
+                settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
+        } }
+    }
+}
+
+/** More → Developer options. */
+@Composable
+fun DeveloperScreen(onRedoSetup: () -> Unit, onLarpSetup: () -> Unit, onBack: () -> Unit) {
+    MorePage("Developer options", "For testing Pastaboard", onBack) { entrance ->
+        item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Setup") } }
+        item { Box(Modifier.springIn(entrance, 1)) {
+            Group(position = GroupPosition.First, onClick = onRedoSetup) {
+                SettingTitle(R.drawable.ms_restart_alt, "Redo setup flow")
+                SettingSubtitle("Go through setup again, for real")
+            }
+        } }
+        item { Box(Modifier.springIn(entrance, 1)) {
+            Group(position = GroupPosition.Last, onClick = onLarpSetup) {
+                SettingTitle(R.drawable.ms_science_fill, "Redo setup flow (Larp)")
+                SettingSubtitle("See every setup screen, even if Pastaboard is already on. Changes nothing.")
+            }
+        } }
     }
 }

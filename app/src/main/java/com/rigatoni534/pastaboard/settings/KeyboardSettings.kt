@@ -153,6 +153,16 @@ data class KeyboardSettings(
     val glassBend: Float = 1f,
     /** Rainbow fringes where the glass bends. */
     val glassRainbow: Boolean = false,
+    /** Liquid glass on Home (cards over the bouncing shapes). */
+    val glassHome: Boolean = true,
+    /** Liquid glass on every other page (Settings, Modules, Train, More, Extras...), with still shapes behind. */
+    val glassPages: Boolean = true,
+    /** The floating glass tab bar (off: the usual navigation bar). */
+    val glassTabBar: Boolean = true,
+    /** Popups (dialogs) as glass over the app. */
+    val glassPopups: Boolean = true,
+    /** The still Material shapes behind the other pages. */
+    val glassShapes: Boolean = true,
     /** Liquid glass the way Apple does it: glass only for controls and navigation, content stays solid. */
     val faithfulGlass: Boolean = false,
     /** Material 3 Expressive by the book: the stock motion, type and components, none of Pastaboard's extras. */
@@ -277,6 +287,11 @@ object SettingsRepository {
     private val GLASS_BEND = floatPreferencesKey("glass_bend")
     private val GLASS_RAINBOW = booleanPreferencesKey("glass_rainbow")
     private val FAITHFUL_GLASS = booleanPreferencesKey("faithful_glass")
+    private val GLASS_HOME = booleanPreferencesKey("glass_home")
+    private val GLASS_PAGES = booleanPreferencesKey("glass_pages")
+    private val GLASS_TAB_BAR = booleanPreferencesKey("glass_tab_bar")
+    private val GLASS_POPUPS = booleanPreferencesKey("glass_popups")
+    private val GLASS_SHAPES = booleanPreferencesKey("glass_shapes")
     private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
@@ -354,6 +369,11 @@ object SettingsRepository {
             glassBend = p[GLASS_BEND] ?: d.glassBend,
             glassRainbow = p[GLASS_RAINBOW] ?: d.glassRainbow,
             faithfulGlass = p[FAITHFUL_GLASS] ?: d.faithfulGlass,
+            glassHome = p[GLASS_HOME] ?: d.glassHome,
+            glassPages = p[GLASS_PAGES] ?: d.glassPages,
+            glassTabBar = p[GLASS_TAB_BAR] ?: d.glassTabBar,
+            glassPopups = p[GLASS_POPUPS] ?: d.glassPopups,
+            glassShapes = p[GLASS_SHAPES] ?: d.glassShapes,
             faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
@@ -465,6 +485,11 @@ object SettingsRepository {
             p[GLASS_BEND] = new.glassBend
             p[GLASS_RAINBOW] = new.glassRainbow
             p[FAITHFUL_GLASS] = new.faithfulGlass
+            p[GLASS_HOME] = new.glassHome
+            p[GLASS_PAGES] = new.glassPages
+            p[GLASS_TAB_BAR] = new.glassTabBar
+            p[GLASS_POPUPS] = new.glassPopups
+            p[GLASS_SHAPES] = new.glassShapes
             p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
             p[VOICE_COMPACT] = new.voiceCompact
             p[HIDE_TOOLBAR] = new.hideToolbar

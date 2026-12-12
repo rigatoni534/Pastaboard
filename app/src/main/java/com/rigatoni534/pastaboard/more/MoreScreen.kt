@@ -99,6 +99,8 @@ fun MoreScreen(
     onRunSetup: () -> Unit,
     onOpenTour: () -> Unit,
     onOpenExtras: () -> Unit = {},
+    onOpenExperimental: () -> Unit = {},
+    onOpenDeveloper: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -229,8 +231,18 @@ fun MoreScreen(
                     }
                 }
             } }
-            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Experimental") } }
-            item { Box(Modifier.springIn(entrance, 7)) { com.rigatoni534.pastaboard.extras.LiquidGlassSettings(settings, onChange) } }
+            item { Box(Modifier.springIn(entrance, 7)) { Spacer(Modifier.height(2.dp)) } }
+            item { Box(Modifier.springIn(entrance, 7)) {
+                Group(position = GroupPosition.Single, onClick = onOpenExperimental) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SettingTitle(R.drawable.ms_science_fill, "Experimental")
+                            SettingSubtitle("Liquid glass, and Material 3 Expressive by the book")
+                        }
+                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                }
+            } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Backup") } }
             item { Box(Modifier.springIn(entrance, 7)) { Column { BoardBackupRows() } } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Help") } }
@@ -255,17 +267,16 @@ fun MoreScreen(
                     SettingSubtitle("Switch to another keyboard")
                 }
             } }
-            item { Box(Modifier.springIn(entrance, 12)) { SectionHeader("Developer options") } }
+            item { Box(Modifier.springIn(entrance, 12)) { Spacer(Modifier.height(8.dp)) } }
             item { Box(Modifier.springIn(entrance, 12)) {
-                Group(position = GroupPosition.First, onClick = onRunSetup) {
-                    SettingTitle(R.drawable.ms_restart_alt, "Redo setup flow")
-                    SettingSubtitle("Go through setup again, for real")
-                }
-            } }
-            item { Box(Modifier.springIn(entrance, 12)) {
-                Group(position = GroupPosition.Last, onClick = { com.rigatoni534.pastaboard.setup.SetupLarp.active = true }) {
-                    SettingTitle(R.drawable.ms_science_fill, "Redo setup flow (Larp)")
-                    SettingSubtitle("See every setup screen, even if Pastaboard is already on. Changes nothing.")
+                Group(position = GroupPosition.Single, onClick = onOpenDeveloper) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SettingTitle(R.drawable.ms_restart_alt, "Developer options")
+                            SettingSubtitle("Redo setup, for real or just for show")
+                        }
+                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
                 }
             } }
             item { Box(Modifier.springIn(entrance, 13)) {
