@@ -1,7 +1,7 @@
 {
-  "version": "v21",
-  "name": "Pastaboard Experimental v21",
-  "notes": "- Long-press keys for accents and more symbols; slide to pick.\n- New Number pad tool.\n- Pixel-style setup, and Developer options in More.\n- Liquid glass moved to More \u2192 Experimental, with Faithful Liquid Glass and Faithful Expressive.\n- Faster liquid glass.",
+  "version": "v22",
+  "name": "Pastaboard Experimental v22",
+  "notes": "- Pixel-style setup.\n- Long-press menus are a 3\u00d73 grid; < and > are easier to reach.\n- Experimental and Developer options are pages in More.\n- Choose where liquid glass goes.",
   "apk": "experimental.apk",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
