@@ -5,6 +5,17 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "2.0.0",
+        "Everything from Experimental, in Settings",
+        listOf(
+            "Liquid glass and its options are now a normal Settings page: where it shows, clarity, blur, refraction, rainbow edges, and Faithful Liquid Glass",
+            "Ultra Expressive, Smart Expressive and Faithful Expressive sit together under Settings, Fun & extras",
+            "Snowfall and its settings moved from More to Settings, Fun & extras",
+            "Developer options are gone. Redo setup is in Settings, Privacy & data",
+            "Back to the Pastaboard name and icon",
+        ),
+    ),
+    ReleaseNote(
         "v25",
         "Fix",
         listOf(
