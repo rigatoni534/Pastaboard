@@ -98,9 +98,6 @@ fun MoreScreen(
     onChange: ((com.rigatoni534.pastaboard.settings.KeyboardSettings) -> com.rigatoni534.pastaboard.settings.KeyboardSettings) -> Unit,
     onRunSetup: () -> Unit,
     onOpenTour: () -> Unit,
-    onOpenExtras: () -> Unit = {},
-    onOpenExperimental: () -> Unit = {},
-    onOpenDeveloper: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -219,30 +216,6 @@ fun MoreScreen(
                 if (showNotes) WhatsNewDialog(note) { showNotes = false }
             } }
 
-            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Extras") } }
-            item { Box(Modifier.springIn(entrance, 7)) {
-                Group(position = GroupPosition.Single, onClick = onOpenExtras) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_auto_awesome, "Extras")
-                            SettingSubtitle(if (com.rigatoni534.pastaboard.extras.snowSeason()) "Just-for-fun things. It's snowing season ❄️" else "Just-for-fun things")
-                        }
-                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                }
-            } }
-            item { Box(Modifier.springIn(entrance, 7)) { Spacer(Modifier.height(2.dp)) } }
-            item { Box(Modifier.springIn(entrance, 7)) {
-                Group(position = GroupPosition.Single, onClick = onOpenExperimental) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_science_fill, "Experimental")
-                            SettingSubtitle("Liquid glass, and Material 3 Expressive by the book")
-                        }
-                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                }
-            } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Backup") } }
             item { Box(Modifier.springIn(entrance, 7)) { Column { BoardBackupRows() } } }
             item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Help") } }
@@ -268,17 +241,6 @@ fun MoreScreen(
                 }
             } }
             item { Box(Modifier.springIn(entrance, 12)) { Spacer(Modifier.height(8.dp)) } }
-            item { Box(Modifier.springIn(entrance, 12)) {
-                Group(position = GroupPosition.Single, onClick = onOpenDeveloper) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_restart_alt, "Developer options")
-                            SettingSubtitle("Redo setup, for real or just for show")
-                        }
-                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                }
-            } }
             item { Box(Modifier.springIn(entrance, 13)) {
                 Text(
                     "Eggdog has immense aura.",
