@@ -185,12 +185,19 @@ private fun ClipCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalKeyHaptics.current
+    val cardColor = if (pinned) colors.secondaryContainer else colors.surfaceContainerHighest
+    val glass = com.rigatoni534.pastaboard.ui.liquidGlassOn
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = frostedColor(if (pinned) colors.secondaryContainer else colors.surfaceContainerHighest),
+        // Liquid glass: each clip is a pane of glass, pinned ones tinted.
+        color = if (glass) androidx.compose.ui.graphics.Color.Transparent else frostedColor(cardColor),
         modifier = Modifier
+            .then(
+                if (glass) Modifier.then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.clipGlass(RoundedCornerShape(16.dp), cardColor) })
+                else Modifier,
+            )
             .clip(RoundedCornerShape(16.dp))
-            .frostedBehind(RoundedCornerShape(16.dp))
+            .then(if (glass) Modifier else Modifier.frostedBehind(RoundedCornerShape(16.dp)))
             .combinedClickable(
                 onClick = {
                     if (showActions) onShowActions(null) else {
@@ -237,153 +244,6 @@ private fun ClipCard(
     }
 }
 
-// ---- Voice typing ------------------------------------------------------------------------------
-
-fun hasMicPermission(context: Context) =
-    context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-/**
- * Speech-to-text inside the keyboard, using the phone's speech recognition service. Words appear
- * in the text field as you say them (as underlined "composing" text), get finalized at each pause,
- * and it keeps listening until you tap the mic again. The mic shape breathes with your voice.
- */
-@Composable
-fun VoicePanel(
-    onPartial: (String) -> Unit,
-    onFinal: (String) -> Unit,
-    onStop: () -> Unit,
-    onDone: () -> Unit,
-    onRequestPermission: () -> Unit,
-) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
-
-    if (!hasMicPermission(context)) {
-        CenteredMessage(
-            title = "Voice typing needs the microphone",
-            body = "Pastaboard only listens while this panel is open.",
-            action = "Allow microphone",
-            onAction = onRequestPermission,
-        )
-        return
-    }
-    if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-        CenteredMessage(
-            title = "No speech recognition on this phone",
-            body = "Install or enable a voice typing service (like Google's) and try again.",
-            action = "Close",
-            onAction = onDone,
-        )
-        return
-    }
-
-    var listening by remember { mutableStateOf(false) }
-    var wantListening by remember { mutableStateOf(true) } // false after the user taps stop
-    var status by remember { mutableStateOf("Starting…") }
-    var level by remember { mutableFloatStateOf(0f) }
-    var attempt by remember { mutableIntStateOf(0) }
-    val recognizerRef = remember { arrayOfNulls<SpeechRecognizer>(1) }
-
-    DisposableEffect(attempt) {
-        if (!wantListening) return@DisposableEffect onDispose {}
-        val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizerRef[0] = recognizer
-        recognizer.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { listening = true; status = "Listening… tap to stop" }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) { level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { level = 0f }
-            override fun onError(error: Int) {
-                listening = false
-                level = 0f
-                onStop()
-                // Silence just means you paused: keep going if you haven't tapped stop.
-                if (wantListening && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
-                    attempt++
-                    return
-                }
-                wantListening = false
-                status = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Tap the mic to talk"
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service is offline. Tap to retry."
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is off."
-                    else -> "Something went wrong. Tap the mic to try again."
-                }
-            }
-            override fun onResults(results: Bundle?) {
-                listening = false
-                level = 0f
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) onFinal(text) else onStop()
-                if (wantListening) attempt++ else status = "Tap the mic to keep talking"
-            }
-            override fun onPartialResults(partialResults: Bundle?) {
-                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    ?.takeIf { it.isNotBlank() }?.let(onPartial)
-            }
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-        recognizer.startListening(intent)
-        onDispose {
-            recognizer.cancel()
-            recognizer.destroy()
-            recognizerRef[0] = null
-            onStop() // keep whatever was dictated so far
-        }
-    }
-
-    // Mic button: a circle that blooms into a cookie shape as you speak.
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
-    val shapeProgress by animateFloatAsState(if (listening) 0.35f + level * 0.65f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "micShape")
-    val spin = remember { Animatable(0f) }
-    LaunchedEffect(listening) {
-        while (listening) spin.animateTo(spin.value + 30f, tween(600, easing = LinearEasing))
-    }
-
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(
-            status,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Box(
-            Modifier
-                .size(88.dp)
-                .clip(MorphShape(morph, shapeProgress, spin.value))
-                .frosted(if (listening) colors.primary else colors.primaryContainer)
-                .clickable {
-                    if (wantListening) {
-                        wantListening = false
-                        recognizerRef[0]?.stopListening() // finishes the current sentence
-                        status = "Tap the mic to keep talking"
-                    } else {
-                        wantListening = true
-                        attempt++
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(if (listening) R.drawable.ms_stop_fill else R.drawable.ms_mic),
-                contentDescription = if (listening) "Stop listening" else "Start listening",
-                tint = if (listening) colors.onPrimary else colors.onPrimaryContainer,
-                modifier = Modifier.size(36.dp),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onDone) { Text("Back to keyboard") }
-    }
-}
-
 @Composable
 private fun CenteredMessage(title: String, body: String, action: String, onAction: () -> Unit) {
     Column(
@@ -417,7 +277,7 @@ fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Keyb
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
+                        .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest, CircleShape)
                         .clickable { onChange { it.copy(themeMode = mode) } }
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -434,7 +294,7 @@ fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Keyb
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest)
+                    .frosted(if (selected) colors.secondaryContainer else colors.surfaceContainerHighest, CircleShape)
                     .clickable { onChange { it.copy(dynamicColor = true, amoled = false) } }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

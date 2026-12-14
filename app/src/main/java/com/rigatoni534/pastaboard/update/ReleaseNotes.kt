@@ -5,17 +5,253 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
-        "2.0.0",
-        "Pastaboard 2",
+        "v25",
+        "Fix",
         listOf(
-            "Everything tried out in Pastaboard Experimental, now in Pastaboard",
-            "Smarter autocorrect (names get capitals, run-together words get split) and a personal dictionary for your own words, shortcuts and blocked words",
-            "Autopunctuation knows many more contractions and phrases, and adds question marks when you send",
-            "Fix one key: reset, lock or hand-adjust a single key's hitbox in Smart touch",
-            "Noto Color Emoji built in, on every phone, in a roomier emoji picker",
-            "Ready-made backgrounds: real nature photos and Expressive shapes in your colors",
-            "A Pixel-style setup, livelier Home, and smoother motion everywhere",
-            "Copying data between Pastaboard apps works with builds signed by another key too, after a warning",
+            "Fixed a solid screen covering the whole app when glass was turned off for other pages",
+        ),
+    ),
+    ReleaseNote(
+        "v24",
+        "Setup downloads",
+        listOf(
+            "New Modules step in setup: pick from Pastaboard-checked modules and they install when setup ends",
+            "Translation picked in setup now downloads after setup instead of right away",
+            "After setup, a loading screen with Home's bouncing shapes, the shape-shifting loader, a line saying what's happening and a progress bar",
+            "Touch trainer (and other pages) no longer show shapes behind them when glass is turned off for other pages",
+        ),
+    ),
+    ReleaseNote(
+        "v23",
+        "Expressive setup",
+        listOf(
+            "On the welcome screen, the cookie bounces on the big circle and gets a random number of scallops every time it lands; nothing else moves",
+            "Setup steps get the Expressive touch: a squiggly progress line that slides between steps, and each step's icon in a shape that morphs into the next",
+            "New setup steps: pick a look (theme, wallpaper colors, pure black) and how it feels (key shape, vibration, number row, key pop-ups)",
+            "Experimental-only setup steps: a heads-up about Experimental, and a chance to try liquid glass",
+        ),
+    ),
+    ReleaseNote(
+        "v22",
+        "Pixel-style setup",
+        listOf(
+            "Setup looks like a Pixel's: thin outlined shapes, a big welcome low on the screen, a short list, and Skip / Get started at the bottom",
+            "Long-press menus are a grid of up to 3×3; slide up, down or sideways to pick",
+            "< and > are easier: hold ( or ) for them, or hold k or l and slide over",
+            "Experimental and Developer options are their own pages in More, like Extras",
+            "Liquid glass has a Where section: choose glass for the keyboard, Home, other pages, the tab bar and popups, and the shapes behind pages",
+        ),
+    ),
+    ReleaseNote(
+        "v21",
+        "Hold for more",
+        listOf(
+            "Long-press keys for more: accents on letters, and several related symbols on the symbol pages. Slide to the one you want and let go",
+            "New Number pad tool: the number pad whenever you want it, just digits, a point and a minus",
+            "Setup looks like a Pixel's now: a big tilted rounded square, and a shape that bounces in front of it, turning into the next shape every time it lands",
+            "Developer options in More: redo setup for real, or Larp it to see every screen without changing anything",
+            "Liquid glass moved to More, under Experimental, with Faithful Liquid Glass (Apple's way) and Faithful Expressive (Material 3 Expressive by the book)",
+            "Faster liquid glass: the app is only captured for glass while a popup is open, and Home's shapes pause while another page covers them",
+        ),
+    ),
+    ReleaseNote(
+        "v20",
+        "Real snow, glass popups",
+        listOf(
+            "Snow that piles up is smooth and rounded, white on top and a cool blue-grey deeper in, instead of peach-colored steps with an outline",
+            "Falling snow is white",
+            "Icons in the snow are pressed in: a darker snow color, with thick rounded lines",
+            "Popups like the update dialog are real liquid glass now, bending and blurring the app behind them",
+            "In liquid glass mode every page has still shapes behind it, so Settings, Modules, Train and More aren't flat black",
+        ),
+    ),
+    ReleaseNote(
+        "v19",
+        "Clear glass",
+        listOf(
+            "Glass cards are clear now: a thin smoky tint instead of a muddy brown-grey fill",
+            "Light catches the rim of each pane from the top, like real glass, and the edges bend what's behind them more",
+            "Home's bouncing shapes are full color and drift behind every card, so there's always something to see through the glass",
+        ),
+    ),
+    ReleaseNote(
+        "v18",
+        "Brighter glass",
+        listOf(
+            "Liquid glass is no longer darker than the normal app: cards and panels are lighter and catch a soft glow from the top",
+            "Clarity only makes panes clearer now; switches, buttons and accent colors stay solid at every setting, even Crystal",
+            "Cards on Home are glass over the bouncing shapes, so you can see them bend and blur behind",
+            "Extras, Stats, Wrapped and the tour no longer show the More page through them",
+        ),
+    ),
+    ReleaseNote(
+        "v17",
+        "Everything is glass",
+        listOf(
+            "Liquid glass now covers the whole app: buttons, switches, sliders, radio buttons, checkboxes, chips, toggle buttons, text fields, cards, icon badges and the top bars",
+            "Glass buttons and controls swell and bend when you press them; switch and slider knobs turn into clear lenses while held",
+            "Dialogs, sheets, menus and the date picker are see-through glass and blur the app behind them (Android 12+)",
+            "Scrolling under a title bar fades the page out softly, like iOS",
+        ),
+    ),
+    ReleaseNote(
+        "v16",
+        "Liquid tabs",
+        listOf(
+            "Grab the glass pill in the tab bar and slide it between tabs: it lifts and magnifies under your finger, then settles on a tab",
+            "The pill stretches like a drop of liquid as it moves",
+            "The keyboard's glass toolbar is a straight strip again, no rounded ends",
+            "Clipboard items are liquid glass too",
+        ),
+    ),
+    ReleaseNote(
+        "v15",
+        "Glass, done properly",
+        listOf(
+            "Liquid glass gets a floating glass tab bar with a sliding glass pill, like iOS 26. The page scrolls under it and bends through it",
+            "The app keeps its normal dark background, and the glass has no outlines anywhere",
+            "The keyboard's toolbar and tools are glass too",
+            "Liquid glass settings (More → Extras): in the app, on the keyboard, clarity, blur, refraction and rainbow edges",
+        ),
+    ),
+    ReleaseNote(
+        "v14",
+        "Glass fixes",
+        listOf(
+            "Liquid glass no longer crashes the app",
+            "Glass keys lose the bright outline, so they're just glass",
+            "The bottom bar's glass has rounded top corners",
+        ),
+    ),
+    ReleaseNote(
+        "v13",
+        "Liquid glass and a Superstorm",
+        listOf(
+            "Liquid glass (More → Extras): the app and the keyboard turn to glass that bends and blurs the colors behind it",
+            "Superstorm: a new snowfall rate past Blizzard, with 8 times the snow",
+            "With Keep it between visits on, snow builds up anywhere on screen, as high as it likes, and slides wherever gravity pulls it as you turn your phone",
+            "Once the snow covers the bottom bar, its icons look drawn into the snow",
+        ),
+    ),
+    ReleaseNote(
+        "v12",
+        "Fixes",
+        listOf(
+            "Emoji search no longer crashes the keyboard",
+            "The Pastaboard Experimental card is now the card at the top of More, and Open Pastaboard finally fits",
+        ),
+    ),
+    ReleaseNote(
+        "v11",
+        "Smarter everything",
+        listOf(
+            "Smart Expressive (Settings → Extras): whatever you tap swells up and melts into the page it opens, and back shrinks it home",
+            "Autopunctuation learns: delete a comma it added and it tries another mark next time. Keep deleting and it just uses what you type",
+            "Snowfall settings in Extras: snow on the keyboard, keep the pile between visits, make it stay put, a Clear snow button, and sliders for speed and amount",
+            "Voice typing is steadier, with far fewer error messages, smarter punctuation and capitals, and it can live in the toolbar (Settings → Toolbar)",
+            "Translate stays the size of the toolbar and types the translation as you go",
+            "Extra symbol row: with the number row on, symbol pages get another row of symbols so the keys match the letters",
+            "Predictive back works everywhere now",
+        ),
+    ),
+    ReleaseNote(
+        "v10",
+        "Backups and emoji search",
+        listOf(
+            "Export your theme, settings, Smart Touch data and more to a .board file, choosing exactly what goes in, and import it anywhere (More → Backup)",
+            "Emoji search: tap the magnifier in the emoji keyboard and type. Long-press any emoji to see its name",
+            "Hide toolbar (Settings → Toolbar): hide all of it and grow the keys, hide all of it, or hide just the tools",
+            "Snowfall is more Expressive: spinning shape flakes that stretch and squish, and a jelly snow pile that ripples",
+        ),
+    ),
+    ReleaseNote(
+        "v9",
+        "Let it snow",
+        listOf(
+            "All stats: tap the arrow on Home to see words, characters and typing time for all time, any year, month, week or day, with charts and details",
+            "Pastaboard Wrapped: on December 25, unwrap your whole year of typing with fun facts. Merry Christmas!",
+            "New Extras page in More, with Snowfall (December 1 to February 1): snow that follows your phone's tilt and piles up",
+        ),
+    ),
+    ReleaseNote(
+        "v8",
+        "Expressives",
+        listOf(
+            "A new Expressives row in Background, with four moving backgrounds: Float (the old Expressive), Bounce, Spin and React",
+            "Bounce: the shapes fall and bounce off the floor. Spin: each one spins at its own pace. React: they wake up as you type",
+            "Every Expressive has its own settings: jellyness, shape count, speed, shape size and opacity, and a style setting (bounciness, spin pace or reaction)",
+            "Turn individual shapes on or off for each Expressive",
+        ),
+    ),
+    ReleaseNote(
+        "v7",
+        "Jelly",
+        listOf(
+            "New Expressive keyboard background: Home's shapes bounce around behind your keys, the first background that moves",
+            "Shapes bump into each other by their real outlines now, not invisible circles, on Home and on the keyboard",
+            "They squish in the direction they were hit and wobble back like jelly",
+            "Updates download from the Pastaboard website, with GitHub Releases as the backup",
+        ),
+    ),
+    ReleaseNote(
+        "v6",
+        "Smoother everywhere",
+        listOf(
+            "Rows on Home, More and every settings page spring in one after another",
+            "Switching tabs fades through with a little growth, and the tab icons bounce",
+            "Typing stats count up and the week's bars grow in",
+            "Keys fade back softly after you press them, toolbar buttons squish, and suggestions slide into place",
+            "Home's shapes stay up by the title instead of crossing the text below",
+            "Fixes: spinning shapes no longer get clipped flat, the Experimental card isn't glaring in dark mode, and the theme buttons look like one group",
+        ),
+    ),
+    ReleaseNote(
+        "v5",
+        "Fixes and real photos",
+        listOf(
+            "Copying your data from Pastaboard works again",
+            "Data from a build signed with another key, or from a fork of Pastaboard, can still be copied after a warning",
+            "The emoji picker really uses Noto Color Emoji now, on Samsung and every other phone (it's built in)",
+            "Nature backgrounds are real photos from U.S. national parks and wildlife refuges, not drawings",
+        ),
+    ),
+    ReleaseNote(
+        "v4",
+        "More expressive",
+        listOf(
+            "Fix one key: in Smart touch, reset, lock or hand-adjust a single key's hitbox without starting over",
+            "The emoji picker uses Noto Color Emoji on every phone, scrolls smoother and has more room",
+            "Swiping the space bar to move the cursor feels more natural and vibrates like your key presses",
+            "Ready-made keyboard backgrounds: nature scenes and Expressive shapes in your colors",
+            "Personal dictionary: add words and shortcuts, block words, and undo learned fixes",
+            "Smarter autocorrect: names get capitals, run-together words get split, double letters are easier",
+            "Autopunctuation knows many more contractions and phrases, and adds question marks when you type a period or press send",
+            "A new Pixel-style setup, shapes on Home that bump into each other, and springier settings",
+        ),
+    ),
+    ReleaseNote(
+        "v3",
+        "Experimental in More",
+        listOf(
+            "More now shows the Pastaboard Experimental card here too, with the build you're on",
+            "Copy your data back to Pastaboard, or jump over to it, from that card",
+        ),
+    ),
+    ReleaseNote(
+        "v2",
+        "Bring your data",
+        listOf(
+            "Copy your data from Pastaboard: open Pastaboard, go to More, and tap Copy my data under Pastaboard Experimental",
+            "Everything from Pastaboard 1.0.1",
+        ),
+    ),
+    ReleaseNote(
+        "v1",
+        "Pastaboard Experimental",
+        listOf(
+            "Welcome to Experimental: new features land here first, before they're ready for Pastaboard",
+            "It's its own app and keyboard, so you can keep using stable Pastaboard alongside it",
+            "Updates are numbered v1, v2, v3... and come from the Experimental channel only",
         ),
     ),
     ReleaseNote(

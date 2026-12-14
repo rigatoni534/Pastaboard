@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.settings
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.compose.foundation.lazy.LazyItemScope
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
 import android.Manifest
@@ -50,31 +52,32 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.OutlinedButton
+import com.rigatoni534.pastaboard.ui.glass.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Slider
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
+import com.rigatoni534.pastaboard.ui.glass.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,6 +117,12 @@ import com.rigatoni534.pastaboard.text.UserCorrections
 import com.rigatoni534.pastaboard.text.UserWords
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
+import com.rigatoni534.pastaboard.home.ExpressiveConfig
+import com.rigatoni534.pastaboard.home.ShapeCatalog
+import com.rigatoni534.pastaboard.home.ShapeGlyph
+import com.rigatoni534.pastaboard.home.ShapeMotion
+import com.rigatoni534.pastaboard.home.expressiveConfig
+import com.rigatoni534.pastaboard.home.withExpressive
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -209,12 +218,15 @@ fun SettingsScreen(
         label = "settingsPage",
         transitionSpec = {
             val forward = targetState != null
-            (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
+            with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(forward) } ?: (slideInHorizontally(motion.defaultSpatialSpec()) { if (forward) it / 3 else -it / 3 } + fadeIn(motion.defaultEffectsSpec()))
                 .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { if (forward) -it / 4 else it / 4 } + fadeOut(motion.fastEffectsSpec()))
         },
     ) { p ->
         if (p == null) {
-            SettingsHome(settings, onChange) { pageName = it.name }
+            SettingsHome(settings, onChange) {
+                com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                pageName = it.name
+            }
         } else {
             SettingsPageScaffold(p.title, Modifier, onBack = { pageName = null }) {
                 when (p) {
@@ -251,7 +263,7 @@ private fun SettingsHome(
         },
     ) { padding ->
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val pages = SettingsPage.entries
@@ -363,7 +375,7 @@ private fun SettingsPageScaffold(title: String, modifier: Modifier, onBack: () -
     ) { padding ->
         val entrance = rememberEntrance()
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp + com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             // Every row on every page springs in after the one above it.
@@ -484,6 +496,13 @@ private fun LazyListScope.keysPage(settings: KeyboardSettings, onChange: ((Keybo
     item {
         SwitchRow(GroupPosition.First, R.drawable.ms_dialpad, "Number row", "Always show 1–0 above the letters",
             settings.numberRow) { v -> onChange { it.copy(numberRow = v) } }
+    }
+    if (settings.numberRow) {
+        item {
+            SwitchRow(GroupPosition.Middle, R.drawable.ms_emoji_symbols, "Extra symbol row",
+                "Symbol pages get one more row of symbols, so their keys are the same size as the letters",
+                settings.symbolRow) { v -> onChange { it.copy(symbolRow = v) } }
+        }
     }
     item {
         val height = rememberSliderState(value = settings.heightScale, steps = 13, trackRange = MinHeightScale..MaxHeightScale)
@@ -646,6 +665,43 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
             m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
         }
     }
+    item { SectionHeader("Hide toolbar") }
+    val modes = listOf(
+        Triple("off", "Show the toolbar", "Tools, suggestions and chips above the keys"),
+        Triple("grow", "Full hide, grow keys", "No toolbar at all. The keys get taller to fill its space"),
+        Triple("shrink", "Full hide, don't grow keys", "No toolbar at all. The keyboard gets shorter"),
+        Triple("tools", "Only hide tools", "Keep word suggestions and clipboard chips, hide the tool buttons"),
+    )
+    modes.forEachIndexed { i, (id, title, sub) ->
+        item {
+            Group(
+                position = when (i) { 0 -> GroupPosition.First; modes.lastIndex -> GroupPosition.Last; else -> GroupPosition.Middle },
+                onClick = { onChange { it.copy(hideToolbar = id) } },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    com.rigatoni534.pastaboard.ui.glass.RadioButton(selected = settings.hideToolbar == id, onClick = null)
+                }
+            }
+        }
+    }
+    item {
+        Text(
+            "With the toolbar hidden, tools like Translate and Resize can't be opened from the keyboard. Emoji tabs and emoji search still show.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+        )
+    }
+    item { SectionHeader("Voice typing") }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_mic, "Voice in the toolbar",
+            "Voice typing stays up in the toolbar so you can still see and use the keys",
+            settings.voiceCompact) { v -> onChange { it.copy(voiceCompact = v) } }
+    }
     item { SectionHeader("Tools") }
     item {
         Group(position = GroupPosition.First) {
@@ -773,6 +829,12 @@ private fun formatMinutes(m: Int): String = when {
 private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     item { SectionHeader("Just for fun") }
     item { UltraCard(settings, onChange) }
+    item { Spacer(Modifier.height(8.dp)) }
+    item {
+        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Smart Expressive",
+            "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
+            settings.smartExpressive) { v -> onChange { it.copy(smartExpressive = v) } }
+    }
     item { SectionHeader("Downloads") }
     item { Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) } }
     item {
@@ -1011,18 +1073,21 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Group(position = GroupPosition.First) {
             SettingTitle(R.drawable.ms_wallpaper, "Ready-made")
-            SettingSubtitle("Real nature photos, and Expressive shapes in your theme colors")
+            SettingSubtitle("Real nature photos, shape patterns in your theme colors, and Expressives, shapes that move")
             Spacer(Modifier.height(12.dp))
             PresetRow("Nature", BackgroundPreset.entries.filter { !it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
             Spacer(Modifier.height(10.dp))
-            PresetRow("Shapes", BackgroundPreset.entries.filter { it.shapes }, palette, settings.backgroundPreset, applying, ::applyPreset)
+            PresetRow("Shapes", BackgroundPreset.entries.filter { it.shapes && !it.animated }, palette, settings.backgroundPreset, applying, ::applyPreset)
+            Spacer(Modifier.height(10.dp))
+            PresetRow("Expressives", BackgroundPreset.entries.filter { it.animated }, palette, settings.backgroundPreset, applying, ::applyPreset)
         }
         Group(position = if (hasImage) GroupPosition.Middle else GroupPosition.Last) {
             SettingTitle(R.drawable.ms_image, "Your photo")
             SettingSubtitle(
                 when {
                     !hasImage -> "Put one of your photos behind the keys"
-                    current != null -> "Showing ${current.label}" + (current.credit?.let { " · Photo: $it" } ?: "")
+                    current != null -> "Showing ${current.label}" + (if (current.animated) " · bouncing behind the keys" else "") +
+                        (current.credit?.let { " · Photo: $it" } ?: "")
                     else -> "Your picture shows behind the keys"
                 },
             )
@@ -1040,7 +1105,10 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
         }
         AnimatedVisibility(visible = hasImage, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Group(position = GroupPosition.Middle) {
+                // Each Expressive is tuned here: jellyness, how many shapes, how fast, which shapes.
+                if (current?.animated == true) ExpressiveTuning(current, settings, onChange)
+                // Moving shapes have no picture to crop.
+                if (current?.animated != true) Group(position = GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_image, "Move & crop")
                     SettingSubtitle("Drag to move the picture, pinch to zoom in")
                     Spacer(Modifier.height(10.dp))
@@ -1053,13 +1121,14 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
                     Slider(state = dim, onValueChange = { dim.value = it }, onValueChangeFinished = { onChange { s -> s.copy(backgroundDim = dim.value) } })
                 }
                 val opacity = rememberSliderState(value = settings.keyOpacity, trackRange = 0.3f..1f)
-                Group(position = GroupPosition.Middle) {
+                Group(position = if (current?.animated == true) GroupPosition.Last else GroupPosition.Middle) {
                     SettingTitle(R.drawable.ms_keyboard, "Key opacity")
                     LabeledValue("Opacity", "${(opacity.value * 100).roundToInt()}%")
                     Slider(state = opacity, onValueChange = { opacity.value = it }, onValueChangeFinished = { onChange { s -> s.copy(keyOpacity = opacity.value) } })
                 }
                 val blur = rememberSliderState(value = settings.keyBlur, trackRange = 0f..1f)
-                Group(position = GroupPosition.Last) {
+                // Frosted keys blur a still picture, and Expressives have none (they move).
+                if (current?.animated != true) Group(position = GroupPosition.Last) {
                     SettingTitle(R.drawable.ms_auto_awesome, "Key blur")
                     SettingSubtitle("Frosted glass: keys blur the picture behind them. Works best with lower key opacity.")
                     LabeledValue("Blur", if (blur.value < 0.01f) "Off" else "${(blur.value * 100).roundToInt()}%")
@@ -1070,6 +1139,84 @@ private fun BackgroundImageItem(settings: KeyboardSettings, onChange: ((Keyboard
     }
 }
 
+
+/** What each Expressive is, shown above its settings. */
+private fun ExpressiveBlurb(motion: ShapeMotion) = when (motion) {
+    ShapeMotion.Float -> "Shapes drift around and bump into each other like jelly."
+    ShapeMotion.Bounce -> "The same shapes, falling and bouncing off the floor."
+    ShapeMotion.Spin -> "The same shapes, each spinning at its own pace."
+    ShapeMotion.React -> "The same shapes, waking up as you type. Every key you press nudges them."
+}
+
+/** The settings of the chosen Expressive. Each one keeps its own. */
+@Composable
+private fun ExpressiveTuning(preset: BackgroundPreset, settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val motion = preset.motion ?: return
+    val config = settings.expressiveConfig(motion)
+    var resets by remember { mutableIntStateOf(0) }
+    fun update(change: (ExpressiveConfig) -> ExpressiveConfig) =
+        onChange { s -> s.withExpressive(motion, change(s.expressiveConfig(motion))) }
+    // New sliders when the style changes or it's reset, so they start at the right values.
+    key(motion, resets) {
+        Group(position = GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_tune, "Tune ${preset.label}")
+            SettingSubtitle(ExpressiveBlurb(motion))
+            TuneSlider("Jellyness", config.jelly, ExpressiveConfig.JellyRange, 0, { if (it < 0.05f) "Rigid" else "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(jelly = v) } }
+            TuneSlider("Shape count", config.count.toFloat(), ExpressiveConfig.MinCount.toFloat()..ExpressiveConfig.MaxCount.toFloat(),
+                ExpressiveConfig.MaxCount - ExpressiveConfig.MinCount - 1, { it.roundToInt().toString() }) { v -> update { it.copy(count = v.roundToInt()) } }
+            TuneSlider("Speed", config.speed, ExpressiveConfig.SpeedRange, 0, { "${"%.1f".format(it)}×" }) { v -> update { it.copy(speed = v) } }
+            TuneSlider("Shape size", config.size, ExpressiveConfig.SizeRange, 0, { "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(size = v) } }
+            TuneSlider("Shape opacity", config.opacity, ExpressiveConfig.OpacityRange, 0, { "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(opacity = v) } }
+            val extraRange = ExpressiveConfig.extraRange(motion)
+            if (extraRange != null) {
+                TuneSlider(ExpressiveConfig.extraLabel(motion).orEmpty(), config.extra, extraRange, 0, { "${(it * 100).roundToInt()}%" }) { v -> update { it.copy(extra = v) } }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Shapes",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 34.dp, bottom = 6.dp),
+            )
+            FlowRow(
+                Modifier.padding(start = 34.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                for (i in 0 until ShapeCatalog.size) {
+                    val on = config.isOn(i)
+                    FilterChip(
+                        selected = on,
+                        onClick = { update { it.toggled(i) } },
+                        label = { Text(ShapeCatalog.names[i]) },
+                        leadingIcon = { ShapeGlyph(i, if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, 18.dp) },
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    enabled = config != ExpressiveConfig(),
+                    onClick = { update { ExpressiveConfig() }; resets++ },
+                ) { Text("Reset ${preset.label}") }
+            }
+        }
+    }
+}
+
+/** One labeled slider: shows the value while dragging, saves when you let go. */
+@Composable
+private fun TuneSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    format: (Float) -> String,
+    onDone: (Float) -> Unit,
+) {
+    val state = rememberSliderState(value = value, steps = steps, trackRange = range)
+    LabeledValue(label, format(state.value))
+    Slider(state = state, onValueChange = { state.value = it }, onValueChangeFinished = { onDone(state.value) })
+}
 
 /** A labeled, sideways-scrolling row of ready-made backgrounds. */
 @Composable
@@ -1133,7 +1280,7 @@ private fun PresetThumb(preset: BackgroundPreset, palette: PresetPalette, select
                     rotationZ = tilt.value
                 }
                 .clip(RoundedCornerShape(corner))
-                .background(colors.surfaceContainerHighest)
+                .glassBackground(colors.surfaceContainerHighest, RoundedCornerShape(corner))
                 .then(if (selected) Modifier.border(3.dp, colors.primary, RoundedCornerShape(corner)) else Modifier)
                 .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -1179,7 +1326,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
             LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
             LocalKeyAppearance provides KeyAppearance(
                 settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong(),
-                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction,
+                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction, symbolRow = settings.symbolRow,
             ),
         ) {
             Column {

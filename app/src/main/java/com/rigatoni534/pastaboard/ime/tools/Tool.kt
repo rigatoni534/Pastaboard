@@ -17,6 +17,7 @@ enum class Tool(
     Translate("translate", "Translate", R.drawable.ms_translate, R.drawable.ms_translate_fill, isPanel = true),
     Floating("floating", "Floating", R.drawable.ms_picture_in_picture_alt, R.drawable.ms_picture_in_picture_alt_fill, isPanel = false),
     Resize("resize", "Resize", R.drawable.ms_height, R.drawable.ms_height_fill, isPanel = true),
+    Numpad("numpad", "Number pad", R.drawable.ms_dialpad, R.drawable.ms_dialpad_fill, isPanel = true),
     Theme("theme", "Themes", R.drawable.ms_palette, R.drawable.ms_palette_fill, isPanel = true),
     Settings("settings", "Settings", R.drawable.ms_settings, R.drawable.ms_settings_fill, isPanel = false);
 

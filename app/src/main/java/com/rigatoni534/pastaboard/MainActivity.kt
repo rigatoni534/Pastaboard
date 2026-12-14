@@ -7,6 +7,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
+import com.rigatoni534.pastaboard.ui.smartRoot
+import com.rigatoni534.pastaboard.ui.smartTap
 import android.Manifest
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -31,7 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,8 +55,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.rigatoni534.pastaboard.update.UpdateNotice
 import com.rigatoni534.pastaboard.update.Updater
 import com.rigatoni534.pastaboard.tour.TourScreen
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.AlertDialog
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import com.rigatoni534.pastaboard.update.WhatsNewDialog
 import com.rigatoni534.pastaboard.update.releaseNoteFor
 import com.rigatoni534.pastaboard.modules.ModuleStore
@@ -68,6 +70,14 @@ import com.rigatoni534.pastaboard.setup.rememberImeStatus
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.trainer.TrainerScreen
 import com.rigatoni534.pastaboard.ui.theme.PastaboardTheme
+import com.rigatoni534.pastaboard.extras.snowCarve
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.rigatoni534.pastaboard.ui.glassWallpaper
 import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @param:DrawableRes val iconFilled: Int) {
@@ -107,6 +117,7 @@ class MainActivity : ComponentActivity() {
             }
 
             PastaboardTheme(current) {
+              com.rigatoni534.pastaboard.ui.LiquidGlassRoot(current.liquidGlass && current.glassApp) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val motion = MaterialTheme.motionScheme
                     AnimatedContent(
@@ -126,12 +137,25 @@ class MainActivity : ComponentActivity() {
                                     change { it.copy(onboarded = true) }
                                 },
                             )
+                        } else if (com.rigatoni534.pastaboard.setup.SetupLarp.active) {
+                            // Larp: every setup screen, on a throwaway copy of the settings.
+                            var pretend by remember { mutableStateOf(current) }
+                            SetupScreen(
+                                status = com.rigatoni534.pastaboard.setup.ImeStatus(enabled = false, selected = false),
+                                settings = pretend,
+                                onChange = { t -> pretend = t(pretend) },
+                                onOpenKeyboardSettings = {},
+                                onShowPicker = {},
+                                onFinish = { com.rigatoni534.pastaboard.setup.SetupLarp.active = false },
+                                larp = true,
+                            )
                         } else {
                             MainTabs(current, ::change)
                             WhatsNewOnUpdate()
                         }
                     }
                 }
+              }
             }
         }
     }
@@ -207,12 +231,16 @@ class MainActivity : ComponentActivity() {
     private fun MainTabs(settings: KeyboardSettings, change: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
         var tab by rememberSaveable { mutableStateOf(Tab.Home) }
         var showTour by rememberSaveable { mutableStateOf(false) }
+        // Full-screen pages over the tabs: "stats", "extras" or "wrapped:<year>".
+        var page by rememberSaveable { mutableStateOf<String?>(null) }
         val status = rememberImeStatus()
         // Every time the app opens (or comes back to the front), look for a newer release.
         LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }
 
         if (showTour) {
-            TourScreen(onDone = { showTour = false })
+            com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { showTour = false }) {
+                TourScreen(onDone = { showTour = false })
+            }
             return
         }
         if (offerTour) {
@@ -230,38 +258,89 @@ class MainActivity : ComponentActivity() {
                 dismissButton = { TextButton(onClick = { offerTour = false }) { Text("Maybe later") } },
             )
         }
-        Box(Modifier.fillMaxSize()) {
+        // The floating glass tab bar bends the page under it, so the page is recorded for it.
+        val glassPage = com.rigatoni534.pastaboard.ui.LocalLiquidGlass.current?.takeIf { settings.glassTabBar }?.let { com.kyant.backdrop.backdrops.rememberLayerBackdrop() }
+        Box(Modifier.fillMaxSize().smartRoot()) {
         Scaffold(
             bottomBar = {
-                ShortNavigationBar {
-                    Tab.entries.forEach { t ->
-                        val selected = t == tab
-                        // The picked tab's icon pops: a quick squash and a springy bounce back.
-                        val pop = remember { Animatable(1f) }
-                        val navMotion = MaterialTheme.motionScheme
-                        LaunchedEffect(selected) {
-                            if (selected) {
-                                pop.snapTo(0.78f)
-                                pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
-                            }
+              if (glassPage != null) {
+                // Liquid glass: a floating capsule over the page, like iOS 26.
+                com.rigatoni534.pastaboard.ui.GlassTabBar(
+                    glassPage, Tab.entries.size, tab.ordinal,
+                    onSelect = { i ->
+                        com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                        tab = Tab.entries[i]
+                    },
+                ) { i, selected ->
+                    val t = Tab.entries[i]
+                    val pop = remember { Animatable(1f) }
+                    LaunchedEffect(selected) {
+                        if (selected) {
+                            pop.snapTo(0.78f)
+                            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
                         }
-                        ShortNavigationBarItem(
-                            selected = selected,
-                            onClick = { tab = t },
-                            icon = {
-                                Icon(
-                                    painterResource(if (selected) t.iconFilled else t.icon),
-                                    contentDescription = null,
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = pop.value
-                                        scaleY = pop.value
-                                    },
-                                )
+                    }
+                    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                    androidx.compose.foundation.layout.Column(
+                        Modifier
+                            .fillMaxSize()
+                            .smartTap(MaterialTheme.colorScheme.secondaryContainer)
+                            .clickable(interactionSource = null, indication = null) {
+                                if (t != tab) com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                                tab = t
                             },
-                            label = { Text(t.label) },
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) {
+                        val iconPainter = painterResource(if (selected) t.iconFilled else t.icon)
+                        Icon(
+                            iconPainter,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(24.dp).snowCarve(iconPainter).graphicsLayer {
+                                scaleX = pop.value
+                                scaleY = pop.value
+                            },
                         )
+                        Text(t.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
                     }
                 }
+              } else {
+                    ShortNavigationBar {
+                        Tab.entries.forEach { t ->
+                            val selected = t == tab
+                            // The picked tab's icon pops: a quick squash and a springy bounce back.
+                            val pop = remember { Animatable(1f) }
+                            val navMotion = MaterialTheme.motionScheme
+                            LaunchedEffect(selected) {
+                                if (selected) {
+                                    pop.snapTo(0.78f)
+                                    pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 500f))
+                                }
+                            }
+                            ShortNavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (t != tab) com.rigatoni534.pastaboard.ui.SmartMotion.open()
+                                    tab = t
+                                },
+                                modifier = Modifier.smartTap(MaterialTheme.colorScheme.secondaryContainer),
+                                icon = {
+                                    val iconPainter = painterResource(if (selected) t.iconFilled else t.icon)
+                                    Icon(
+                                        iconPainter,
+                                        contentDescription = null,
+                                        modifier = Modifier.snowCarve(iconPainter).graphicsLayer {
+                                            scaleX = pop.value
+                                            scaleY = pop.value
+                                        },
+                                    )
+                                },
+                                label = { Text(t.label) },
+                            )
+                        }
+                    }
+              }
             },
         ) { padding ->
             val motion = MaterialTheme.motionScheme
@@ -271,13 +350,18 @@ class MainActivity : ComponentActivity() {
                 backTarget = Tab.Home,
                 enabled = tab != Tab.Home,
                 onBack = { tab = Tab.Home },
-                modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+                modifier = if (glassPage != null) {
+                    // The page runs under the glass bar (which bends it); lists leave room at the end.
+                    Modifier.fillMaxSize().layerBackdrop(glassPage).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current).glassWallpaper()
+                } else {
+                    Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())
+                },
                 label = "tab",
                 // Fade through: the new tab rises in slightly smaller and grows to size, nudged
                 // toward the side it came from.
                 transitionSpec = {
                     val forward = targetState.ordinal > initialState.ordinal
-                    (fadeIn(motion.defaultEffectsSpec()) +
+                    with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(true) } ?: (fadeIn(motion.defaultEffectsSpec()) +
                         scaleIn(motion.defaultSpatialSpec(), initialScale = 0.94f) +
                         slideInHorizontally(motion.defaultSpatialSpec()) { w -> if (forward) w / 14 else -w / 14 })
                         .togetherWith(
@@ -286,15 +370,22 @@ class MainActivity : ComponentActivity() {
                         )
                 },
             ) { t ->
+                  CompositionLocalProvider(
+                      com.rigatoni534.pastaboard.ui.LocalBottomBarSpace provides if (glassPage != null) padding.calculateBottomPadding() else 0.dp,
+                      com.rigatoni534.pastaboard.ui.LocalTabsCovered provides (page != null),
+                  ) {
                     when (t) {
-                        Tab.Home -> HomeScreen(
+                        Tab.Home -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassHome, floor = true) { HomeScreen(
                             settings = settings,
                             status = status,
                             onChange = change,
                             onSetup = { change { it.copy(onboarded = false) } },
-                            onOpenTrainer = { tab = Tab.Train },
-                            onOpenModules = { tab = Tab.Modules },
-                        )
+                            onOpenTrainer = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); tab = Tab.Train },
+                            onOpenModules = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); tab = Tab.Modules },
+                            onOpenStats = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "stats" },
+                            onOpenWrapped = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "wrapped:" + java.time.LocalDate.now().year },
+                        ) }
+                        else -> com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages, floor = true) { when (t) {
                         Tab.Settings -> SettingsScreen(
                             settings = settings,
                             onChange = change,
@@ -303,14 +394,102 @@ class MainActivity : ComponentActivity() {
                         Tab.Train -> TrainerScreen()
                         Tab.Modules -> ModulesScreen()
                         Tab.More -> MoreScreen(
+                            settings = settings,
+                            onChange = change,
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
+                            onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },
+                            onOpenExperimental = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "experimental" },
+                            onOpenDeveloper = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "developer" },
                         )
+                        else -> Unit
+                        } }
                     }
+                  }
             }
         }
+        val pageMotion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                with(com.rigatoni534.pastaboard.ui.SmartMotion) { smartTransform(targetState != null) } ?: (fadeIn(pageMotion.defaultEffectsSpec()) + scaleIn(pageMotion.defaultSpatialSpec(), initialScale = 0.94f))
+                    .togetherWith(fadeOut(pageMotion.fastEffectsSpec()) + scaleOut(pageMotion.fastSpatialSpec(), targetScale = 0.97f))
+            },
+            label = "page",
+        ) { p ->
+            com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages) {
+            when {
+                p == null -> Unit
+                p == "experimental" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.extras.ExperimentalScreen(settings, change, onBack = { page = null })
+                }
+                p == "developer" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.extras.DeveloperScreen(
+                        onRedoSetup = {
+                            page = null
+                            change { it.copy(onboarded = false) }
+                        },
+                        onLarpSetup = { com.rigatoni534.pastaboard.setup.SetupLarp.active = true },
+                        onBack = { page = null },
+                    )
+                }
+                // Each page follows the predictive back gesture, with the tabs showing underneath.
+                p == "stats" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.stats.StatsScreen(onBack = { page = null }, onOpenWrapped = { y -> page = "wrapped:$y" })
+                }
+                p == "extras" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.extras.ExtrasScreen(settings, change, onBack = { page = null })
+                }
+                p.startsWith("wrapped:") -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.stats.WrappedScreen(
+                        year = p.substringAfter(':').toIntOrNull() ?: java.time.LocalDate.now().year,
+                        onClose = { page = null },
+                    )
+                }
+            }
+            }
+        }
+        WrappedOffer(settings.statsEnabled) { page = "wrapped:" + java.time.LocalDate.now().year }
+        if (settings.snowfall && com.rigatoni534.pastaboard.extras.snowSeason()) {
+            com.rigatoni534.pastaboard.extras.SnowfallOverlay(
+                pileUp = settings.snowPile,
+                speed = settings.snowSpeed,
+                rate = settings.snowRate,
+                keep = settings.snowKeep,
+                stick = settings.snowStick,
+            )
+        }
+        com.rigatoni534.pastaboard.ui.SmartBurstOverlay()
         UpdatePopup()
         }
+    }
+
+    /** On Christmas (or the first time the app opens after it), offer this year's Wrapped once. */
+    @Composable
+    private fun WrappedOffer(statsOn: Boolean, onOpen: () -> Unit) {
+        val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
+        val year = java.time.LocalDate.now().year
+        var show by remember {
+            mutableStateOf(statsOn && com.rigatoni534.pastaboard.stats.wrappedOpen() && prefs.getInt("wrapped_offered", 0) != year)
+        }
+        if (!show) return
+        fun done() {
+            prefs.edit().putInt("wrapped_offered", year).apply()
+            show = false
+        }
+        AlertDialog(
+            onDismissRequest = ::done,
+            icon = { Icon(painterResource(R.drawable.ms_redeem), null) },
+            title = { Text("Merry Christmas! 🎄") },
+            text = { Text("Your Pastaboard Wrapped $year is ready: your whole year of typing, with a few fun facts.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    done()
+                    onOpen()
+                }) { Text("Unwrap it") }
+            },
+            dismissButton = { TextButton(onClick = ::done) { Text("Later") } },
+        )
     }
 
     /** Set when setup finishes, so the tour is offered once. */

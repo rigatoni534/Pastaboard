@@ -18,12 +18,12 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilledTonalButton
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -139,7 +139,12 @@ private fun LanguagePicker(selected: String, onSelect: (String) -> Unit) {
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = com.rigatoni534.pastaboard.ui.glass.glassMenuShape(),
+            containerColor = com.rigatoni534.pastaboard.ui.glass.glassMenuColor(),
+        ) {
             Translation.languages.forEach { (code, name) ->
                 DropdownMenuItem(
                     text = { Text(name) },

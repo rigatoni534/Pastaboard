@@ -8,6 +8,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -56,13 +58,63 @@ class KeyPreviewState {
     fun hide(id: Long) {
         if (current?.id == id) current = null
     }
+
+    /** The long-press menu, if open. */
+    var picker by mutableStateOf<KeyPicker?>(null)
+        private set
+
+    fun showPicker(options: List<String>, keyBounds: Rect, rootWidth: Float, minCell: Float) {
+        current = null
+        // Up to a 3×3 grid. The first row sits right above the key, the first choice right over
+        // your finger; more rows stack upward (or over the keys, if there's no room above).
+        val shown = options.take(9)
+        val n = shown.size
+        val cols = minOf(3, n)
+        val rows = (n + cols - 1) / cols
+        val maxW = if (rootWidth > 0f) rootWidth else keyBounds.width * cols
+        val cellW = maxOf(keyBounds.width, minCell).coerceAtMost(maxW / cols)
+        val cellH = maxOf(keyBounds.height * 0.95f, minCell)
+        val left = (keyBounds.center.x - cellW / 2).coerceAtMost(maxW - cellW * cols).coerceAtLeast(0f)
+        val top = (keyBounds.top - cellH * rows - minCell * 0.1f).coerceAtLeast(0f)
+        picker = KeyPicker(shown, keyBounds, left, top, cellW, cellH, cols, rows, 0)
+    }
+
+    /** Follows the finger at ([rootX], [rootY]); true when the highlighted choice changed. */
+    fun movePicker(rootX: Float, rootY: Float): Boolean {
+        val p = picker ?: return false
+        val c = ((rootX - p.left) / p.cellW).toInt().coerceIn(0, p.cols - 1)
+        val bottom = p.top + p.rows * p.cellH
+        val r = kotlin.math.floor((bottom - rootY) / p.cellH).toInt().coerceIn(0, p.rows - 1)
+        val i = (r * p.cols + c).coerceAtMost(p.options.lastIndex)
+        if (i == p.selected) return false
+        picker = p.copy(selected = i)
+        return true
+    }
+
+    fun hidePicker() {
+        picker = null
+    }
 }
+
+/** The long-press grid: [cols] × [rows] cells from ([left], [top]); option 0 is bottom-left. */
+data class KeyPicker(
+    val options: List<String>,
+    val keyBounds: Rect,
+    val left: Float,
+    val top: Float,
+    val cellW: Float,
+    val cellH: Float,
+    val cols: Int,
+    val rows: Int,
+    val selected: Int,
+)
 
 val LocalKeyPreview = staticCompositionLocalOf<KeyPreviewState?> { null }
 
 /** The bubble that pops above a pressed key. Alternate (long-press) characters use the accent color. */
 @Composable
 fun KeyPreviewBubble(state: KeyPreviewState) {
+    state.picker?.let { KeyPickerPopup(it) }
     val preview = state.current ?: return
     val density = LocalDensity.current
     BoxWithConstraints {
@@ -107,6 +159,66 @@ fun KeyPreviewBubble(state: KeyPreviewState) {
             ) { text ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(text, fontSize = 30.sp, style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+        }
+    }
+}
+
+
+/** The long-press grid; the choice under your finger is highlighted. */
+@Composable
+private fun KeyPickerPopup(p: KeyPicker) {
+    val density = LocalDensity.current
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val appear = remember(p.keyBounds, p.options) { Animatable(0.7f) }
+    LaunchedEffect(p.keyBounds, p.options) { appear.animateTo(1f, motion.fastSpatialSpec()) }
+    val shape = RoundedCornerShape(20.dp)
+    val width = p.cellW * p.cols
+    val height = p.cellH * p.rows
+    Surface(
+        modifier = Modifier
+            .offset { IntOffset(p.left.roundToInt(), p.top.roundToInt()) }
+            .size(with(density) { width.toDp() }, with(density) { height.toDp() })
+            .graphicsLayer {
+                scaleX = appear.value
+                scaleY = appear.value
+                transformOrigin = TransformOrigin(((p.keyBounds.center.x - p.left) / width).coerceIn(0f, 1f), 1f)
+            }
+            .frostedBehind(shape),
+        shape = shape,
+        color = frostedColor(LocalStyleSheet.current.color("preview.background") ?: colors.surfaceContainerHighest),
+        contentColor = LocalStyleSheet.current.color("preview.foreground") ?: colors.onSurface,
+        shadowElevation = 6.dp,
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+            // Top row first on screen; option 0 is in the bottom row.
+            for (r in p.rows - 1 downTo 0) {
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f)) {
+                    for (c in 0 until p.cols) {
+                        val i = r * p.cols + c
+                        val option = p.options.getOrNull(i)
+                        val on = i == p.selected && option != null
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                                .padding(3.dp)
+                                .then(if (on) Modifier.background(colors.primary, RoundedCornerShape(14.dp)) else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (option != null) {
+                                Text(
+                                    option,
+                                    fontSize = 22.sp,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = if (on) colors.onPrimary else androidx.compose.material3.LocalContentColor.current,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

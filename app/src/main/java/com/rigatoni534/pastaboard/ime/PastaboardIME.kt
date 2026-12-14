@@ -350,7 +350,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 val before = ic.getTextBeforeCursor(1, 0)
                 (if (!before.isNullOrEmpty() && !before.last().isWhitespace()) " " else "").also { dictationPrefix = it }
             }
-            ic.setComposingText(prefix + text, 1)
+            ic.setComposingText(if (text.isEmpty()) "" else prefix + text, 1)
             if (final) {
                 ic.finishComposingText()
                 dictationPrefix = null

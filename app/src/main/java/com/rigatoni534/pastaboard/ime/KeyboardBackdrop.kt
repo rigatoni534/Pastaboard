@@ -1,12 +1,19 @@
 package com.rigatoni534.pastaboard.ime
 
+import com.rigatoni534.pastaboard.ui.liquidGlass
+import androidx.compose.foundation.shape.CircleShape
+
 import android.content.Context
 import android.graphics.Bitmap
+import com.rigatoni534.pastaboard.home.ExpressiveConfig
+import com.rigatoni534.pastaboard.home.ShapeMotion
+import com.rigatoni534.pastaboard.home.expressiveConfig
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -62,7 +69,12 @@ class KeyboardBackdrop(
     val centerX: Float,
     val centerY: Float,
     val area: BackdropArea,
+    /** An Expressive background: shapes move live behind the keys instead of [image] being shown. */
+    val motion: ShapeMotion? = null,
+    val expressive: ExpressiveConfig = ExpressiveConfig(),
 ) {
+    val live: Boolean get() = motion != null
+
     fun crop(areaW: Float, areaH: Float): Rect =
         backdropCrop(image.width, image.height, areaW, areaH, zoom, centerX, centerY)
 }
@@ -191,7 +203,11 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
         value = if (settings.backgroundImage == 0L) null else withContext(Dispatchers.IO) { BackgroundImage.load(context) }
     }
     val img = image
-    val blurAmount = settings.keyBlur
+    val motion = BackgroundPreset.byId(settings.backgroundPreset)?.motion
+    val live = motion != null
+    val expressive = if (motion != null) settings.expressiveConfig(motion) else ExpressiveConfig()
+    // Frosted keys would show a still copy of moving shapes, so animated backgrounds skip it.
+    val blurAmount = if (live) 0f else settings.keyBlur
     val blurred by produceState<ImageBitmap?>(null, img, blurAmount) {
         value = if (img == null || blurAmount <= 0.01f) null
         else withContext(Dispatchers.Default) { runCatching { blurBitmap(img.asAndroidBitmap(), blurAmount).asImageBitmap() }.getOrNull() }
@@ -200,8 +216,8 @@ fun rememberKeyboardBackdrop(settings: KeyboardSettings): KeyboardBackdrop? {
     if (img == null) return null
     val dim = settings.backgroundDim.coerceIn(0f, 0.9f)
     val opacity = settings.keyOpacity.coerceIn(0.3f, 1f)
-    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY) {
-        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area)
+    return remember(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, motion, expressive) {
+        KeyboardBackdrop(img, blurred, dim, opacity, settings.backgroundZoom, settings.backgroundX, settings.backgroundY, area, motion, expressive)
     }
 }
 
@@ -210,7 +226,7 @@ fun Modifier.keyboardBackdrop(backdrop: KeyboardBackdrop?, scrim: Color): Modifi
     if (backdrop == null) return this
     return onGloballyPositioned { backdrop.area.coords = it }
         .drawBehind {
-            clipRect { drawBackdropImage(backdrop.image, backdrop.crop(size.width, size.height), size) }
+            if (!backdrop.live) clipRect { drawBackdropImage(backdrop.image, backdrop.crop(size.width, size.height), size) }
             drawRect(scrim.copy(alpha = backdrop.dim))
         }
 }
@@ -255,7 +271,12 @@ private fun glassScrim(): Color =
  * otherwise it is a plain [color] background. Use after clipping to the surface's shape.
  */
 @Composable
-fun Modifier.frosted(color: Color): Modifier {
+fun Modifier.frosted(color: Color, shape: Shape = CircleShape): Modifier {
+    // Liquid glass: anything with a color turns to glass, tinted with it.
+    if (com.rigatoni534.pastaboard.ui.liquidGlassOn) {
+        return if (color.alpha <= 0.01f) this
+        else liquidGlass(shape, color, tintAlpha = 0.45f, blur = 2.dp, refraction = 8.dp)
+    }
     val backdrop = LocalKeyboardBackdrop.current ?: return background(color)
     return keyGlass(backdrop, glassScrim(), color.alpha).background(color.copy(alpha = color.alpha * backdrop.keyOpacity))
 }

@@ -51,6 +51,36 @@ class TypingAssist(
     private val userWords = UserWords.get(context)
     private val userFixes = UserCorrections.get(context)
 
+    /**
+     * Autopunctuation learns from backspace. Each place it adds a mark (a comma after "Yes", "?"
+     * on a question starting with "how") has a level: delete what it added and the next try uses
+     * the next mark in line; keep one and it stays; delete enough and it just types what you type.
+     */
+    private val punctLearning = context.applicationContext.getSharedPreferences("autopunct_learning", Context.MODE_PRIVATE)
+    private class AutoMark(val key: String, val mark: String)
+    /** The mark autopunctuation just added, watched until you type something else. */
+    private var lastAuto: AutoMark? = null
+
+    private fun markFor(key: String, marks: List<String>): String? = marks.getOrNull(punctLearning.getInt(key, 0))
+
+    private fun rejectMark(a: AutoMark) {
+        if (!learningAllowed) return
+        punctLearning.edit().putInt(a.key, punctLearning.getInt(a.key, 0) + 1).apply()
+    }
+
+    /** How a question should end, given you typed [typed] (or "" for enter): "?" unless you taught it otherwise. */
+    private fun questionEnd(sentence: String, typed: String): String {
+        val first = sentence.trim().substringBefore(' ').lowercase().trim(',', '"')
+        val key = "q:$first"
+        val mark = markFor(key, QuestionMarks) ?: return typed
+        lastAuto = AutoMark(key, mark)
+        return mark
+    }
+
+    fun forgetPunctuationLearning() {
+        punctLearning.edit().clear().apply()
+    }
+
     /** A finished word we keep an eye on, in case you go back and fix it. */
     private class RecentWord(
         /** Where the word starts in the text field. */
@@ -87,6 +117,7 @@ class TypingAssist(
     fun clearLearnedWords() {
         userWords.clear()
         userFixes.clear()
+        forgetPunctuationLearning()
     }
 
     // ---- Called by the service ---------------------------------------------------------------
@@ -98,6 +129,8 @@ class TypingAssist(
     /** Call after any key other than backspace (which has its own undo handling). */
     fun onOtherKey() {
         lastCorrection = null
+        // Typed on past it: whatever autopunctuation added stays (and so does what it learned).
+        lastAuto = null
     }
 
     fun reset() {
@@ -154,7 +187,7 @@ class TypingAssist(
             before.dropLast(1).lastOrNull()?.isLetterOrDigit() == true
         ) {
             val sentence = Autopunct.currentSentence(before)
-            val end = if (settings.autopunctuation && Autopunct.isQuestion(sentence)) "?" else "."
+            val end = if (settings.autopunctuation && Autopunct.isQuestion(sentence)) questionEnd(sentence, ".") else "."
             ic.beginBatchEdit()
             ic.deleteSurroundingText(1, 0)
             ic.commitText("$end ", 1)
@@ -182,10 +215,13 @@ class TypingAssist(
             if (separator == "" && settings.autopunctuation && questionOnEnter) {
                 val trimmed = before.trimEnd(' ')
                 if (trimmed.lastOrNull()?.isLetterOrDigit() == true && Autopunct.isQuestion(Autopunct.currentSentence(trimmed))) {
-                    ic.beginBatchEdit()
-                    ic.deleteSurroundingText(before.length - trimmed.length, 0)
-                    ic.commitText("?", 1)
-                    ic.endBatchEdit()
+                    val end = questionEnd(Autopunct.currentSentence(trimmed), "")
+                    if (end.isNotEmpty()) {
+                        ic.beginBatchEdit()
+                        ic.deleteSurroundingText(before.length - trimmed.length, 0)
+                        ic.commitText(end, 1)
+                        ic.endBatchEdit()
+                    }
                 }
             }
         }
@@ -213,22 +249,35 @@ class TypingAssist(
             Autopunct.fixWord(replacement)?.let { replacement = it }
             val sentenceBefore = Autopunct.currentSentence(before.dropLast(word.length))
             if (separator == " ") {
-                if (Autopunct.introComma(sentenceBefore, replacement)) replacement += ","
+                if (Autopunct.introComma(sentenceBefore, replacement)) {
+                    val key = "i:" + "$sentenceBefore $replacement".lowercase().split(' ').map { it.trim(',', '"') }.filter(String::isNotBlank).joinToString(" ")
+                    markFor(key, IntroMarks)?.let { mark ->
+                        replacement += mark
+                        lastAuto = AutoMark(key, mark)
+                    }
+                }
                 if (Autopunct.commaBeforeBut(sentenceBefore, replacement)) {
-                    val spaces = before.dropLast(word.length).takeLastWhile { it == ' ' }.length
-                    deleteBefore = spaces
-                    extraBefore = ", "
+                    val key = "j:" + replacement.lowercase()
+                    markFor(key, JoinerMarks)?.let { mark ->
+                        val spaces = before.dropLast(word.length).takeLastWhile { it == ' ' }.length
+                        deleteBefore = spaces
+                        extraBefore = "$mark "
+                        lastAuto = AutoMark(key, mark)
+                    }
                 }
             }
             // A period (or enter) at the end of a question becomes a question mark.
-            if ((separator == "." || separator == "" && questionOnEnter) && Autopunct.isQuestion("$sentenceBefore$replacement")) sep = "?"
+            if ((separator == "." || separator == "" && questionOnEnter) && Autopunct.isQuestion("$sentenceBefore$replacement")) {
+                sep = questionEnd("$sentenceBefore$replacement", separator)
+            }
         }
 
         // Watch this word for a while in case you come back and fix it.
         if (text != null && tapsForWord != null && learningAllowed) {
             val (length, cursor) = text
             val start = cursor - word.length - deleteBefore + extraBefore.length
-            remember(RecentWord(start, word, replacement.trimEnd(','), tapsForWord, autocorrected = replacement.trimEnd(',') != word))
+            val shown = replacement.trimEnd(',', '!', '.')
+            remember(RecentWord(start, word, shown, tapsForWord, autocorrected = shown != word))
             lastLength = length
             lastCursor = cursor
         }
@@ -249,8 +298,21 @@ class TypingAssist(
     /** Backspace right after an autocorrection puts your word back (and remembers it). */
     fun onBackspace(): Boolean {
         autoSpace = false
+        val auto = lastAuto
+        if (auto != null && lastCorrection == null) {
+            // Deleting the mark autopunctuation just added: try something else next time.
+            val ic = connection()
+            if (ic != null && ic.getTextBeforeCursor(auto.mark.length, 0)?.toString() == auto.mark) {
+                rejectMark(auto)
+                lastAuto = null
+            }
+        }
         val (original, inserted, separator) = lastCorrection ?: return false
         lastCorrection = null
+        if (auto != null && (inserted + separator).contains(auto.mark)) {
+            rejectMark(auto)
+            lastAuto = null
+        }
         val ic = connection() ?: return false
         val tail = inserted + separator
         if (ic.getTextBeforeCursor(tail.length, 0)?.toString() != tail) return false
@@ -290,7 +352,11 @@ class TypingAssist(
 
     /** [separator], or "?" if it's a period ending a question (with autopunctuation on). */
     private fun questionMark(textBefore: String, separator: String): String =
-        if (settings.autopunctuation && separator == "." && Autopunct.isQuestion(Autopunct.currentSentence(textBefore))) "?" else separator
+        if (settings.autopunctuation && separator == "." && Autopunct.isQuestion(Autopunct.currentSentence(textBefore))) {
+            questionEnd(Autopunct.currentSentence(textBefore), separator)
+        } else {
+            separator
+        }
 
     // ---- Learning from fixes made after the word was finished ----------------------------------
 
@@ -426,6 +492,11 @@ class TypingAssist(
     }
 
     private companion object {
+        /** What autopunctuation tries, in order, each time you delete what it added. Past the end: what you typed. */
+        private val IntroMarks = listOf(",", "!", ".")
+        private val JoinerMarks = listOf(",")
+        private val QuestionMarks = listOf("?", "?!", "!")
+
         const val DoubleSpaceMs = 1500L
         /** How many finished words we keep watching. */
         const val MaxRecent = 8

@@ -25,6 +25,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
@@ -45,17 +47,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +76,8 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -85,6 +89,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.star
 import androidx.graphics.shapes.toPath
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.extras.TranslationExtra
@@ -99,47 +105,78 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+private enum class StepId { Welcome, Experimental, Enable, Select, Look, Feel, Glass, Extras, Modules, Done }
+
 private data class Step(
+    val id: StepId,
     val title: String,
     val body: String,
     @param:DrawableRes val icon: Int,
     val shape: RoundedPolygon,
 )
 
-private val steps = listOf(
+/** Setup's screens. Experimental Pastaboard adds a heads-up and a liquid glass step. */
+private fun stepsFor(experimental: Boolean): List<Step> = listOfNotNull(
     Step(
-        "Hi there",
+        StepId.Welcome, "Hi there",
         "Welcome to Pastaboard, a Material 3 Expressive keyboard you can make completely your own.",
-        R.drawable.ms_keyboard_fill,
-        MaterialShapes.Cookie9Sided,
+        R.drawable.ms_keyboard_fill, MaterialShapes.Cookie9Sided,
     ),
+    if (experimental) Step(
+        StepId.Experimental, "This is Pastaboard Experimental",
+        "New things land here first, so some of them might break. It updates over older Experimental " +
+            "builds, and stable Pastaboard isn't touched. Found something broken? Send feedback from More.",
+        R.drawable.ms_science_fill, MaterialShapes.Gem,
+    ) else null,
     Step(
-        "Turn on Pastaboard",
+        StepId.Enable, "Turn on Pastaboard",
         "Switch Pastaboard on in your keyboard list. Android warns that any keyboard could collect " +
             "what you type. Pastaboard never sends your typing anywhere; it only goes online to download " +
             "extras you choose.",
-        R.drawable.ms_toggle_on_fill,
-        MaterialShapes.Clover4Leaf,
+        R.drawable.ms_toggle_on_fill, MaterialShapes.Clover4Leaf,
     ),
     Step(
-        "Make it your keyboard",
+        StepId.Select, "Make it your keyboard",
         "Pick Pastaboard from the keyboard chooser.",
-        R.drawable.ms_swap_horiz_fill,
-        MaterialShapes.SoftBurst,
+        R.drawable.ms_swap_horiz_fill, MaterialShapes.SoftBurst,
     ),
     Step(
-        "Pick your extras",
+        StepId.Look, "Pick a look",
+        "Light or dark, and colors from your wallpaper. There's lots more in Settings → Look & feel.",
+        R.drawable.ms_palette_fill, MaterialShapes.Cookie6Sided,
+    ),
+    Step(
+        StepId.Feel, "How it feels",
+        "The shape of the keys and what happens when you press them.",
+        R.drawable.ms_keyboard_fill, MaterialShapes.Puffy,
+    ),
+    if (experimental) Step(
+        StepId.Glass, "Try liquid glass",
+        "Only in Experimental: the keyboard and app can turn to glass that bends and blurs what's behind it. " +
+            "You can fine-tune it later in More → Experimental.",
+        R.drawable.ms_auto_awesome, MaterialShapes.Flower,
+    ) else null,
+    Step(
+        StepId.Extras, "Pick your extras",
         "All optional, and you can change them any time in Settings.",
-        R.drawable.ms_download_fill,
-        MaterialShapes.Flower,
+        R.drawable.ms_download_fill, MaterialShapes.Clover8Leaf,
     ),
     Step(
-        "You're all set",
+        StepId.Modules, "Add some modules",
+        "Modules add new tools to the keyboard. These are checked by Pastaboard; pick any and they'll install once setup ends.",
+        R.drawable.ms_extension_fill, MaterialShapes.Pill,
+    ),
+    Step(
+        StepId.Done, "You're all set",
         "Give it a try below, then make it yours with colors, backgrounds, fonts and vibration.",
-        R.drawable.ms_celebration_fill,
-        MaterialShapes.Sunny,
+        R.drawable.ms_celebration_fill, MaterialShapes.Sunny,
     ),
 )
+
+/** Developer options' "Redo setup flow (Larp)": setup shown over the app, changing nothing. */
+object SetupLarp {
+    var active by mutableStateOf(false)
+}
 
 /** "Hi there" in a few languages, cycling like a Pixel's first screen. */
 private val Greetings = listOf(
@@ -159,122 +196,251 @@ fun SetupScreen(
     onOpenKeyboardSettings: () -> Unit,
     onShowPicker: () -> Unit,
     onFinish: () -> Unit,
+    /** Just for show: every screen, nothing opened, nothing changed. */
+    larp: Boolean = false,
 ) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
-
-    // Advance automatically once the system reports the step is done.
-    LaunchedEffect(status, step) {
-        if (step == 1 && status.enabled) step = if (status.selected) 3 else 2
-        if (step == 2 && status.selected) step = 3
+    val steps = remember { stepsFor(com.rigatoni534.pastaboard.AppChannel.experimental) }
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    index = index.coerceIn(0, steps.lastIndex)
+    // Turning Pastaboard on and choosing it are skipped once Android says they're done (not when larping).
+    fun done(i: Int) = !larp && when (steps[i].id) {
+        StepId.Enable -> status.enabled
+        StepId.Select -> status.selected
+        else -> false
     }
-    val start = { step = if (status.enabled) (if (status.selected) 3 else 2) else 1 }
+    fun next(from: Int): Int {
+        var i = from + 1
+        while (i < steps.lastIndex && done(i)) i++
+        return i.coerceAtMost(steps.lastIndex)
+    }
+    fun previous(from: Int): Int {
+        var i = from - 1
+        while (i > 0 && done(i)) i--
+        return i.coerceAtLeast(0)
+    }
+    // Move on by itself once Android reports the step is done.
+    LaunchedEffect(status, index) { if (index > 0 && done(index)) index = next(index) }
+    if (larp) androidx.activity.compose.BackHandler(onBack = onFinish)
     val motion = MaterialTheme.motionScheme
+    // Downloads picked during setup wait for the loading screen at the end.
+    val queue = remember { SetupQueue() }
+    var loading by remember { mutableStateOf(false) }
+    val finish = { if (queue.isEmpty) onFinish() else loading = true }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    AnimatedContent(
+        targetState = loading,
+        transitionSpec = {
+            (fadeIn(motion.slowEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 1.06f))
+                .togetherWith(fadeOut(motion.defaultEffectsSpec()))
+        },
+        label = "setupLoading",
+    ) { isLoading ->
+    if (isLoading) SetupLoadingScreen(queue, larp, onFinish)
+    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         AnimatedContent(
-            targetState = step == 0,
+            targetState = index == 0,
             transitionSpec = {
                 (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f))
                     .togetherWith(fadeOut(motion.fastEffectsSpec()))
             },
             label = "setupWelcome",
         ) { welcome ->
-            if (welcome) WelcomePage(onStart = start, onSkip = onFinish)
-            else StepPage(
-                step = step,
-                settings = settings,
-                onChange = onChange,
-                onBack = { step = if (step <= 3) 0 else 3 },
-                onNext = when (step) {
-                    1 -> onOpenKeyboardSettings
-                    2 -> onShowPicker
-                    3 -> ({ step = 4 })
-                    else -> onFinish
-                },
-                onSkip = onFinish,
-            )
+            if (welcome) WelcomePage(onStart = { index = next(0) }, onSkip = finish)
+            else com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { index = previous(index) }) {
+                val id = steps[index].id
+                StepPage(
+                    steps = steps,
+                    index = index,
+                    settings = settings,
+                    onChange = onChange,
+                    queue = queue,
+                    onBack = { index = previous(index) },
+                    onNext = when {
+                        id == StepId.Enable && !larp -> onOpenKeyboardSettings
+                        id == StepId.Select && !larp -> onShowPicker
+                        id == StepId.Done -> finish
+                        else -> ({ index = next(index) })
+                    },
+                    onSkip = finish,
+                )
+            }
         }
+    }
     }
 }
 
 // ---- Welcome -------------------------------------------------------------------------------------
 
+/**
+ * The first screen, after a Pixel's "Welcome to your Pixel": dark and calm, with big outlined
+ * shapes drawn in thin lines (a scalloped circle that slowly turns and morphs at the top, a wide
+ * arc sweeping across), the welcome low on the left, a short list, and Skip / Get started.
+ */
 @Composable
 private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    var greeting by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(2200)
-            greeting = (greeting + 1) % Greetings.size
-        }
-    }
-    val motion = MaterialTheme.motionScheme
+    val colors = MaterialTheme.colorScheme
+    var privacyOpen by rememberSaveable { mutableStateOf(false) }
+    val chevron by animateFloatAsState(if (privacyOpen) 90f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
     Box(Modifier.fillMaxSize()) {
-        // Shapes you can poke and fling while you read.
-        BouncingShapes(
-            Modifier.fillMaxSize(),
-            interactive = true,
-            onPoke = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-        )
-        // A soft wash behind the greeting, so shapes drifting under it don't fight the text.
-        val surface = MaterialTheme.colorScheme.surface
-        Box(
-            Modifier.fillMaxSize().background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    0.45f to surface.copy(alpha = 0f),
-                    0.72f to surface.copy(alpha = 0.82f),
-                    1f to surface.copy(alpha = 0.9f),
-                ),
-            ),
-        )
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp, vertical = 20.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onSkip) { Text("Skip") }
-            }
+        PixelLines(Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 32.dp, vertical = 16.dp)) {
             Spacer(Modifier.weight(1f))
-            AnimatedContent(
-                targetState = greeting,
-                transitionSpec = {
-                    (slideInVertically(motion.defaultSpatialSpec()) { it / 2 } + fadeIn(motion.defaultEffectsSpec()))
-                        .togetherWith(slideOutVertically(motion.fastSpatialSpec()) { -it / 2 } + fadeOut(motion.fastEffectsSpec()))
-                },
-                label = "greeting",
-            ) { g ->
-                Text(
-                    Greetings[g],
-                    style = MaterialTheme.typography.displayLargeEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
+            Text(
+                "Welcome to\nPastaboard",
+                style = MaterialTheme.typography.displaySmall,
+                color = colors.onSurface,
+            )
+            Spacer(Modifier.height(32.dp))
+            WelcomeRow(R.drawable.ms_keyboard, "A Material 3 Expressive keyboard")
+            WelcomeRow(R.drawable.ms_lock, "Privacy", onClick = { privacyOpen = !privacyOpen }) {
+                Icon(
+                    painterResource(R.drawable.ms_chevron_right), null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = chevron },
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                steps[0].body,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Tap and drag the shapes. Go on.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            )
+            AnimatedVisibility(privacyOpen) {
+                Text(
+                    "Pastaboard never sends what you type anywhere. It only goes online to download extras you choose, like translation.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 40.dp, bottom = 8.dp),
+                )
+            }
             Spacer(Modifier.height(40.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onSkip) { Text("Skip") }
+                Spacer(Modifier.weight(1f))
                 Button(
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         onStart()
                     },
                     shapes = ButtonDefaults.shapes(),
-                    contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
-                    modifier = Modifier.height(ButtonDefaults.MediumContainerHeight),
-                ) {
-                    Text("Get started", style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight))
-                    Spacer(Modifier.width(8.dp))
-                    Icon(painterResource(R.drawable.ms_arrow_forward), null, Modifier.size(ButtonDefaults.iconSizeFor(ButtonDefaults.MediumContainerHeight)))
+                ) { Text("Get started") }
+            }
+        }
+    }
+}
+
+/** One line of the welcome list: an icon in the accent colour, then the words. */
+@Composable
+private fun WelcomeRow(@DrawableRes icon: Int, text: String, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(18.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        trailing?.invoke()
+    }
+}
+
+/**
+ * A cookie with [sides] scallops, like Material's Cookie shapes (the same depth and rounding),
+ * fitted to a unit square.
+ */
+private fun cookie(sides: Int): RoundedPolygon =
+    RoundedPolygon.star(numVerticesPerRadius = sides, innerRadius = 0.8f, rounding = CornerRounding(0.5f)).normalized()
+
+/**
+ * The lines behind the welcome, like a Pixel's setup: a wide arc sweeping across, a smaller arc
+ * in the bottom corner, and a scalloped cookie drawn in a thin accent line. The cookie is the only
+ * thing that moves: it bounces on top of the big circle, and every time it lands it squashes a
+ * little and becomes a cookie with a random number of scallops.
+ */
+@Composable
+private fun PixelLines(modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val accent = colors.primary
+    val line = colors.outline
+    var sides by remember { mutableIntStateOf(12) }
+    var from by remember { mutableStateOf(cookie(12)) }
+    var to by remember { mutableStateOf(cookie(12)) }
+    val morph = remember(from, to) { Morph(from, to) }
+    val progress = remember { Animatable(1f) }
+    val squash = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    // How high the cookie's bottom is above where it lands, and its speed (down is +), in px.
+    val air = remember { floatArrayOf(-1f, 0f) }
+    var frame by remember { mutableStateOf(0L) }
+    var box by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
+
+    // Where everything sits, from the size of the screen.
+    fun bigCenter(w: Float, h: Float) = Offset(w * 1.02f, h * 0.98f)
+    fun bigRadius(w: Float) = w * 1.05f
+    fun cookieSize(w: Float) = w * 0.62f
+    fun cookieX(w: Float) = w * 0.62f
+    /** Where the cookie's bottom touches the big circle (straight below its middle). */
+    fun landY(w: Float, h: Float): Float {
+        val c = bigCenter(w, h)
+        val dx = cookieX(w) - c.x
+        val r = bigRadius(w)
+        return c.y - kotlin.math.sqrt((r * r - dx * dx).coerceAtLeast(0f))
+    }
+
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) {
+            withFrameNanos { now ->
+                val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.033f)
+                last = now
+                val w = box.width
+                val h = box.height
+                if (w <= 0f || h <= 0f) return@withFrameNanos
+                // Up to just under the top of the screen, then back down.
+                val apex = (landY(w, h) - cookieSize(w) - h * 0.05f).coerceAtLeast(h * 0.08f)
+                val g = h * 2.6f
+                if (air[0] < 0f) air[0] = apex
+                air[1] += g * dt
+                air[0] -= air[1] * dt
+                if (air[0] <= 0f && air[1] > 0f) {
+                    air[0] = 0f
+                    air[1] = -kotlin.math.sqrt(2f * g * apex)
+                    // Landed: a new number of scallops.
+                    var n = sides
+                    while (n == sides) n = (4..15).random()
+                    sides = n
+                    from = to
+                    to = cookie(n)
+                    scope.launch {
+                        progress.snapTo(0f)
+                        progress.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 380f))
+                    }
+                    scope.launch {
+                        squash.snapTo(0.8f)
+                        squash.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 600f))
+                    }
+                }
+                frame = now
+            }
+        }
+    }
+
+    Canvas(modifier.onSizeChanged { box = androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) }) {
+        if (frame < 0L) return@Canvas
+        val w = size.width
+        val h = size.height
+        val thin = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
+        // The wide arc across the middle: the cookie bounces on it.
+        drawCircle(line.copy(alpha = 0.55f), radius = bigRadius(w), center = bigCenter(w, h), style = thin)
+        // A smaller arc in the bottom-left corner.
+        drawCircle(line.copy(alpha = 0.4f), radius = w * 0.34f, center = Offset(-w * 0.08f, h * 1.02f), style = thin)
+        // The cookie, standing on the circle.
+        val side = cookieSize(w)
+        val bottom = landY(w, h) - air[0].coerceAtLeast(0f)
+        val sq = squash.value
+        val path = morph.toPath(progress.value).asComposePath()
+        translate(cookieX(w) - side / 2, bottom - side) {
+            scale(2f - sq, sq, Offset(side / 2, side)) {
+                scale(side, side, Offset.Zero) {
+                    drawPath(path, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx() / side, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
             }
         }
@@ -283,58 +449,92 @@ private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
 
 // ---- Steps ---------------------------------------------------------------------------------------
 
+/**
+ * One setup step, laid out like a Pixel's with an Expressive touch: a squiggly progress line that
+ * slides from step to step, the step's icon in a shape that morphs into the next one, a big
+ * emphasized title, the words, anything to fill in, then Back / Skip and the main button.
+ */
 @Composable
 private fun StepPage(
-    step: Int,
+    steps: List<Step>,
+    index: Int,
     settings: KeyboardSettings,
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    queue: SetupQueue,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
     val haptics = LocalHapticFeedback.current
-    val progress by animateFloatAsState(step / (steps.size - 1f), motion.slowSpatialSpec(), label = "setupProgress")
+    val colors = MaterialTheme.colorScheme
+    // Slides in from empty the first time, then from step to step.
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(index) { progress.animateTo(index / steps.lastIndex.toFloat(), motion.slowSpatialSpec()) }
+    // The badge morphs from the last step's shape into this one's.
+    var fromShape by remember { mutableStateOf(steps[index].shape) }
+    var toShape by remember { mutableStateOf(steps[index].shape) }
+    val morphing = remember { Animatable(1f) }
+    LaunchedEffect(index) {
+        val target = steps[index].shape
+        if (target != toShape) {
+            fromShape = toShape
+            toShape = target
+            morphing.snapTo(0f)
+            morphing.animateTo(1f, motion.slowSpatialSpec())
+        }
+    }
+    val badge = remember(fromShape, toShape) { Morph(fromShape, toShape) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         LinearWavyProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+            progress = { progress.value },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 14.dp),
         )
-        Column(
-            Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
+        Box(
+            Modifier.padding(start = 32.dp, top = 24.dp).size(76.dp)
+                .clip(MorphShape(badge, morphing.value))
+                .background(colors.primaryContainer),
+            contentAlignment = Alignment.Center,
         ) {
-            Spacer(Modifier.height(8.dp))
-            Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
-                PlayfulHero(steps[step].shape, steps[step].icon, celebrate = step == 4)
-            }
-            Spacer(Modifier.height(20.dp))
             AnimatedContent(
-                targetState = step,
+                targetState = steps[index].icon,
                 transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(motion.defaultSpatialSpec()) { it / 4 * dir } + fadeIn(motion.defaultEffectsSpec()))
-                        .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { -it / 4 * dir } + fadeOut(motion.fastEffectsSpec()))
+                    (scaleIn(motion.defaultSpatialSpec(), initialScale = 0.4f) + fadeIn(motion.defaultEffectsSpec()))
+                        .togetherWith(fadeOut(motion.fastEffectsSpec()))
                 },
-                label = "stepText",
-            ) { s ->
-                Column {
-                    Text(steps[s].title, style = MaterialTheme.typography.displaySmallEmphasized)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        steps[s].body,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (s == 3) {
-                        Spacer(Modifier.height(20.dp))
-                        ExtrasCard(settings, onChange)
-                    }
-                    if (s == 4) {
+                label = "badgeIcon",
+            ) { icon -> Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(34.dp)) }
+        }
+        AnimatedContent(
+            targetState = index,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(motion.defaultSpatialSpec()) { it / 5 * dir } + fadeIn(motion.defaultEffectsSpec()))
+                    .togetherWith(slideOutHorizontally(motion.fastSpatialSpec()) { -it / 5 * dir } + fadeOut(motion.fastEffectsSpec()))
+            },
+            modifier = Modifier.weight(1f),
+            label = "step",
+        ) { i ->
+            val step = steps[i]
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp),
+            ) {
+                Spacer(Modifier.height(20.dp))
+                Text(step.title, style = MaterialTheme.typography.headlineLargeEmphasized, color = colors.onSurface)
+                Spacer(Modifier.height(14.dp))
+                Text(step.body, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
+                Spacer(Modifier.height(24.dp))
+                when (step.id) {
+                    StepId.Look -> LookCard(settings, onChange)
+                    StepId.Feel -> FeelCard(settings, onChange)
+                    StepId.Glass -> GlassCard(settings, onChange)
+                    StepId.Extras -> ExtrasCard(settings, onChange, queue)
+                    StepId.Modules -> ModulesCard(queue)
+                    StepId.Done -> {
                         var text by rememberSaveable { mutableStateOf("") }
-                        Spacer(Modifier.height(20.dp))
                         OutlinedTextField(
                             value = text,
                             onValueChange = { text = it },
@@ -343,23 +543,24 @@ private fun StepPage(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Spacer(Modifier.height(24.dp))
+                    else -> Unit
                 }
+                Spacer(Modifier.height(24.dp))
             }
         }
-        // Pixel-style bottom bar: back on the left, the next action on the right.
+        val id = steps[index].id
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onBack) { Text("Back") }
-            if (step < 4) TextButton(onClick = onSkip) { Text("Skip") }
+            if (id != StepId.Done) TextButton(onClick = onSkip) { Text("Skip") }
             Spacer(Modifier.weight(1f))
-            val label = when (step) {
-                1 -> "Open keyboard list"
-                2 -> "Choose Pastaboard"
-                3 -> "Next"
-                else -> "Customize"
+            val label = when (id) {
+                StepId.Enable -> "Open keyboard list"
+                StepId.Select -> "Choose Pastaboard"
+                StepId.Done -> "Customize"
+                else -> "Next"
             }
             Button(
                 onClick = {
@@ -367,8 +568,8 @@ private fun StepPage(
                     onNext()
                 },
                 shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
                 contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
+                modifier = Modifier.heightIn(min = ButtonDefaults.MediumContainerHeight),
             ) {
                 AnimatedContent(targetState = label, label = "nextLabel") { Text(it, style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight)) }
             }
@@ -376,11 +577,119 @@ private fun StepPage(
     }
 }
 
+/** A run of grouped cards, rounder on the outside corners, like Settings. */
 @Composable
-private fun ExtrasCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+private fun SetupGroup(vararg rows: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        rows.forEachIndexed { i, row ->
+            val top = if (i == 0) 24.dp else 6.dp
+            val bottom = if (i == rows.lastIndex) 24.dp else 6.dp
+            Surface(shape = RoundedCornerShape(top, top, bottom, bottom), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Box(Modifier.padding(20.dp)) { row() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    SetupGroup(
+        {
+            Column {
+                Text("Theme", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.rigatoni534.pastaboard.settings.ThemeMode.entries.forEach { mode ->
+                        com.rigatoni534.pastaboard.ui.glass.FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { onChange { it.copy(themeMode = mode) } },
+                            label = { Text(mode.name) },
+                        )
+                    }
+                }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_wallpaper, "Colors from your wallpaper", "Match your phone's colors (Android 12 or newer)", settings.dynamicColor) { v ->
+                onChange { it.copy(dynamicColor = v) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_dark_mode, "Pure black", "True black in dark mode, easy on OLED screens", settings.amoled) { v ->
+                onChange { it.copy(amoled = v) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun FeelCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    SetupGroup(
+        {
+            Column {
+                Text("Key shape", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.rigatoni534.pastaboard.settings.KeyShape.entries.forEach { shape ->
+                        com.rigatoni534.pastaboard.ui.glass.FilterChip(
+                            selected = settings.keyShape == shape,
+                            onClick = { onChange { it.copy(keyShape = shape) } },
+                            label = { Text(shape.label) },
+                        )
+                    }
+                }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_vibration, "Vibrate on key press", "A light tap you can feel", settings.vibration > 0f) { v ->
+                onChange { it.copy(vibration = if (v) 0.5f else 0f) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_dialpad, "Number row", "Numbers above the letters, always", settings.numberRow) { v ->
+                onChange { it.copy(numberRow = v) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_chat_bubble, "Pop-up on key press", "Show the letter above your finger", settings.keyPopup) { v ->
+                onChange { it.copy(keyPopup = v) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun GlassCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    SetupGroup(
+        {
+            ExtraSwitch(R.drawable.ms_auto_awesome, "Liquid glass", "Glass keys, bars and buttons that bend what's behind them (bending needs Android 13)", settings.liquidGlass) { v ->
+                onChange { it.copy(liquidGlass = v) }
+            }
+        },
+        {
+            ExtraSwitch(R.drawable.ms_verified, "Faithful Liquid Glass", "Apple's way: glass only for navigation and controls", settings.faithfulGlass) { v ->
+                onChange { it.copy(faithfulGlass = v) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ExtrasCard(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, queue: SetupQueue) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Surface(shape = RoundedCornerShape(24.dp, 24.dp, 6.dp, 6.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-            Box(Modifier.padding(20.dp)) { TranslationExtra(settings, onChange) }
+            Box(Modifier.padding(20.dp)) {
+                val lang = settings.translateLanguage
+                ExtraSwitch(
+                    R.drawable.ms_translate, "Translation",
+                    "Translate as you type (English ↔ ${com.rigatoni534.pastaboard.extras.Translation.displayName(lang)}). " +
+                        "The model (about 30 MB) downloads once setup ends.",
+                    queue.translation != null,
+                ) { v ->
+                    queue.translation = if (v) lang else null
+                    onChange { it.copy(translateEnabled = v) }
+                }
+            }
         }
         Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
             Box(Modifier.padding(20.dp)) {
@@ -403,194 +712,6 @@ private fun ExtrasCard(settings: KeyboardSettings, onChange: ((KeyboardSettings)
     }
 }
 
-private val PlayShapes = listOf(
-    MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Flower,
-    MaterialShapes.Sunny, MaterialShapes.Cookie6Sided, MaterialShapes.Puffy, MaterialShapes.Gem, MaterialShapes.Clover8Leaf,
-)
-
-/**
- * The big shape at the top of each step. It morphs into the next step's shape, slowly spins, and
- * you can play with it: tap to morph it into another shape with a squish, drag to spin it (it
- * keeps spinning after you let go, then settles). On the last step it bursts into confetti.
- */
-@Composable
-private fun PlayfulHero(shape: RoundedPolygon, @DrawableRes icon: Int, celebrate: Boolean) {
-    val motion = MaterialTheme.motionScheme
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    var from by remember { mutableStateOf(shape) }
-    var to by remember { mutableStateOf(shape) }
-    val progress = remember { Animatable(1f) }
-    val squish = remember { Animatable(1f) }
-    val extraSpin = remember { Animatable(0f) }
-    var bursts by remember { mutableIntStateOf(0) }
-    val celebrating by androidx.compose.runtime.rememberUpdatedState(celebrate)
-
-    suspend fun morphTo(target: RoundedPolygon) {
-        from = to
-        to = target
-        progress.snapTo(0f)
-        progress.animateTo(1f, motion.slowSpatialSpec())
-    }
-    LaunchedEffect(shape) { if (shape != to) morphTo(shape) }
-    LaunchedEffect(celebrate) { if (celebrate) bursts++ }
-
-    val morph = remember(from, to) { Morph(from, to) }
-    val idle by rememberInfiniteTransition(label = "spin").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
-        label = "spinAngle",
-    )
-    val colors = MaterialTheme.colorScheme
-
-    Box(contentAlignment = Alignment.Center) {
-        Confetti(bursts)
-        Box(
-            Modifier
-                .size(200.dp)
-                .graphicsLayer {
-                    scaleX = squish.value
-                    scaleY = squish.value
-                }
-                .clip(MorphShape(morph, progress.value, idle + extraSpin.value))
-                .background(if (celebrate) colors.tertiaryContainer else colors.primaryContainer)
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        scope.launch { squish.animateTo(0.88f, spring(stiffness = 800f)) }
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        var lastAngle = Math.toDegrees(atan2((down.position - center).y.toDouble(), (down.position - center).x.toDouble())).toFloat()
-                        val tracker = VelocityTracker()
-                        var dragged = 0f
-                        var time = down.uptimeMillis
-                        var spinNow = extraSpin.value
-                        scope.launch { extraSpin.stop() }
-                        tracker.addPosition(time, Offset(spinNow, 0f))
-                        while (true) {
-                            val e = awaitPointerEvent()
-                            val c = e.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!c.pressed) break
-                            val v = c.position - center
-                            val angle = Math.toDegrees(atan2(v.y.toDouble(), v.x.toDouble())).toFloat()
-                            var delta = angle - lastAngle
-                            if (delta > 180f) delta -= 360f
-                            if (delta < -180f) delta += 360f
-                            lastAngle = angle
-                            dragged += kotlin.math.abs(delta)
-                            time = c.uptimeMillis
-                            spinNow += delta
-                            val target = spinNow
-                            scope.launch { extraSpin.snapTo(target) }
-                            tracker.addPosition(time, Offset(target, 0f))
-                            c.consume()
-                        }
-                        scope.launch { squish.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 600f)) }
-                        if (dragged < 6f) {
-                            // A tap: become another shape.
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            scope.launch {
-                                squish.snapTo(0.8f)
-                                squish.animateTo(1f, spring(dampingRatio = 0.3f, stiffness = 500f))
-                            }
-                            scope.launch { morphTo(PlayShapes.filter { it != to }.random()) }
-                            if (celebrating) bursts++
-                        } else {
-                            // A spin: keep going with the finger's speed, then glide to a stop.
-                            val velocity = tracker.calculateVelocity().x
-                            scope.launch { extraSpin.animateDecay(velocity, exponentialDecay(frictionMultiplier = 0.6f)) }
-                        }
-                    }
-                },
-        )
-        AnimatedContent(
-            targetState = icon,
-            transitionSpec = {
-                (scaleIn(motion.defaultSpatialSpec(), initialScale = 0.4f) + fadeIn(motion.defaultEffectsSpec()))
-                    .togetherWith(fadeOut(motion.fastEffectsSpec()))
-            },
-            label = "heroIcon",
-        ) { res ->
-            Icon(
-                painterResource(res),
-                contentDescription = null,
-                tint = if (celebrate) colors.onTertiaryContainer else colors.onPrimaryContainer,
-                modifier = Modifier
-                    .size(80.dp)
-                    .graphicsLayer {
-                        scaleX = squish.value
-                        scaleY = squish.value
-                    },
-            )
-        }
-    }
-}
-
-/** Little Material shapes that burst out from the middle and fall, each time [trigger] changes. */
-@Composable
-private fun Confetti(trigger: Int) {
-    class Piece(var x: Float, var y: Float, var vx: Float, var vy: Float, var angle: Float, val spin: Float, val shape: Int, val color: Int, val size: Float)
-    val colors = MaterialTheme.colorScheme
-    val palette = listOf(colors.primary, colors.tertiary, colors.secondary, colors.primaryContainer, colors.tertiaryContainer)
-    val paths = remember { PlayShapes.map { it.toPath().asComposePath() } }
-    val pieces = remember { ArrayList<Piece>() }
-    var frame by remember { mutableStateOf(0L) }
-    var alpha by remember { mutableStateOf(0f) }
-    LaunchedEffect(trigger) {
-        if (trigger == 0) return@LaunchedEffect
-        val r = Random(trigger)
-        pieces.clear()
-        repeat(46) {
-            val a = r.nextFloat() * 2f * Math.PI.toFloat()
-            // In dp per second.
-            val speed = 220f + r.nextFloat() * 420f
-            pieces += Piece(0f, 0f, cos(a) * speed, sin(a) * speed - 220f, r.nextFloat() * 360f,
-                (r.nextFloat() - 0.5f) * 720f, r.nextInt(paths.size), r.nextInt(palette.size), 14f + r.nextFloat() * 18f)
-        }
-        alpha = 1f
-        var last = 0L
-        var t = 0f
-        while (t < 2.2f) {
-            withFrameNanos { now ->
-                val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)
-                last = now
-                t += dt
-                pieces.forEach { p ->
-                    p.vy += 700f * dt
-                    p.vx *= 1f - 0.9f * dt
-                    p.x += p.vx * dt
-                    p.y += p.vy * dt
-                    p.angle += p.spin * dt
-                }
-                alpha = (1f - ((t - 1.4f) / 0.8f)).coerceIn(0f, 1f)
-                frame = now
-            }
-        }
-        pieces.clear()
-        alpha = 0f
-    }
-    run {
-        Canvas(Modifier.size(1.dp)) {
-            if (frame == 0L || alpha <= 0f) return@Canvas
-            val m = Matrix()
-            pieces.forEach { p ->
-                val s = p.size * density
-                translate(p.x * density - s / 2, p.y * density - s / 2) {
-                    rotate(p.angle, Offset(s / 2, s / 2)) {
-                        val path = Path().apply {
-                            addPath(paths[p.shape])
-                            m.reset()
-                            m.scale(s, s)
-                            transform(m)
-                        }
-                        drawPath(path, palette[p.color].copy(alpha = alpha))
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun ExtraSwitch(icon: Int, title: String, body: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -601,5 +722,41 @@ private fun ExtraSwitch(icon: Int, title: String, body: String, checked: Boolean
             Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ExpressiveSwitch(checked, onChange)
+    }
+}
+
+/** Pastaboard-checked modules from the repos, each one a switch; picks install after setup. */
+@Composable
+private fun ModulesCard(queue: SetupQueue) {
+    var listed by remember { mutableStateOf<List<com.rigatoni534.pastaboard.modules.ModuleManifest>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val (all, _) = runCatching { com.rigatoni534.pastaboard.modules.ModuleStore.fetchAll() }.getOrDefault(emptyList<com.rigatoni534.pastaboard.modules.ModuleManifest>() to emptyList())
+        val app = com.rigatoni534.pastaboard.modules.ModuleStore.appVersion
+        listed = all
+            .filter { it.verified && com.rigatoni534.pastaboard.modules.ModuleStore.get(it.id) == null && com.rigatoni534.pastaboard.modules.ModuleStore.isCompatible(it, app) }
+            .distinctBy { it.id }
+        failed = all.isEmpty()
+    }
+    val items = listed
+    when {
+        items == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.LoadingIndicator(Modifier.size(40.dp))
+            Spacer(Modifier.width(12.dp))
+            Text("Looking for modules…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items.isEmpty() -> Text(
+            if (failed) "Couldn't reach the module repos. You can add modules later in the Modules tab."
+            else "Nothing new to suggest right now. More are in the Modules tab.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> SetupGroup(*items.map { m ->
+            @Composable {
+                ExtraSwitch(R.drawable.ms_extension, m.name, m.description.ifBlank { "By ${m.creator}" }, queue.modules.any { it.id == m.id }) { v ->
+                    if (v) queue.modules += m else queue.modules.removeAll { it.id == m.id }
+                }
+            }
+        }.toTypedArray())
     }
 }

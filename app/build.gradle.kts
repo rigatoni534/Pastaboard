@@ -60,6 +60,10 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.material.kolor)
     implementation(libs.mlkit.translate)
+    implementation(libs.kyant.backdrop) {
+        // Annotations only; the stdlib already brings a copy.
+        exclude(group = "org.jetbrains", module = "annotations")
+    }
     implementation(libs.androidx.compose.ui.text.google.fonts)
 
     implementation(platform(libs.androidx.compose.bom))

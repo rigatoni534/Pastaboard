@@ -42,6 +42,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Restarts the app after a .board import (in its own process, so it can end the main one). -->
+        <activity
+            android:name=".transfer.RestartActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:process=":restart"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Receives data copied from stable Pastaboard (checks the sender and asks, with a warning if unverified). -->
         <activity
             android:name=".transfer.ImportActivity"

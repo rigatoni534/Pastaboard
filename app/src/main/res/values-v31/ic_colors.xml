@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material You: the icon follows the wallpaper colors, like the keyboard does. -->
 <resources>
-    <color name="ic_background">@android:color/system_accent1_100</color>
-    <color name="ic_board">@android:color/system_accent1_600</color>
-    <color name="ic_key">@android:color/system_accent1_50</color>
+    <color name="ic_background">@android:color/system_accent3_100</color>
+    <color name="ic_board">@android:color/system_accent3_600</color>
+    <color name="ic_key">@android:color/system_accent3_50</color>
     <color name="ic_accent">@android:color/system_accent3_200</color>
+    <color name="ic_badge">@android:color/system_accent3_800</color>
+    <color name="ic_badge_icon">@android:color/system_accent3_100</color>
 </resources>

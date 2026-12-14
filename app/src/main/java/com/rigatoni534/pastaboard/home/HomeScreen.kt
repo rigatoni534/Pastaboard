@@ -2,11 +2,14 @@
 
 package com.rigatoni534.pastaboard.home
 
+import com.rigatoni534.pastaboard.ui.glass.glassBackground
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,21 +33,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import com.rigatoni534.pastaboard.ui.glass.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import com.rigatoni534.pastaboard.ui.glass.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.rigatoni534.pastaboard.ui.glass.IconButton
+import com.rigatoni534.pastaboard.ui.glass.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import com.rigatoni534.pastaboard.ui.glass.ModalBottomSheet
+import com.rigatoni534.pastaboard.ui.glass.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import com.rigatoni534.pastaboard.ui.glass.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.rigatoni534.pastaboard.ui.glass.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -67,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.ui.smartTap
 import com.rigatoni534.pastaboard.modules.ModuleStore
 import com.rigatoni534.pastaboard.settings.ExpressiveSwitch
 import com.rigatoni534.pastaboard.settings.Group
@@ -116,12 +120,25 @@ fun HomeScreen(
     onSetup: () -> Unit,
     onOpenTrainer: () -> Unit,
     onOpenModules: () -> Unit,
+    onOpenStats: () -> Unit = {},
+    onOpenWrapped: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var editing by rememberSaveable { mutableStateOf(false) }
     val entrance = rememberEntrance()
+    // In glass mode the shapes get their own layer so the cards on top bend and blur them.
+    val outerGlass = com.rigatoni534.pastaboard.ui.LocalLiquidGlass.current
+    val homeLayer = outerGlass?.let { com.kyant.backdrop.backdrops.rememberLayerBackdrop() }
     Box(Modifier.fillMaxSize()) {
-        BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f)
+        if (homeLayer != null) {
+            Box(Modifier.fillMaxSize().layerBackdrop(homeLayer).background(com.rigatoni534.pastaboard.ui.LocalGlassBase.current)) {
+                // Under glass the shapes are the point: full colour, all the way down the page.
+                BouncingShapes(Modifier.fillMaxSize(), config = ExpressiveConfig.Home.copy(opacity = 1.6f), running = !com.rigatoni534.pastaboard.ui.LocalTabsCovered.current)
+            }
+        } else {
+            BouncingShapes(Modifier.fillMaxSize(), fadeFrom = 0.18f, running = !com.rigatoni534.pastaboard.ui.LocalTabsCovered.current)
+        }
+        androidx.compose.runtime.CompositionLocalProvider(com.rigatoni534.pastaboard.ui.LocalLiquidGlass provides (homeLayer ?: outerGlass)) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             containerColor = Color.Transparent,
@@ -136,17 +153,31 @@ fun HomeScreen(
             },
         ) { padding ->
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp + com.rigatoni534.pastaboard.ui.LocalBottomBarSpace.current),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (!status.enabled || !status.selected) {
                     item { Box(Modifier.springIn(entrance, 0)) { SetupBanner(status, onSetup) } }
                 }
 
-                item { Box(Modifier.springIn(entrance, 1)) { SectionHeader("Your typing") } }
+                if (settings.statsEnabled && com.rigatoni534.pastaboard.stats.wrappedOpen()) {
+                    item { Box(Modifier.springIn(entrance, 0)) { WrappedBanner(onOpenWrapped) } }
+                }
+                item { Box(Modifier.springIn(entrance, 1)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Your typing") }
+                        if (settings.statsEnabled) {
+                            TextButton(onClick = onOpenStats, modifier = Modifier.offset(y = 2.dp).smartTap()) {
+                                Text("All stats")
+                                Spacer(Modifier.width(6.dp))
+                                Icon(painterResource(R.drawable.ms_arrow_forward), null, Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                } }
                 item { Box(Modifier.springIn(entrance, 2)) {
                     if (settings.statsEnabled) {
-                        StatsCard()
+                        StatsCard(onOpenStats)
                     } else {
                         Group(position = GroupPosition.Single, onClick = { onChange { it.copy(statsEnabled = true) } }) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -208,8 +239,33 @@ fun HomeScreen(
             }
         }
     }
+    }
     if (editing) {
         QuickSettingsEditor(settings.homeQuick, onDone = { editing = false }) { ids -> onChange { it.copy(homeQuick = ids) } }
+    }
+}
+
+/** From Christmas to New Year's Eve: this year's Wrapped is ready. */
+@Composable
+private fun WrappedBanner(onOpen: () -> Unit) {
+    val year = java.time.LocalDate.now().year
+    Surface(
+        onClick = onOpen,
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF14664A),
+        contentColor = Color.White,
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).smartTap(Color(0xFF14664A)),
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(MaterialShapes.Cookie12Sided.toShape()).background(Color(0xFFB3263A)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ms_redeem), null, tint = Color.White)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Merry Christmas! 🎄", style = MaterialTheme.typography.titleMediumEmphasized)
+                Text("Your Pastaboard Wrapped $year is ready. Tap to unwrap.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+            }
+        }
     }
 }
 
@@ -229,7 +285,7 @@ private fun SetupBanner(status: ImeStatus, onSetup: () -> Unit) {
 }
 
 @Composable
-private fun StatsCard() {
+private fun StatsCard(onOpenStats: () -> Unit) {
     val stats = rememberTypingStats()
     val context = LocalContext.current
     val today = stats.today
@@ -241,7 +297,7 @@ private fun StatsCard() {
             StatTile(today?.typingMillis ?: 0, ::formatDuration, "typing today", R.drawable.ms_timer_fill, MaterialShapes.SoftBurst.toShape(), 2, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        WeekChart(stats)
+        WeekChart(stats, onOpenStats)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "All time: ${nf.format(stats.words)} words · ${formatDuration(stats.typingMillis)}",
@@ -256,13 +312,22 @@ private fun StatsCard() {
 
 /** Words per day for the last week, today highlighted. */
 @Composable
-private fun WeekChart(stats: StatsSnapshot) {
+private fun WeekChart(stats: StatsSnapshot, onOpen: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val maxWords = (stats.days.maxOfOrNull { it.words } ?: 0L).coerceAtLeast(1L)
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = com.rigatoni534.pastaboard.ui.glassColor(colors.surfaceContainer), modifier = Modifier.fillMaxWidth().then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.glass(RoundedCornerShape(24.dp)) }).smartTap(colors.surfaceContainerHigh)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Words this week", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Words this week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                // The way into the full stats: all time, any year, month, week or day.
+                Box(
+                    Modifier.size(32.dp).clip(MaterialShapes.Cookie6Sided.toShape()).glassBackground(colors.primaryContainer, MaterialShapes.Cookie6Sided.toShape()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ms_arrow_forward), "All stats", tint = colors.onPrimaryContainer, modifier = Modifier.size(18.dp))
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 stats.days.forEachIndexed { i, day -> DayBar(day, maxWords, isToday = i == stats.days.lastIndex, index = i, Modifier.weight(1f)) }
             }
@@ -313,7 +378,7 @@ private fun ModulesCard(onOpenModules: () -> Unit) {
     Group(position = GroupPosition.Single, onClick = onOpenModules) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(48.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(MaterialTheme.colorScheme.tertiaryContainer),
+                Modifier.size(48.dp).clip(MaterialShapes.Cookie6Sided.toShape()).glassBackground(MaterialTheme.colorScheme.tertiaryContainer, MaterialShapes.Cookie6Sided.toShape()),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("${all.size}", style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onTertiaryContainer)
@@ -434,7 +499,7 @@ private fun StatTile(value: Long, format: (Long) -> String, label: String, @Draw
         kotlinx.coroutines.delay(100L + index * 90L)
         pop.animateTo(1f, spatial)
     }
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer, modifier = modifier) {
+    Surface(shape = RoundedCornerShape(24.dp), color = com.rigatoni534.pastaboard.ui.glassColor(colors.surfaceContainer), modifier = modifier.then(with(com.rigatoni534.pastaboard.ui.LiquidGlassShapes) { Modifier.glass(RoundedCornerShape(24.dp)) })) {
         Column(Modifier.padding(vertical = 18.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier
@@ -445,7 +510,7 @@ private fun StatTile(value: Long, format: (Long) -> String, label: String, @Draw
                         rotationZ = (1f - pop.value) * -60f
                     }
                     .clip(shape)
-                    .background(colors.primaryContainer),
+                    .glassBackground(colors.primaryContainer, shape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(22.dp))
