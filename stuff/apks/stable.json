@@ -1,0 +1,12 @@
+{
+  "version": "1.0.1",
+  "versionCode": 15,
+  "name": "Pastaboard 1.0.1",
+  "notes": "## Try Experimental\n\n- **New in More: Pastaboard Experimental.** Download a separate app where new features land first. Your Pastaboard stays exactly as it is.\n- **Copy your data over** in one tap: settings, themes and background, learned words and touch data, stats, clipboard history and modules. Experimental asks before replacing anything.",
+  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/v1.0.1/Pastaboard-1.0.1.apk",
+  "file": "Pastaboard-1.0.1.apk",
+  "size": 32208539,
+  "sha256": "b285a738b92e06fa0aebaedece732c5678f88825fc5b9f6e38d6187abd1b5be5",
+  "published": "2026-11-30T05:03:26Z",
+  "page": "https://rigatoni534.github.io/Pastaboard/"
+}
