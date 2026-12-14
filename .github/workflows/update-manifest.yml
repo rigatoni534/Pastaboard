@@ -1,0 +1,85 @@
+# Keeps the version files the app reads from the website up to date:
+#
+#   stuff/apks/stable.json        -> https://rigatoni534.github.io/Pastaboard/stuff/apks/stable.json
+#   stuff/apks/experimental.json  -> https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.json
+#
+# It runs when a release is published (stable or Experimental), downloads the APK that was just
+# published, and writes its real size and SHA-256 into the matching file on main, which is the
+# branch GitHub Pages serves. A draft never touches the file, so the app never sees a build that
+# isn't public yet.
+name: Update the site's version file
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to read (e.g. v2.0.0 or experimental-v26)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-manifest-${{ github.event.release.tag_name || github.event.inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out main (the branch Pages serves)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Work out the channel and the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+        run: |
+          case "$TAG" in
+            experimental-v*) channel=experimental ;;
+            v[0-9]*)         channel=stable ;;
+            *) echo "::error::Tag $TAG is not a stable or Experimental release tag"; exit 1 ;;
+          esac
+          echo "CHANNEL=$channel" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Download the published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/apk"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir "$RUNNER_TEMP/apk"
+          ls -l "$RUNNER_TEMP/apk"
+
+      - name: Write the version file
+        run: |
+          apk=$(ls "$RUNNER_TEMP/apk"/*.apk | head -1)
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          published=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json publishedAt -q .publishedAt)
+          python3 tools/update_manifest.py \
+            --channel "$CHANNEL" \
+            --tag "$TAG" \
+            --apk "$apk" \
+            --notes "release-notes/$TAG.md" \
+            --published "$published" \
+            --out "stuff/apks/$CHANNEL.json"
+
+      - name: Check the file the app will read
+        run: python3 tools/check_manifest.py --channel "$CHANNEL" --apk "$APK"
+
+      - name: Commit and push it to main
+        run: |
+          if git diff --quiet -- "stuff/apks/$CHANNEL.json"; then
+            echo "The version file is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "stuff/apks/$CHANNEL.json"
+          git commit -m "Site: $TAG version file"
+          git push origin HEAD:main
