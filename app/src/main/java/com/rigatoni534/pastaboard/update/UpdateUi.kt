@@ -137,7 +137,7 @@ fun UpdateCard(appVersion: String) {
                             downloading != null && release != null -> "Downloading ${release.version}… ${(downloading * 100).toInt()}%"
                             error != null -> error
                             release != null -> "Version ${release.version} is available"
-                            check == CheckState.Checking -> "Checking GitHub…"
+                            check == CheckState.Checking -> "Checking for updates…"
                             check == CheckState.UpToDate -> "You're up to date ($appVersion)"
                             else -> "You're on $appVersion"
                         },
@@ -223,7 +223,7 @@ object UpdateNotice {
     /** Returns true if an update is available, false if up to date, null if the check failed. */
     suspend fun checkNow(appVersion: String): Boolean? {
         lastCheck = System.currentTimeMillis()
-        val latest = runCatching { Updater.latest() }.getOrElse { return null }
+        val latest = runCatching { Updater.latest(appVersion) }.getOrElse { return null }
         release = latest?.takeIf { Updater.isNewer(it, appVersion) }
         return release != null
     }
