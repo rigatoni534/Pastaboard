@@ -154,6 +154,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -173,12 +174,13 @@ private enum class SettingsPage(
     @param:DrawableRes val icon: Int,
 ) {
     Look("Look & feel", "Themes, colors, font, key shape", R.drawable.ms_palette),
+    Glass("Liquid glass", "Glass bars, keys and popups, and where they show", R.drawable.ms_auto_awesome),
     Keys("Keys & typing", "Height, number row, vibration, sound", R.drawable.ms_keyboard),
     Text("Text correction", "Autocorrect, suggestions, autopunctuation", R.drawable.ms_spellcheck),
     Touch("Smart touch", "Hitboxes that learn how you type", R.drawable.ms_touch_app),
     Toolbar("Toolbar", "Tools above the keys", R.drawable.ms_apps),
     Clipboard("Clipboard", "History, screenshots, quick paste", R.drawable.ms_content_paste),
-    Extras("Extras", "Translation and Ultra Expressive", R.drawable.ms_download),
+    Extras("Fun & extras", "Ultra Expressive, snow, translation", R.drawable.ms_download),
     Privacy("Privacy & data", "Stats, learned words, resets", R.drawable.ms_lock),
 }
 
@@ -186,6 +188,7 @@ private enum class SettingsPage(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Look -> MaterialShapes.Cookie9Sided
+    SettingsPage.Glass -> MaterialShapes.Gem
     SettingsPage.Keys -> MaterialShapes.Clover4Leaf
     SettingsPage.Text -> MaterialShapes.Sunny
     SettingsPage.Touch -> MaterialShapes.SoftBurst
@@ -204,6 +207,7 @@ fun SettingsScreen(
     settings: KeyboardSettings,
     onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
     onOpenTrainer: () -> Unit,
+    onRunSetup: () -> Unit = {},
 ) {
     var pageName by rememberSaveable { mutableStateOf<String?>(null) }
     val page = pageName?.let { SettingsPage.valueOf(it) }
@@ -231,13 +235,14 @@ fun SettingsScreen(
             SettingsPageScaffold(p.title, Modifier, onBack = { pageName = null }) {
                 when (p) {
                     SettingsPage.Look -> lookPage(settings, onChange)
+                    SettingsPage.Glass -> glassPage(settings, onChange)
                     SettingsPage.Keys -> keysPage(settings, onChange)
                     SettingsPage.Text -> textPage(settings, onChange)
                     SettingsPage.Touch -> touchPage(settings, onChange, onOpenTrainer)
                     SettingsPage.Toolbar -> toolbarPage(settings, onChange)
                     SettingsPage.Clipboard -> clipboardPage(settings, onChange)
                     SettingsPage.Extras -> extrasPage(settings, onChange)
-                    SettingsPage.Privacy -> privacyPage(settings, onChange)
+                    SettingsPage.Privacy -> privacyPage(settings, onChange, onRunSetup)
                 }
             }
         }
@@ -826,15 +831,33 @@ private fun formatMinutes(m: Int): String = when {
     else -> "${m / 60} h ${m % 60} min"
 }
 
+private fun LazyListScope.glassPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { LiquidGlassSettings(settings, onChange) }
+    item {
+        Text(
+            "Bending and blurring what's behind the glass needs Android 13 or newer. On older versions the glass is a flat tint.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+        )
+    }
+}
+
 private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
-    item { SectionHeader("Just for fun") }
+    item { SectionHeader("Motion") }
     item { UltraCard(settings, onChange) }
     item { Spacer(Modifier.height(8.dp)) }
     item {
-        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Smart Expressive",
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_auto_awesome, "Smart Expressive",
             "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
             settings.smartExpressive) { v -> onChange { it.copy(smartExpressive = v) } }
     }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_verified, "Faithful Expressive",
+            "Material 3 Expressive by the book: the standard motion springs and type scale. Ultra Expressive and Smart Expressive stay off while this is on.",
+            settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
+    }
+    item { SnowSettings(settings, onChange) }
     item { SectionHeader("Downloads") }
     item { Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) } }
     item {
@@ -847,7 +870,11 @@ private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((Key
     }
 }
 
-private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+private fun LazyListScope.privacyPage(
+    settings: KeyboardSettings,
+    onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    onRunSetup: () -> Unit,
+) {
     item { SectionHeader("Stats") }
     item {
         SwitchRow(GroupPosition.First, R.drawable.ms_bar_chart, "Typing stats",
@@ -903,6 +930,13 @@ private fun LazyListScope.privacyPage(settings: KeyboardSettings, onChange: ((Ke
             SettingSubtitle("Your learned hitboxes")
             Spacer(Modifier.height(8.dp))
             TouchDataButtons(inline = true)
+        }
+    }
+    item { SectionHeader("Setup") }
+    item {
+        Group(position = GroupPosition.Single, onClick = onRunSetup) {
+            SettingTitle(R.drawable.ms_restart_alt, "Redo setup")
+            SettingSubtitle("Go through the welcome again to pick your look, feel, modules and extras. Your data stays.")
         }
     }
 }
@@ -1437,5 +1471,156 @@ private fun TouchDataButtons(inline: Boolean = false) {
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
         )
+    }
+}
+
+// ---- Liquid glass --------------------------------------------------------------------------------
+
+/** Liquid glass: on/off, where it shows, how it looks. */
+@Composable
+private fun LiquidGlassSettings(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    val glass = settings.liquidGlass
+    val inApp = glass && settings.glassApp
+    val tunable = glass && !settings.faithfulGlass
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SnowToggle(GroupPosition.First, true, R.drawable.ms_auto_awesome, "Liquid glass",
+            "Bars, buttons, keys and tools turn to glass that bends and blurs what's behind it. Bending needs Android 13 or newer.",
+            settings.liquidGlass) { v -> onChange { it.copy(liquidGlass = v) } }
+        SnowToggle(GroupPosition.Last, glass, R.drawable.ms_verified, "Faithful Liquid Glass",
+            "Like Apple does it: glass only for navigation and controls, content stays solid, with Apple's look instead of the sliders below",
+            settings.faithfulGlass) { v -> onChange { it.copy(faithfulGlass = v) } }
+
+        SectionHeader("Where")
+        SnowToggle(GroupPosition.First, glass, R.drawable.ms_keyboard, "Keyboard",
+            "Glass keys and a glass toolbar", settings.glassKeyboard) { v -> onChange { it.copy(glassKeyboard = v) } }
+        SnowToggle(GroupPosition.Middle, glass, R.drawable.ms_apps, "App",
+            "Glass in the app at all. The switches below choose which parts", settings.glassApp) { v -> onChange { it.copy(glassApp = v) } }
+        SnowToggle(GroupPosition.Middle, inApp, R.drawable.ms_home, "Home",
+            "Glass cards over the bouncing shapes", settings.glassHome) { v -> onChange { it.copy(glassHome = v) } }
+        SnowToggle(GroupPosition.Middle, inApp, R.drawable.ms_settings, "Other pages",
+            "Settings, Modules, Train, More and the rest. Off, they're the usual solid Material 3, without the shapes behind",
+            settings.glassPages) { v -> onChange { it.copy(glassPages = v) } }
+        SnowToggle(GroupPosition.Middle, inApp && settings.glassPages, R.drawable.ms_wallpaper, "Shapes behind pages",
+            "Still Material shapes behind the other pages, so the glass has something to bend",
+            settings.glassShapes) { v -> onChange { it.copy(glassShapes = v) } }
+        SnowToggle(GroupPosition.Middle, inApp, R.drawable.ms_more_horiz, "Tab bar",
+            "A floating glass capsule. Off, it's the usual navigation bar", settings.glassTabBar) { v -> onChange { it.copy(glassTabBar = v) } }
+        SnowToggle(GroupPosition.Last, inApp, R.drawable.ms_chat_bubble, "Popups",
+            "Dialogs, sheets and menus as glass", settings.glassPopups) { v -> onChange { it.copy(glassPopups = v) } }
+
+        SectionHeader("Look")
+        SnowSlider(GroupPosition.First, tunable, R.drawable.ms_visibility, "Clarity", settings.glassClarity, 0f..1f,
+            { when { it < 0.25f -> "Frosted"; it < 0.6f -> "Balanced"; it < 0.85f -> "Clear"; else -> "Crystal" } }) { v -> onChange { it.copy(glassClarity = v) } }
+        SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_cloud, "Blur", settings.glassBlur, 0f..3f,
+            { if (it < 0.05f) "None" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBlur = v) } }
+        SnowSlider(GroupPosition.Middle, tunable, R.drawable.ms_brightness_auto, "Refraction", settings.glassBend, 0f..2.5f,
+            { if (it < 0.05f) "Flat" else "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(glassBend = v) } }
+        SnowToggle(GroupPosition.Last, tunable, R.drawable.ms_palette, "Rainbow edges",
+            "Colors split a little where the glass bends, like a real lens", settings.glassRainbow) { v -> onChange { it.copy(glassRainbow = v) } }
+    }
+}
+
+// ---- Snow ----------------------------------------------------------------------------------------
+
+/** Snowfall, and how it falls. Only in season. */
+@Composable
+private fun SnowSettings(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit): Unit {
+    val season = com.rigatoni534.pastaboard.extras.snowSeason()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionHeader("Seasonal")
+        val on = settings.snowfall && season
+        Group(position = GroupPosition.First, onClick = if (season) ({ onChange { it.copy(snowfall = !it.snowfall) } }) else null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).alpha(if (season) 1f else 0.5f)) {
+                    SettingTitle(R.drawable.ms_ac_unit, "Snowfall")
+                    SettingSubtitle(
+                        if (season) "Snow falls over the app. Tilt your phone and it follows; shake it to send the snow flying."
+                        else "Only available from December 1 to February 1",
+                    )
+                }
+                if (season) ExpressiveSwitch(on) { v -> onChange { it.copy(snowfall = v) } }
+                else com.rigatoni534.pastaboard.ui.glass.Switch(checked = false, onCheckedChange = null, enabled = false)
+            }
+        }
+        val enabled = season && settings.snowfall
+        SnowToggle(GroupPosition.Middle, enabled, R.drawable.ms_keyboard, "Snow on the keyboard",
+            "It snows on your keyboard too, and piles up under the keys", settings.snowKeyboard) { v -> onChange { it.copy(snowKeyboard = v) } }
+        SnowSlider(GroupPosition.Middle, enabled, R.drawable.ms_timer, "Snowfall speed", settings.snowSpeed, 0.3f..2.5f,
+            { "${"%.1f".format(it)}×" }) { v -> onChange { it.copy(snowSpeed = v) } }
+        SnowSlider(GroupPosition.Last, enabled, R.drawable.ms_cloud, "Snowfall rate", settings.snowRate, 0.2f..2.3f,
+            { when { it < 0.5f -> "A few flakes"; it < 0.9f -> "Light"; it < 1.3f -> "Normal"; it < 1.7f -> "Heavy"; it < com.rigatoni534.pastaboard.extras.SuperstormFrom -> "Blizzard"; else -> "Superstorm" } }) { v -> onChange { it.copy(snowRate = v) } }
+
+        SectionHeader("Snow on the ground")
+        SnowToggle(GroupPosition.First, enabled, R.drawable.ms_height, "Let it pile up",
+            "Snow builds up along the bottom and slides around when you tilt. With Keep it between visits on, it never stops piling up", settings.snowPile) { v -> onChange { it.copy(snowPile = v) } }
+        val piling = enabled && settings.snowPile
+        SnowToggle(GroupPosition.Middle, piling, R.drawable.ms_history, "Keep it between visits",
+            "The snow is still there next time. It can build up anywhere, as high as it likes, and slides wherever gravity pulls it", settings.snowKeep) { v -> onChange { it.copy(snowKeep = v) } }
+        SnowToggle(GroupPosition.Middle, piling, R.drawable.ms_lock, "Snow stays put",
+            "Shaking or turning the phone over won't get rid of it. It still slides around when you tilt.", settings.snowStick) { v -> onChange { it.copy(snowStick = v) } }
+        val context = LocalContext.current
+        Group(position = GroupPosition.Last, onClick = if (piling) ({ com.rigatoni534.pastaboard.extras.SnowBus.clearAll(context) }) else null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).alpha(if (piling) 1f else 0.5f)) {
+                    SettingTitle(R.drawable.ms_delete, "Clear snow")
+                    SettingSubtitle("Sweep away all the snow on the ground, in the app and on the keyboard")
+                }
+                com.rigatoni534.pastaboard.ui.glass.FilledTonalButton(onClick = { com.rigatoni534.pastaboard.extras.SnowBus.clearAll(context) }, enabled = piling) { Text("Clear") }
+            }
+        }
+    }
+}
+
+/** A switch row that dims and locks when its parent feature is off. */
+@Composable
+private fun SnowToggle(
+    position: GroupPosition,
+    enabled: Boolean,
+    icon: Int,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Group(position = position, onClick = if (enabled) ({ onChange(!checked) }) else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).alpha(if (enabled) 1f else 0.5f)) {
+                SettingTitle(icon, title)
+                SettingSubtitle(subtitle)
+            }
+            if (enabled) ExpressiveSwitch(checked, onChange)
+            else com.rigatoni534.pastaboard.ui.glass.Switch(checked = checked, onCheckedChange = null, enabled = false)
+        }
+    }
+}
+
+/** A slider row that dims when its parent feature is off. */
+@Composable
+private fun SnowSlider(
+    position: GroupPosition,
+    enabled: Boolean,
+    icon: Int,
+    title: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    label: (Float) -> String,
+    onChange: (Float) -> Unit,
+) {
+    var live by androidx.compose.runtime.remember(value) { androidx.compose.runtime.mutableFloatStateOf(value) }
+    Group(position = position) {
+        Column(Modifier.alpha(if (enabled) 1f else 0.5f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { SettingTitle(icon, title) }
+                Text(label(live), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            com.rigatoni534.pastaboard.ui.glass.Slider(
+                value = live,
+                onValueChange = { live = it },
+                onValueChangeFinished = { onChange(live) },
+                valueRange = range,
+                enabled = enabled,
+                modifier = Modifier.padding(start = 26.dp),
+            )
+        }
     }
 }

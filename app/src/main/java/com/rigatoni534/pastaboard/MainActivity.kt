@@ -137,18 +137,6 @@ class MainActivity : ComponentActivity() {
                                     change { it.copy(onboarded = true) }
                                 },
                             )
-                        } else if (com.rigatoni534.pastaboard.setup.SetupLarp.active) {
-                            // Larp: every setup screen, on a throwaway copy of the settings.
-                            var pretend by remember { mutableStateOf(current) }
-                            SetupScreen(
-                                status = com.rigatoni534.pastaboard.setup.ImeStatus(enabled = false, selected = false),
-                                settings = pretend,
-                                onChange = { t -> pretend = t(pretend) },
-                                onOpenKeyboardSettings = {},
-                                onShowPicker = {},
-                                onFinish = { com.rigatoni534.pastaboard.setup.SetupLarp.active = false },
-                                larp = true,
-                            )
                         } else {
                             MainTabs(current, ::change)
                             WhatsNewOnUpdate()
@@ -390,6 +378,7 @@ class MainActivity : ComponentActivity() {
                             settings = settings,
                             onChange = change,
                             onOpenTrainer = { tab = Tab.Train },
+                            onRunSetup = { change { it.copy(onboarded = false) } },
                         )
                         Tab.Train -> TrainerScreen()
                         Tab.Modules -> ModulesScreen()
@@ -398,9 +387,6 @@ class MainActivity : ComponentActivity() {
                             onChange = change,
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
-                            onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },
-                            onOpenExperimental = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "experimental" },
-                            onOpenDeveloper = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "developer" },
                         )
                         else -> Unit
                         } }
@@ -420,25 +406,9 @@ class MainActivity : ComponentActivity() {
             com.rigatoni534.pastaboard.ui.PlainInGlass(!settings.glassPages) {
             when {
                 p == null -> Unit
-                p == "experimental" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
-                    com.rigatoni534.pastaboard.extras.ExperimentalScreen(settings, change, onBack = { page = null })
-                }
-                p == "developer" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
-                    com.rigatoni534.pastaboard.extras.DeveloperScreen(
-                        onRedoSetup = {
-                            page = null
-                            change { it.copy(onboarded = false) }
-                        },
-                        onLarpSetup = { com.rigatoni534.pastaboard.setup.SetupLarp.active = true },
-                        onBack = { page = null },
-                    )
-                }
                 // Each page follows the predictive back gesture, with the tabs showing underneath.
                 p == "stats" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.stats.StatsScreen(onBack = { page = null }, onOpenWrapped = { y -> page = "wrapped:$y" })
-                }
-                p == "extras" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
-                    com.rigatoni534.pastaboard.extras.ExtrasScreen(settings, change, onBack = { page = null })
                 }
                 p.startsWith("wrapped:") -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.stats.WrappedScreen(
