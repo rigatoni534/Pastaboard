@@ -124,12 +124,20 @@ jobs:
           ks="$RUNNER_TEMP/release.jks"
           old="$RUNNER_TEMP/old-debug.keystore"
           lineage="$RUNNER_TEMP/lineage.bin"
-          echo "$KEYSTORE_BASE64" | base64 -d > "$ks"
-          echo "$OLD_KEYSTORE_BASE64" | base64 -d > "$old"
-          echo "$LINEAGE_BASE64" | base64 -d > "$lineage"
+          # A secret pasted from PowerShell can carry CR or spaces; strip them before decoding.
+          decode() {
+            printf '%s' "$2" | tr -d ' \t\r\n' | base64 -d > "$3" 2>/dev/null || {
+              echo "::error::Secret STABLE_$1 is not valid base64"; exit 1; }
+            [ -s "$3" ] || { echo "::error::Secret STABLE_$1 decoded to nothing"; exit 1; }
+          }
+          decode KEYSTORE_BASE64 "$KEYSTORE_BASE64" "$ks"
+          decode OLD_KEYSTORE_BASE64 "$OLD_KEYSTORE_BASE64" "$old"
+          decode LINEAGE_BASE64 "$LINEAGE_BASE64" "$lineage"
           printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/release.pass"
           printf '%s' "$KEY_PASSWORD" > "$RUNNER_TEMP/key.pass"
           printf '%s' "$OLD_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/old.pass"
+          keytool -list -keystore "$ks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null || {
+            echo "::error::The stable keystore did not open with STABLE_KEYSTORE_PASSWORD and STABLE_KEY_ALIAS"; exit 1; }
           version=${TAG#v}
           out="Pastaboard-$version.apk"
           "$bt/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
