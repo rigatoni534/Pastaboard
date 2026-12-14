@@ -57,6 +57,8 @@ jobs:
           ls -l "$RUNNER_TEMP/apk"
 
       - name: Write the version file
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           apk=$(ls "$RUNNER_TEMP/apk"/*.apk | head -1)
           echo "APK=$apk" >> "$GITHUB_ENV"
