@@ -62,25 +62,23 @@ private enum class TaskState { Waiting, Running, Done, Failed }
 
 /**
  * After setup: Home's bouncing shapes behind a shape-shifting loader, a line saying what's
- * happening right now, and a wavy bar filling as each download finishes. [larp] pretends.
+ * happening right now, and a wavy bar filling as each download finishes.
  */
 @Composable
-internal fun SetupLoadingScreen(queue: SetupQueue, larp: Boolean, onDone: () -> Unit) {
+internal fun SetupLoadingScreen(queue: SetupQueue, onDone: () -> Unit) {
     val tasks = remember {
         buildList {
             add(LoadTask("Saving your choices", "Saving your choices…", R.drawable.ms_settings) { delay(700) })
             queue.translation?.let { lang ->
                 val name = Translation.displayName(lang)
                 add(LoadTask("$name translation", "Downloading the English ↔ $name model (about 30 MB)…", R.drawable.ms_translate) {
-                    if (larp) delay(2600) else if (!Translation.isDownloaded(lang)) Translation.download(lang)
+                    if (!Translation.isDownloaded(lang)) Translation.download(lang)
                 })
             }
             queue.modules.forEach { m ->
                 add(LoadTask(m.name, "Installing ${m.name} by ${m.creator}…", R.drawable.ms_extension) {
-                    if (larp) delay(1400) else {
-                        ModuleStore.install(m)
-                        ModuleStore.setEnabled(m.id, true)
-                    }
+                    ModuleStore.install(m)
+                    ModuleStore.setEnabled(m.id, true)
                 })
             }
             add(LoadTask("Warming up the keyboard", "Warming up the keyboard…", R.drawable.ms_keyboard) { delay(900) })

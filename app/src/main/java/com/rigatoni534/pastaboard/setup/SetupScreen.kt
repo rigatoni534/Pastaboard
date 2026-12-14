@@ -173,11 +173,6 @@ private fun stepsFor(experimental: Boolean): List<Step> = listOfNotNull(
     ),
 )
 
-/** Developer options' "Redo setup flow (Larp)": setup shown over the app, changing nothing. */
-object SetupLarp {
-    var active by mutableStateOf(false)
-}
-
 /** "Hi there" in a few languages, cycling like a Pixel's first screen. */
 private val Greetings = listOf(
     "Hi there", "Hola", "Bonjour", "Hallo", "Ciao", "Olá", "Hej", "Merhaba", "Namaste", "Konnichiwa", "Annyeong", "Salam",
@@ -196,14 +191,12 @@ fun SetupScreen(
     onOpenKeyboardSettings: () -> Unit,
     onShowPicker: () -> Unit,
     onFinish: () -> Unit,
-    /** Just for show: every screen, nothing opened, nothing changed. */
-    larp: Boolean = false,
 ) {
     val steps = remember { stepsFor(com.rigatoni534.pastaboard.AppChannel.experimental) }
     var index by rememberSaveable { mutableIntStateOf(0) }
     index = index.coerceIn(0, steps.lastIndex)
-    // Turning Pastaboard on and choosing it are skipped once Android says they're done (not when larping).
-    fun done(i: Int) = !larp && when (steps[i].id) {
+    // Turning Pastaboard on and choosing it are skipped once Android says they're done.
+    fun done(i: Int) = when (steps[i].id) {
         StepId.Enable -> status.enabled
         StepId.Select -> status.selected
         else -> false
@@ -220,7 +213,6 @@ fun SetupScreen(
     }
     // Move on by itself once Android reports the step is done.
     LaunchedEffect(status, index) { if (index > 0 && done(index)) index = next(index) }
-    if (larp) androidx.activity.compose.BackHandler(onBack = onFinish)
     val motion = MaterialTheme.motionScheme
     // Downloads picked during setup wait for the loading screen at the end.
     val queue = remember { SetupQueue() }
@@ -235,7 +227,7 @@ fun SetupScreen(
         },
         label = "setupLoading",
     ) { isLoading ->
-    if (isLoading) SetupLoadingScreen(queue, larp, onFinish)
+    if (isLoading) SetupLoadingScreen(queue, onFinish)
     else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         AnimatedContent(
             targetState = index == 0,
@@ -256,8 +248,8 @@ fun SetupScreen(
                     queue = queue,
                     onBack = { index = previous(index) },
                     onNext = when {
-                        id == StepId.Enable && !larp -> onOpenKeyboardSettings
-                        id == StepId.Select && !larp -> onShowPicker
+                        id == StepId.Enable -> onOpenKeyboardSettings
+                        id == StepId.Select -> onShowPicker
                         id == StepId.Done -> finish
                         else -> ({ index = next(index) })
                     },
