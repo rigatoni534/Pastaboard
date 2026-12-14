@@ -1,0 +1,176 @@
+# Builds stable Pastaboard, signs it with the stable release key, and drafts a GitHub release.
+# The release notes come from release-notes/<tag>.md.
+#
+# The APK carries the key rotation: the old beta key signs it first, then the stable key replaces
+# it with the lineage, so phones that still have a beta can update in place. Android 9+ (API 28)
+# and newer see the stable key straight away.
+#
+# Two ways to run it:
+#   - Actions > Draft stable release > Run workflow, on "main". The tag (v<versionName>) is made
+#     when the draft is published, on the commit that was built. No tag push needed.
+#   - Push a tag like "v2.0.0".
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   STABLE_KEYSTORE_BASE64         release.jks (the stable key), base64-encoded
+#   STABLE_KEYSTORE_PASSWORD       its store password
+#   STABLE_KEY_PASSWORD            its key password
+#   STABLE_KEY_ALIAS               its alias (pastaboard)
+#   STABLE_OLD_KEYSTORE_BASE64     old-debug.keystore (the beta key), base64-encoded
+#   STABLE_OLD_KEYSTORE_PASSWORD   its password
+#   STABLE_OLD_KEY_ALIAS           its alias (androiddebugkey)
+#   STABLE_LINEAGE_BASE64          lineage.bin, the proof that the stable key replaces the beta key
+#   STABLE_ROTATION_MIN_SDK        first Android API that sees the stable key (28)
+name: Draft stable release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Leave empty to build the chosen branch. Or an existing tag to rebuild (e.g. v1.0.1)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stable-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag && format('refs/tags/{0}', github.event.inputs.tag) || github.sha }}
+
+      - name: Work out the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if grep -q 'applicationId = ".*\.experimental"' app/build.gradle.kts; then
+            echo "::error::This is the Experimental app. Run the Experimental workflow instead."; exit 1; fi
+          grep -q 'CHANNEL", "\\"stable\\""' app/build.gradle.kts || {
+            echo "::error::This branch is not the stable channel."; exit 1; }
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          tag="v$version"
+          if [ "${{ github.event_name }}" = push ]; then
+            [ "$GITHUB_REF_NAME" = "$tag" ] || { echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version"; exit 1; }
+          elif [ -n "$INPUT_TAG" ] && [ "$INPUT_TAG" != "$tag" ]; then
+            echo "::error::Tag $INPUT_TAG doesn't match versionName $version"; exit 1
+          fi
+          test -f "release-notes/$tag.md" || { echo "::error::Missing release-notes/$tag.md"; exit 1; }
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          # Publishing a draft made by "Run workflow" creates the tag, which runs this again: skip
+          # that run when the release already has its APK.
+          if [ "${{ github.event_name }}" = push ] &&
+             gh release view "$tag" --json assets -q '.assets[].name' 2>/dev/null | grep -qx "Pastaboard-$version.apk"; then
+            echo "Release $tag already has its APK; nothing to do."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up JDK 21
+        if: env.SKIP != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install the Android SDK packages
+        if: env.SKIP != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+
+      - name: Set up Gradle
+        if: env.SKIP != 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        if: env.SKIP != 'true'
+        run: bash ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Build the release APK
+        if: env.SKIP != 'true'
+        run: bash ./gradlew --no-daemon assembleRelease
+
+      - name: Sign the APK with the stable key (and the beta key for rotation)
+        if: env.SKIP != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.STABLE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.STABLE_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.STABLE_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.STABLE_KEY_ALIAS }}
+          OLD_KEYSTORE_BASE64: ${{ secrets.STABLE_OLD_KEYSTORE_BASE64 }}
+          OLD_KEYSTORE_PASSWORD: ${{ secrets.STABLE_OLD_KEYSTORE_PASSWORD }}
+          OLD_KEY_ALIAS: ${{ secrets.STABLE_OLD_KEY_ALIAS }}
+          LINEAGE_BASE64: ${{ secrets.STABLE_LINEAGE_BASE64 }}
+          ROTATION_MIN_SDK: ${{ secrets.STABLE_ROTATION_MIN_SDK }}
+        run: |
+          set -e
+          missing=0
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS OLD_KEYSTORE_BASE64 OLD_KEYSTORE_PASSWORD OLD_KEY_ALIAS LINEAGE_BASE64; do
+            if [ -z "${!name}" ]; then echo "::error::Secret STABLE_$name is missing"; missing=1; fi
+          done
+          [ "$missing" = "0" ] || exit 1
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          ks="$RUNNER_TEMP/release.jks"
+          old="$RUNNER_TEMP/old-debug.keystore"
+          lineage="$RUNNER_TEMP/lineage.bin"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$ks"
+          echo "$OLD_KEYSTORE_BASE64" | base64 -d > "$old"
+          echo "$LINEAGE_BASE64" | base64 -d > "$lineage"
+          printf '%s' "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/release.pass"
+          printf '%s' "$KEY_PASSWORD" > "$RUNNER_TEMP/key.pass"
+          printf '%s' "$OLD_KEYSTORE_PASSWORD" > "$RUNNER_TEMP/old.pass"
+          version=${TAG#v}
+          out="Pastaboard-$version.apk"
+          "$bt/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign \
+            --ks "$old" --ks-pass "file:$RUNNER_TEMP/old.pass" --ks-key-alias "$OLD_KEY_ALIAS" \
+            --next-signer \
+            --ks "$ks" --ks-pass "file:$RUNNER_TEMP/release.pass" --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "file:$RUNNER_TEMP/key.pass" \
+            --lineage "$lineage" --rotation-min-sdk-version "${ROTATION_MIN_SDK:-28}" \
+            --out "$out" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" verify --print-certs "$out" | tee "$RUNNER_TEMP/verify.txt"
+          grep -qi "1f6365623e4c6cbbef117c3f2d755dad468522910d2969223131ea651f77ae79" "$RUNNER_TEMP/verify.txt" || {
+            echo "::error::The APK is not signed with the stable key"; exit 1; }
+          rm -f "$ks" "$old" "$lineage" "$RUNNER_TEMP/release.pass" "$RUNNER_TEMP/key.pass" "$RUNNER_TEMP/old.pass" "$RUNNER_TEMP/aligned.apk"
+          echo "APK=$out" >> "$GITHUB_ENV"
+          sha256sum "$out"
+
+      - name: Draft the release
+        if: env.SKIP != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#v}
+          notes="$RUNNER_TEMP/notes.md"
+          cp "release-notes/$TAG.md" "$notes"
+          # Fill in or add the APK's checksum.
+          sum=$(sha256sum "$APK" | cut -d' ' -f1)
+          if grep -q 'SHA-256 `' "$notes"; then
+            sed -i "s/SHA-256 \`[0-9a-f]*\`/SHA-256 \`$sum\`/" "$notes"
+          else
+            printf '\n**APK:** `%s` · SHA-256 `%s`\n' "$APK" "$sum" >> "$notes"
+          fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "A release for $TAG already exists; uploading the APK to it."
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+              target=(--verify-tag)
+            else
+              target=(--target "$(git rev-parse HEAD)")
+            fi
+            gh release create "$TAG" "$APK" --draft "${target[@]}" \
+              --title "Pastaboard $version" --notes-file "$notes"
+          fi
