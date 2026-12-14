@@ -1,10 +1,10 @@
-# Builds Pastaboard Experimental and drafts a GitHub release. The release notes come from
-# release-notes/<tag>.md. Nothing is published: the release stays a draft until someone presses
-# Publish on GitHub.
+# Builds Pastaboard Experimental and publishes a GitHub release. The release notes come from
+# release-notes/<tag>.md. The release is published straight away, as a pre-release, so the stable
+# app (More -> Pastaboard Experimental) can offer the newest Experimental build.
 #
 # Two ways to run it:
-#   - Actions > Draft Experimental release > Run workflow, with the branch set to "experimental"
-#     and the tag box left empty. The tag (experimental-<versionName>) is made when the draft is
+#   - Actions > Experimental release > Run workflow, with the branch set to "experimental"
+#     and the tag box left empty. The tag (experimental-<versionName>) is made when the release is
 #     published, on the commit that was built. No tag push needed.
 #   - Push a tag like "experimental-v6".
 #
@@ -12,7 +12,7 @@
 #   EXPERIMENTAL_KEYSTORE_BASE64    the signing keystore (.jks), base64-encoded
 #   EXPERIMENTAL_KEYSTORE_PASSWORD  its password (used for both the store and the key)
 #   EXPERIMENTAL_KEY_ALIAS          the key's alias
-name: Draft Experimental release
+name: Experimental release
 
 on:
   push:
@@ -58,8 +58,8 @@ jobs:
           fi
           test -f "release-notes/$tag.md" || { echo "::error::Missing release-notes/$tag.md"; exit 1; }
           echo "TAG=$tag" >> "$GITHUB_ENV"
-          # Publishing a draft made by "Run workflow" creates the tag, which runs this again: skip
-          # that run when the release already has its APK.
+          # Publishing a release made by "Run workflow" creates the tag, which runs this again:
+          # skip that run when the release already has its APK.
           if [ "${{ github.event_name }}" = push ] &&
              gh release view "$tag" --json assets -q '.assets[].name' 2>/dev/null | grep -qx "Pastaboard-Experimental-$version.apk"; then
             echo "Release $tag already has its APK; nothing to do."
@@ -139,6 +139,6 @@ jobs:
             else
               target=(--target "$(git rev-parse HEAD)")
             fi
-            gh release create "$TAG" "$APK" --draft --prerelease "${target[@]}" \
+            gh release create "$TAG" "$APK" --prerelease "${target[@]}" \
               --title "Pastaboard Experimental $version" --notes-file "$notes"
           fi
