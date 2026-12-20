@@ -202,6 +202,14 @@ fun MoreScreen(
                 }
             } }
 
+            // Experimental features: a small button at the top right, just under the card.
+            item { Box(Modifier.springIn(entrance, 1).fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.CenterEnd) {
+                FilledTonalButton(onClick = onOpenExperimental) {
+                    Icon(painterResource(R.drawable.ms_science_fill), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Experimental")
+                }
+            } }
             if (!AppChannel.experimental) {
                 item { Box(Modifier.springIn(entrance, 1)) { Spacer(Modifier.height(6.dp)) } }
                 item { Box(Modifier.springIn(entrance, 1)) { ExperimentalCard() } }
@@ -226,18 +234,6 @@ fun MoreScreen(
                         Column(Modifier.weight(1f)) {
                             SettingTitle(R.drawable.ms_auto_awesome, "Extras")
                             SettingSubtitle(if (com.rigatoni534.pastaboard.extras.snowSeason()) "Just-for-fun things. It's snowing season ❄️" else "Just-for-fun things")
-                        }
-                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                }
-            } }
-            item { Box(Modifier.springIn(entrance, 7)) { Spacer(Modifier.height(2.dp)) } }
-            item { Box(Modifier.springIn(entrance, 7)) {
-                Group(position = GroupPosition.Single, onClick = onOpenExperimental) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            SettingTitle(R.drawable.ms_science_fill, "Experimental")
-                            SettingSubtitle("Liquid glass, and Material 3 Expressive by the book")
                         }
                         Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }

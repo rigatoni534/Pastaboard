@@ -178,6 +178,7 @@ private enum class SettingsPage(
     Touch("Smart touch", "Hitboxes that learn how you type", R.drawable.ms_touch_app),
     Toolbar("Toolbar", "Tools above the keys", R.drawable.ms_apps),
     Clipboard("Clipboard", "History, screenshots, quick paste", R.drawable.ms_content_paste),
+    Glass("Liquid glass", "Glass bars, keys and popups, and where they show", R.drawable.ms_auto_awesome),
     Extras("Extras", "Translation and Ultra Expressive", R.drawable.ms_download),
     Privacy("Privacy & data", "Stats, learned words, resets", R.drawable.ms_lock),
 }
@@ -191,6 +192,7 @@ private fun SettingsPage.shape(): RoundedPolygon = when (this) {
     SettingsPage.Touch -> MaterialShapes.SoftBurst
     SettingsPage.Toolbar -> MaterialShapes.Cookie6Sided
     SettingsPage.Clipboard -> MaterialShapes.Clover8Leaf
+    SettingsPage.Glass -> MaterialShapes.Gem
     SettingsPage.Extras -> MaterialShapes.Flower
     SettingsPage.Privacy -> MaterialShapes.Pentagon
 }
@@ -236,6 +238,7 @@ fun SettingsScreen(
                     SettingsPage.Touch -> touchPage(settings, onChange, onOpenTrainer)
                     SettingsPage.Toolbar -> toolbarPage(settings, onChange)
                     SettingsPage.Clipboard -> clipboardPage(settings, onChange)
+                    SettingsPage.Glass -> glassPage(settings, onChange)
                     SettingsPage.Extras -> extrasPage(settings, onChange)
                     SettingsPage.Privacy -> privacyPage(settings, onChange)
                 }
@@ -826,14 +829,31 @@ private fun formatMinutes(m: Int): String = when {
     else -> "${m / 60} h ${m % 60} min"
 }
 
+private fun LazyListScope.glassPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
+    item { com.rigatoni534.pastaboard.extras.LiquidGlassSettings(settings, onChange) }
+    item {
+        Text(
+            "Bending and blurring what's behind the glass needs Android 13 or newer. On older versions the glass is a flat tint.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+        )
+    }
+}
+
 private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     item { SectionHeader("Just for fun") }
     item { UltraCard(settings, onChange) }
     item { Spacer(Modifier.height(8.dp)) }
     item {
-        SwitchRow(GroupPosition.Single, R.drawable.ms_auto_awesome, "Smart Expressive",
+        SwitchRow(GroupPosition.First, R.drawable.ms_auto_awesome, "Smart Expressive",
             "Animations follow what you tap: it swells up and melts into the page it opens, and back shrinks the page into where it came from",
             settings.smartExpressive) { v -> onChange { it.copy(smartExpressive = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_verified, "Faithful Expressive",
+            "Material 3 Expressive by the book: the standard motion springs and type scale. Ultra Expressive and Smart Expressive stay off while this is on.",
+            settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
     }
     item { SectionHeader("Downloads") }
     item { Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) } }

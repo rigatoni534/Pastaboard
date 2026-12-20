@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -257,17 +258,18 @@ internal fun MorePage(title: String, subtitle: String, onBack: () -> Unit, conte
     }
 }
 
-/** More → Experimental: liquid glass, and Material 3 Expressive by the book. */
+/** More → Experimental: features still being tried out. Empty for now. */
 @Composable
 fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, onBack: () -> Unit) {
-    MorePage("Experimental", "Looks that might change or break", onBack) { entrance ->
-        item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Liquid glass") } }
-        item { Box(Modifier.springIn(entrance, 1)) { LiquidGlassSettings(settings, onChange) } }
-        item { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Material 3 Expressive") } }
-        item { Box(Modifier.springIn(entrance, 2)) {
-            SnowToggle(GroupPosition.Single, true, R.drawable.ms_verified, "Faithful Expressive",
-                "Material 3 Expressive by the book: the standard motion springs and type scale. Ultra Expressive and Smart Expressive stay off while this is on.",
-                settings.faithfulExpressive) { v -> onChange { it.copy(faithfulExpressive = v) } }
+    MorePage("Experimental", "Features that might change or break", onBack) { entrance ->
+        item { Box(Modifier.springIn(entrance, 0)) {
+            Text(
+                "No experimental features are available right now",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+            )
         } }
     }
 }
