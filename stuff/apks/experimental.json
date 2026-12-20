@@ -1,12 +1,12 @@
 {
-  "version": "v25",
-  "versionCode": 25,
-  "name": "Pastaboard Experimental v25",
-  "notes": "> [!WARNING]\n> **Pastaboard Experimental is not guaranteed to work.** This build is signed with the same **temporary key** as v4 to v24, so it updates over them, but **not over v3 or older**: uninstall the old Experimental first. Stable Pastaboard isn't affected.\n\n## What's new in v25: Fix\n\n- **Fix:** in v24, turning glass off for other pages put a solid screen over the whole app, so you couldn't see anything. It's gone.",
-  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v25/Pastaboard-Experimental-v25.apk",
-  "file": "Pastaboard-Experimental-v25.apk",
+  "version": "v26",
+  "versionCode": 16,
+  "name": "Pastaboard Experimental v26",
+  "notes": "",
+  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v26/Pastaboard-Experimental-v26.apk",
+  "file": "Pastaboard-Experimental-v26.apk",
   "size": 45579269,
-  "sha256": "1676c9184b96b3cd949bf6b6743530339c25c3601c51d4bda2b2fb1b6503115e",
-  "published": "2026-12-14T02:28:50Z",
+  "sha256": "2e90ad2a0345edfb8893546784dd3aba9ffa46a903a4f17fabb6d60816b74b59",
+  "published": "2026-12-20T21:05:25Z",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
