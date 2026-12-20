@@ -55,6 +55,7 @@ import com.rigatoni534.pastaboard.ime.tools.MenuPanel
 import com.rigatoni534.pastaboard.ime.tools.SuggestionStrip
 import com.rigatoni534.pastaboard.ime.tools.FreshScreenshot
 import com.rigatoni534.pastaboard.ime.tools.ThemePanel
+import com.rigatoni534.pastaboard.ime.tools.ShareSongPanel
 import com.rigatoni534.pastaboard.ime.tools.ToolbarChips
 import kotlinx.coroutines.delay
 import com.rigatoni534.pastaboard.ime.tools.TranslateBar
