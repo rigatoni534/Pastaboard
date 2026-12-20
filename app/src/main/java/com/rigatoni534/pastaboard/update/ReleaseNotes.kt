@@ -5,6 +5,15 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v26",
+        "Back where they belong",
+        listOf(
+            "Liquid glass is its own page in Settings again, like stable Pastaboard",
+            "Faithful Expressive is back in Settings > Extras",
+            "Experimental in More is now a small button at the top right, under the card",
+        ),
+    ),
+    ReleaseNote(
         "v25",
         "Fix",
         listOf(
