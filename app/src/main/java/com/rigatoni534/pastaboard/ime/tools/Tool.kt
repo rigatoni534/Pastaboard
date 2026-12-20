@@ -19,9 +19,17 @@ enum class Tool(
     Resize("resize", "Resize", R.drawable.ms_height, R.drawable.ms_height_fill, isPanel = true),
     Numpad("numpad", "Number pad", R.drawable.ms_dialpad, R.drawable.ms_dialpad_fill, isPanel = true),
     Theme("theme", "Themes", R.drawable.ms_palette, R.drawable.ms_palette_fill, isPanel = true),
+    /** Cool Integrations (Experimental): share the song an allowed app says is playing. */
+    ShareSong("share_song", "Share Song", R.drawable.ms_music_note, R.drawable.ms_music_note_fill, isPanel = true),
     Settings("settings", "Settings", R.drawable.ms_settings, R.drawable.ms_settings_fill, isPanel = false);
 
     companion object {
         fun byId(id: String): Tool? = entries.firstOrNull { it.id == id }
+
+        /** The tools you can use right now: Share Song only once an allowed app has it turned on. */
+        fun available(context: android.content.Context): List<Tool> {
+            val shareSong = com.rigatoni534.pastaboard.integrations.CoolIntegrations.shareSongEnabled(context)
+            return entries.filter { it != ShareSong || shareSong }
+        }
     }
 }

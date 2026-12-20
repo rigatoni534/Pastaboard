@@ -90,6 +90,8 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @par
 
 /** First run: setup wizard. Afterwards: Home / Settings / Train / More. */
 class MainActivity : ComponentActivity() {
+    /** A page another app asked us to open (Cool Integrations → its settings), shown over the tabs. */
+    private var requestedPage by mutableStateOf<String?>(null)
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         Toast.makeText(
@@ -201,6 +203,11 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (intent?.action == com.rigatoni534.pastaboard.integrations.CoolIntegrations.ActionManage) {
+            // Only ever opens the page where you allow or block apps; nothing changes by itself.
+            requestedPage = "experimental"
+            return
+        }
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) {
             intent.removeExtra(EXTRA_REQUEST_MIC)
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -233,6 +240,9 @@ class MainActivity : ComponentActivity() {
         var showTour by rememberSaveable { mutableStateOf(false) }
         // Full-screen pages over the tabs: "stats", "extras" or "wrapped:<year>".
         var page by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(requestedPage) {
+            requestedPage?.let { page = it; requestedPage = null }
+        }
         val status = rememberImeStatus()
         // Every time the app opens (or comes back to the front), look for a newer release.
         LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }

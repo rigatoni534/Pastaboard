@@ -258,19 +258,57 @@ internal fun MorePage(title: String, subtitle: String, onBack: () -> Unit, conte
     }
 }
 
-/** More → Experimental: features still being tried out. Empty for now. */
+/** More → Experimental: features still being tried out. */
 @Composable
 fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, onBack: () -> Unit) {
     MorePage("Experimental", "Features that might change or break", onBack) { entrance ->
-        item { Box(Modifier.springIn(entrance, 0)) {
-            Text(
-                "No experimental features are available right now",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
-            )
+        item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Cool Integrations") } }
+        item { Box(Modifier.springIn(entrance, 1)) {
+            SnowToggle(GroupPosition.Single, true, R.drawable.ms_music_note, "Song colors",
+                "While an app you allow below is playing a song, the keyboard takes on the song's colors",
+                settings.songColors) { v -> onChange { it.copy(songColors = v) } }
         } }
+        item { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Apps") } }
+        item { Box(Modifier.springIn(entrance, 2)) { CoolIntegrationApps() } }
+    }
+}
+
+/** Apps that said hello through Cool Integrations: allow them, and choose whether they get Share Song. */
+@Composable
+private fun CoolIntegrationApps() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val ci = com.rigatoni534.pastaboard.integrations.CoolIntegrations
+    val version = ci.version
+    val apps = androidx.compose.runtime.remember(version) { ci.apps(context) }
+    if (apps.isEmpty()) {
+        Text(
+            "No apps yet. When an app that works with Cool Integrations connects to Pastaboard, it shows up here for you to allow.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+        )
+        return
+    }
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        apps.forEachIndexed { i, (pkg, access) ->
+            val name = androidx.compose.runtime.remember(pkg) {
+                runCatching { context.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
+            }
+            val allowed = access == com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Allowed
+            val first = i == 0
+            SnowToggle(if (first) GroupPosition.First else GroupPosition.Middle, true, R.drawable.ms_apps, name,
+                when (access) {
+                    com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Allowed -> "Allowed: can tell Pastaboard what's playing"
+                    com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Pending -> "Wants to connect. Turn on to allow it"
+                    com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Blocked -> "Not allowed"
+                },
+                allowed) { v ->
+                ci.setAccess(context, pkg, if (v) com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Allowed else com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Blocked)
+            }
+            SnowToggle(if (i == apps.lastIndex) GroupPosition.Last else GroupPosition.Middle, allowed, R.drawable.ms_share, "Share Song",
+                "A Share Song button for the keyboard's toolbar, to share what $name is playing, and its audio file if it offers one",
+                ci.shareSong(context, pkg)) { v -> ci.setShareSong(context, pkg, v) }
+        }
     }
 }
 

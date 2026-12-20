@@ -663,8 +663,8 @@ private fun LazyListScope.touchPage(
 }
 
 private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
-    val allItems: () -> List<ToolbarItem> = {
-        Tool.entries.map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
+    val allItems: (android.content.Context) -> List<ToolbarItem> = { context ->
+        Tool.available(context).map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
             m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
         }
     }
@@ -712,7 +712,7 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
             SettingSubtitle("Up to $MaxToolbarItems. Reorder them by long-pressing in the keyboard's menu.")
             FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModuleStore.version
-                allItems().forEach { tool ->
+                allItems(LocalContext.current).forEach { tool ->
                     val pinned = tool.id in settings.toolbar
                     FilterChip(
                         selected = pinned,
@@ -732,7 +732,7 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
             SettingTitle(R.drawable.ms_push_pin, "Right slot")
             SettingSubtitle("Always visible, even when suggestions or emoji tabs fill the toolbar")
             FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                allItems().forEach { tool ->
+                allItems(LocalContext.current).forEach { tool ->
                     FilterChip(
                         selected = settings.omniTool == tool.id,
                         onClick = { onChange { it.copy(omniTool = tool.id) } },

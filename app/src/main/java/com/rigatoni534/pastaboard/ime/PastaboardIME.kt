@@ -181,6 +181,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 PastaboardTheme(settings) {
                     // Module theme styles (theme.seed / theme.<role>) recolor everything below.
                     StyledTheme(style) {
+                    // Cool Integrations (Experimental): colors from the song that's playing.
+                    com.rigatoni534.pastaboard.integrations.SongTheme(settings.songColors) {
                         // New session per text field: resets page/shift back to letters.
                         key(session) {
                             KeyboardRoot(
@@ -203,6 +205,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 actions = actions,
                             )
                         }
+                    }
                     }
                 }
             }
@@ -437,12 +440,78 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             modules.run(id)
         }
 
+        override fun shareSong(withAudio: Boolean) {
+            val ci = com.rigatoni534.pastaboard.integrations.CoolIntegrations
+            val song = ci.nowPlaying?.takeIf { ci.canShareSong(this@PastaboardIME) } ?: run {
+                Toast.makeText(this@PastaboardIME, "Nothing playing to share", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val text = song.text()
+            val audio = song.audioUri?.takeIf { withAudio }
+            if (audio == null) {
+                commitText(text)
+                return
+            }
+            lifecycleScope.launch {
+                val copy = runCatching { copySongAudio(android.net.Uri.parse(audio), song.audioName) }.getOrElse {
+                    Toast.makeText(this@PastaboardIME, "Couldn't get the audio file: ${it.message}", Toast.LENGTH_LONG).show()
+                    commitText(text)
+                    return@launch
+                }
+                val mime = song.audioMime ?: "audio/*"
+                val ic = currentInputConnection
+                val info = currentInputEditorInfo
+                val accepts = ic != null && info != null &&
+                    EditorInfoCompat.getContentMimeTypes(info).any { ClipDescription.compareMimeTypes(mime, it) }
+                if (accepts) {
+                    // This app takes audio straight from keyboards: the song info, then the file.
+                    commitText(text)
+                    val content = InputContentInfoCompat(copy, ClipDescription(song.title, arrayOf(mime)), null)
+                    InputConnectionCompat.commitContent(ic!!, info!!, content, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
+                } else {
+                    // Most apps don't: open the share sheet with the file and the text instead.
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType(mime)
+                        .putExtra(Intent.EXTRA_STREAM, copy)
+                        .putExtra(Intent.EXTRA_TEXT, text)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    send.clipData = android.content.ClipData.newRawUri(song.title, copy)
+                    startActivity(Intent.createChooser(send, "Share Song").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
+
         override fun onFloatingBounds(bounds: Rect?) {
             if (bounds == floatingBounds) return
             floatingBounds = bounds
             refreshInsets()
         }
     }
+
+    /**
+     * Share Song: copies the song's audio (the Cool Integrations app gave us read access to it) into
+     * our own cache, so we can pass it on to whichever app you share it to. At most 50 MB.
+     */
+    private suspend fun copySongAudio(source: android.net.Uri, name: String?): android.net.Uri =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = java.io.File(cacheDir, "song").apply { deleteRecursively(); mkdirs() }
+            val safe = (name ?: "song").replace(Regex("[^A-Za-z0-9 ._()-]"), "_").take(80).ifBlank { "song" }
+            val file = java.io.File(dir, safe)
+            var total = 0L
+            contentResolver.openInputStream(source)!!.use { input ->
+                file.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        require(total <= 50L * 1024 * 1024) { "it's bigger than 50 MB" }
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+            androidx.core.content.FileProvider.getUriForFile(this@PastaboardIME, "$packageName.transfer", file)
+        }
 
     /** Ask the window to recompute [onComputeInsets] (touch region, app resize). */
     private fun refreshInsets() {

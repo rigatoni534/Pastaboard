@@ -167,6 +167,8 @@ data class KeyboardSettings(
     val faithfulGlass: Boolean = false,
     /** Material 3 Expressive by the book: the stock motion, type and components, none of Pastaboard's extras. */
     val faithfulExpressive: Boolean = false,
+    /** Experimental, Cool Integrations: keyboard colors follow the song an allowed app says is playing. */
+    val songColors: Boolean = false,
     /** Voice typing stays in the toolbar instead of covering the keys. */
     val voiceCompact: Boolean = false,
     /** Animations follow what you tapped: it swells into the page it opens. */
@@ -293,6 +295,7 @@ object SettingsRepository {
     private val GLASS_POPUPS = booleanPreferencesKey("glass_popups")
     private val GLASS_SHAPES = booleanPreferencesKey("glass_shapes")
     private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
+    private val SONG_COLORS = booleanPreferencesKey("song_colors")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
     private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
@@ -375,6 +378,7 @@ object SettingsRepository {
             glassPopups = p[GLASS_POPUPS] ?: d.glassPopups,
             glassShapes = p[GLASS_SHAPES] ?: d.glassShapes,
             faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
+            songColors = p[SONG_COLORS] ?: d.songColors,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
@@ -491,6 +495,7 @@ object SettingsRepository {
             p[GLASS_POPUPS] = new.glassPopups
             p[GLASS_SHAPES] = new.glassShapes
             p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
+            p[SONG_COLORS] = new.songColors
             p[VOICE_COMPACT] = new.voiceCompact
             p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile

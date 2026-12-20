@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="transfer" path="transfer/" />
+    <!-- Share Song: a copy of the song's audio, handed to the app you share it to. -->
+    <cache-path name="song" path="song/" />
 </paths>

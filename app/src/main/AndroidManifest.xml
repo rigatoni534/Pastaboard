@@ -40,6 +40,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Cool Integrations apps open this to send you to where you allow them. -->
+            <intent-filter>
+                <action android:name="com.rigatoni534.coolintegration.MANAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Restarts the app after a .board import (in its own process, so it can end the main one). -->
@@ -63,6 +68,17 @@
                 <data android:mimeType="application/zip" />
             </intent-filter>
         </activity>
+
+        <!-- Cool Integrations: other apps call this (ContentResolver.call) to tell Pastaboard what's
+             playing. Android says which app is calling; nothing is used until you allow the app. -->
+        <provider
+            android:name=".integrations.CoolIntegrationProvider"
+            android:authorities="${applicationId}.coolintegration"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.rigatoni534.coolintegration.HOST" />
+            </intent-filter>
+        </provider>
 
         <!-- Hands the data zip to the other app, read-only and only for that one request. -->
         <provider

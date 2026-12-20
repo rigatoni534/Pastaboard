@@ -96,6 +96,8 @@ interface KeyboardActions {
     fun dismissScreenshot()
     /** Runs a toolbar action added by a module. */
     fun runModuleAction(id: String)
+    /** Cool Integrations: type the playing song's info, and send its audio file too if [withAudio]. */
+    fun shareSong(withAudio: Boolean)
     /** Window-space bounds of the floating keyboard, or null when docked. */
     fun onFloatingBounds(bounds: Rect?)
 }
@@ -179,7 +181,10 @@ fun KeyboardRoot(
         }
     }
 
-    fun itemFor(id: String): ToolbarItem? = Tool.byId(id)?.asItem() ?: moduleItems.firstOrNull { it.id == id }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    com.rigatoni534.pastaboard.integrations.CoolIntegrations.version // Share Song comes and goes with Cool Integrations
+    val tools = Tool.available(context)
+    fun itemFor(id: String): ToolbarItem? = Tool.byId(id)?.takeIf { it in tools }?.asItem() ?: moduleItems.firstOrNull { it.id == id }
 
     fun runItem(item: ToolbarItem) {
         val tool = item.builtin
@@ -299,7 +304,7 @@ fun KeyboardRoot(
                 Panel.None -> null
                 Panel.Menu -> { _ ->
                     MenuPanel(
-                        all = Tool.entries.map { it.asItem() } + moduleItems,
+                        all = tools.map { it.asItem() } + moduleItems,
                         pinned = settings.toolbar,
                         omni = settings.omniTool,
                         onRun = ::runItem,
@@ -332,6 +337,12 @@ fun KeyboardRoot(
                         )
                     }
                     Tool.Theme -> { _ -> ThemePanel(settings, actions::updateSettings) }
+                    Tool.ShareSong -> { _ ->
+                        ShareSongPanel(onShare = { withAudio ->
+                            panel = Panel.None
+                            actions.shareSong(withAudio)
+                        })
+                    }
                     // The number pad on demand: only digits, a point and a minus, like a calculator's.
                     Tool.Numpad -> { _ -> Numpad(NumpadMode.SignedDecimal, enterAction, actions::onKey) }
                     else -> null // Resize and Translate keep the keys visible
