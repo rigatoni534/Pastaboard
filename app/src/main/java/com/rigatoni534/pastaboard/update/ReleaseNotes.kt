@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v27",
+        "Cool Integrations",
+        listOf(
+            "Cool Integrations: music apps can tell Pastaboard what's playing, once you allow them",
+            "Song colors: the keyboard takes on the colors of the song that's playing",
+            "Share Song: a toolbar button that shares the song, and its audio file if the app offers one",
+            "The Experimental button in More is full width, with how many experiments there are",
+        ),
+    ),
+    ReleaseNote(
         "v26",
         "Back where they belong",
         listOf(

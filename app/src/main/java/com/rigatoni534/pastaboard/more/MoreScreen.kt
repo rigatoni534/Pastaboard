@@ -202,12 +202,26 @@ fun MoreScreen(
                 }
             } }
 
-            // Experimental features: a small button at the top right, just under the card.
-            item { Box(Modifier.springIn(entrance, 1).fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.CenterEnd) {
-                FilledTonalButton(onClick = onOpenExperimental) {
+            // Experimental features: a full-width button just under the card, with how many there are.
+            item { Box(Modifier.springIn(entrance, 1).fillMaxWidth().padding(top = 6.dp)) {
+                FilledTonalButton(onClick = onOpenExperimental, modifier = Modifier.fillMaxWidth()) {
                     Icon(painterResource(R.drawable.ms_science_fill), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Experimental")
+                    Spacer(Modifier.weight(1f))
+                    // Sized to fit inside the button, so it stays the usual height.
+                    Box(
+                        Modifier.size(24.dp)
+                            .clip(MaterialShapes.Cookie9Sided.toShape())
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            com.rigatoni534.pastaboard.extras.Experiments.size.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
                 }
             } }
             if (!AppChannel.experimental) {

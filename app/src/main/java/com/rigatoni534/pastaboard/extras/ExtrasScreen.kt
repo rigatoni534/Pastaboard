@@ -258,6 +258,9 @@ internal fun MorePage(title: String, subtitle: String, onBack: () -> Unit, conte
     }
 }
 
+/** The experiments on the Experimental page. More's Experimental button shows how many. */
+val Experiments = listOf("Cool Integrations")
+
 /** More → Experimental: features still being tried out. */
 @Composable
 fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, onBack: () -> Unit) {
