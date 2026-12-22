@@ -656,7 +656,7 @@ private fun LazyListScope.touchPage(
                 else "$fixed key${if (fixed == 1) " has" else "s have"} a manual fix · tap to change",
             )
         }
-        if (open) KeyFixSheet(onDismiss = { open = false })
+        if (open) KeyFixSheet(com.rigatoni534.pastaboard.ime.LetterLayouts.byId(settings.letterLayout), onDismiss = { open = false })
     }
     item { SectionHeader("Your touch data") }
     item { TouchDataButtons() }
@@ -664,7 +664,7 @@ private fun LazyListScope.touchPage(
 
 private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     val allItems: (android.content.Context) -> List<ToolbarItem> = { context ->
-        Tool.available(context).map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
+        Tool.available(context, settings).map { it.asItem() } + ModuleStore.all().filter { it.enabled }.flatMap { m ->
             m.manifest.actions.map { ToolbarItem(moduleActionId(m.manifest.id, it.id), it.label, iconPath = it.icon) }
         }
     }
@@ -1347,6 +1347,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
             LocalKeyAppearance provides KeyAppearance(
                 settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong(),
                 keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction, symbolRow = settings.symbolRow,
+                layout = com.rigatoni534.pastaboard.ime.LetterLayouts.byId(settings.letterLayout),
             ),
         ) {
             Column {
@@ -1373,7 +1374,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
 
 /** Connected button group for picking one of a few options (Expressive). */
 @Composable
-private fun <T> ConnectedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> ConnectedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { i, option ->
             ToggleButton(

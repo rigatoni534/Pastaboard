@@ -5,6 +5,17 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v28",
+        "Glide typing",
+        listOf(
+            "Glide typing: swipe across the letters to type a word. Turn it on in More > Experimental",
+            "Ten more letter layouts, from AZERTY and QWERTZ to Dvorak and Colemak",
+            "One-handed mode: a narrower keyboard on the side your thumb is on",
+            "The Experimental page has a card for each feature, with how stable it is and how close it is to stable Pastaboard",
+            "New Year's fireworks in Extras, from December 30 to January 2",
+        ),
+    ),
+    ReleaseNote(
         "v27",
         "Cool Integrations",
         listOf(

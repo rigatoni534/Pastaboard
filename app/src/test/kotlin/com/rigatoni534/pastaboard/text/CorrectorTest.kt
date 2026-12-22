@@ -79,3 +79,14 @@ class CorrectorTest {
         assertEquals("the", auto("teh"))
     }
 }
+
+class NeighboursTest {
+    @Test
+    fun neighboursFollowTheLayout() {
+        val qwerty = Corrector.neighboursOn(com.rigatoni534.pastaboard.ime.LetterLayouts.Qwerty)
+        assertEquals(setOf('q', 'e', 'a', 's'), qwerty['w'])
+        assertEquals(setOf('f', 'h', 't', 'y', 'c', 'v', 'b'), qwerty['g'])
+        val azerty = Corrector.neighboursOn(com.rigatoni534.pastaboard.ime.LetterLayouts.byId("azerty"))
+        assertTrue('z' in azerty.getValue('a'))
+    }
+}

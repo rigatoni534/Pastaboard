@@ -65,23 +65,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.ime.LetterLayout
 import com.rigatoni534.pastaboard.ime.LocalKeyHaptics
 import com.rigatoni534.pastaboard.touch.KeyOverride
 import com.rigatoni534.pastaboard.touch.TouchEstimate
 import com.rigatoni534.pastaboard.touch.TouchModel
 import kotlin.math.roundToInt
 
-private val FixRows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
-
-/** Where each key sits on the little keyboard, in key-slot units (10 slots wide, 4 rows). */
-private val FixKeys: List<Pair<String, Rect>> = buildList {
-    FixRows.forEachIndexed { r, row ->
-        val start = when (r) { 0 -> 0f; 1 -> 0.5f; else -> 1.5f }
-        row.forEachIndexed { i, c -> add(c.toString() to Rect(start + i, r.toFloat(), start + i + 1, r + 1f)) }
-    }
-    add("," to Rect(1.5f, 3f, 2.5f, 4f))
-    add("." to Rect(7.5f, 3f, 8.5f, 4f))
-}
+/** Where each key sits on the little keyboard, in key-slot units (one per letter key across, 4 rows). */
+private fun fixKeys(layout: LetterLayout): List<Pair<String, Rect>> =
+    layout.centers.map { (c, p) -> c.toString() to Rect(p.first - 0.5f, p.second - 0.5f, p.first + 0.5f, p.second + 0.5f) }
 
 private fun TouchEstimate.with(o: KeyOverride): TouchEstimate {
     val s2 = o.scale * o.scale
@@ -93,7 +86,7 @@ private fun TouchEstimate.with(o: KeyOverride): TouchEstimate {
  * to the default, or move and resize its touch area by hand. Nothing else on the keyboard changes.
  */
 @Composable
-internal fun KeyFixSheet(onDismiss: () -> Unit) {
+internal fun KeyFixSheet(layout: LetterLayout, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selected by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf(KeyOverride()) }
@@ -127,7 +120,7 @@ internal fun KeyFixSheet(onDismiss: () -> Unit) {
                 color = colors.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            FixKeyboard(selected, draft, onSelect = { haptics?.tap(); select(it) })
+            FixKeyboard(layout, selected, draft, onSelect = { haptics?.tap(); select(it) })
             Spacer(Modifier.height(16.dp))
 
             val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
@@ -155,7 +148,9 @@ internal fun KeyFixSheet(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun FixKeyboard(selected: String?, draft: KeyOverride, onSelect: (String) -> Unit) {
+private fun FixKeyboard(layout: LetterLayout, selected: String?, draft: KeyOverride, onSelect: (String) -> Unit) {
+    val keys = remember(layout) { fixKeys(layout) }
+    val columns = layout.columns.toFloat()
     val colors = MaterialTheme.colorScheme
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val labelStyle = MaterialTheme.typography.titleMedium.copy(color = colors.onSurface)
@@ -173,11 +168,11 @@ private fun FixKeyboard(selected: String?, draft: KeyOverride, onSelect: (String
                 .fillMaxWidth()
                 .aspectRatio(10f / 4f / 0.78f)
                 .padding(8.dp)
-                .pointerInput(Unit) {
+                .pointerInput(layout) {
                     detectTapGestures { p ->
-                        val slotW = size.width / 10f
+                        val slotW = size.width / columns
                         val slotH = size.height / 4f
-                        FixKeys.minByOrNull { (_, r) ->
+                        keys.minByOrNull { (_, r) ->
                             val cx = (r.center.x * slotW - p.x) / slotW
                             val cy = (r.center.y * slotH - p.y) / slotH
                             cx * cx + cy * cy
@@ -190,17 +185,17 @@ private fun FixKeyboard(selected: String?, draft: KeyOverride, onSelect: (String
                 },
         ) {
             @Suppress("UNUSED_VARIABLE") val v = TouchModel.version // redraw as the model changes
-            val slotW = size.width / 10f
+            val slotW = size.width / columns
             val slotH = size.height / 4f
             val gap = 3.dp.toPx()
             // The space bar, for orientation.
             drawRoundRect(
                 colors.surfaceContainerHighest,
                 topLeft = Offset(2.5f * slotW + gap, 3f * slotH + gap),
-                size = Size(5f * slotW - gap * 2, slotH - gap * 2),
+                size = Size((columns - 5f) * slotW - gap * 2, slotH - gap * 2),
                 cornerRadius = CornerRadius(slotH),
             )
-            FixKeys.forEach { (key, r) ->
+            keys.forEach { (key, r) ->
                 val isSelected = key == selected
                 val fixed = key in TouchModel.overriddenKeys
                 val rect = Rect(r.left * slotW + gap, r.top * slotH + gap, r.right * slotW - gap, r.bottom * slotH - gap)
@@ -217,14 +212,14 @@ private fun FixKeyboard(selected: String?, draft: KeyOverride, onSelect: (String
                     size = Size(w, h),
                     cornerRadius = CornerRadius(if (isSelected) h / 2 else 8.dp.toPx()),
                 )
-                val layout = measurer.measure(key, if (isSelected) selectedStyle else labelStyle)
+                val label = measurer.measure(key, if (isSelected) selectedStyle else labelStyle)
                 drawText(
-                    layout,
-                    topLeft = Offset(rect.center.x - layout.size.width / 2f, rect.center.y - layout.size.height / 2f),
+                    label,
+                    topLeft = Offset(rect.center.x - label.size.width / 2f, rect.center.y - label.size.height / 2f),
                 )
             }
             // Touch areas on top, so you can see where each one really reaches.
-            FixKeys.forEach { (key, r) ->
+            keys.forEach { (key, r) ->
                 val isSelected = key == selected
                 val o = if (isSelected) draft else TouchModel.override(key)
                 val est = (if (o.locked) TouchModel.prior(key) else TouchModel.learned(key)).with(o)

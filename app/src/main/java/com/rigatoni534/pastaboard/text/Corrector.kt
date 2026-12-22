@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaboard.text
 
+import com.rigatoni534.pastaboard.ime.LetterLayout
+import com.rigatoni534.pastaboard.ime.LetterLayouts
 import com.rigatoni534.pastaboard.ime.TouchSample
 import com.rigatoni534.pastaboard.touch.TouchModel
 import kotlin.math.abs
@@ -23,6 +25,16 @@ class Corrector(
     private val userWords: UserWords,
     private val userFixes: UserCorrections,
 ) {
+    /** The letter layout in use: which keys are next to each other, so which slips are likely. */
+    var layout: LetterLayout = LetterLayouts.Qwerty
+        set(value) {
+            if (field == value) return
+            field = value
+            neighbours = neighboursOn(value)
+        }
+    @Volatile private var neighbours: Map<Char, Set<Char>> = neighboursOn(layout)
+    /** Letters on the bottom row, next to the space bar. */
+    private val nearSpace: String get() = layout.rows[2].drop(1)
 
     fun isKnown(word: String): Boolean = word in userWords || dict.lookup(word) != null
 
@@ -127,7 +139,7 @@ class Corrector(
         }
         for (i in 1 until typed.length) offer(typed.substring(0, i), typed.substring(i), 3.5f)
         for (i in 1 until typed.length - 1) {
-            if (typed[i] in NearSpace) offer(typed.substring(0, i), typed.substring(i + 1), 4f)
+            if (typed[i] in nearSpace) offer(typed.substring(0, i), typed.substring(i + 1), 4f)
         }
         return out
     }
@@ -143,8 +155,8 @@ class Corrector(
         for (i in w.indices) {
             // Deletion (you hit an extra key). A letter typed twice ("helllo") is an easy slip.
             val doubled = (i > 0 && w[i - 1] == w[i]) || (i + 1 < w.length && w[i + 1] == w[i])
-            val besideIt = (i > 0 && Neighbours[w[i - 1]]?.contains(w[i]) == true) ||
-                (i + 1 < w.length && Neighbours[w[i + 1]]?.contains(w[i]) == true)
+            val besideIt = (i > 0 && neighbours[w[i - 1]]?.contains(w[i]) == true) ||
+                (i + 1 < w.length && neighbours[w[i + 1]]?.contains(w[i]) == true)
             out(w.removeRange(i, i + 1), if (doubled) 1.8f else if (besideIt) 3f else 4f)
             // Transposition.
             if (i + 1 < w.length) {
@@ -169,7 +181,7 @@ class Corrector(
 
     private fun neighbourSubstitutions(w: String, out: (String, Float) -> Unit) {
         for (i in w.indices) {
-            Neighbours[w[i]]?.forEach { c -> out(w.substring(0, i) + c + w.substring(i + 1), 2.5f) }
+            neighbours[w[i]]?.forEach { c -> out(w.substring(0, i) + c + w.substring(i + 1), 2.5f) }
         }
     }
 
@@ -183,7 +195,7 @@ class Corrector(
                 return (gap * 0.5f + 0.5f).coerceIn(0.5f, 9f)
             }
         }
-        return if (Neighbours[typed]?.contains(intended) == true) 2.5f else 6f
+        return if (neighbours[typed]?.contains(intended) == true) 2.5f else 6f
     }
 
     companion object {
@@ -191,16 +203,11 @@ class Corrector(
         private const val FreqScale = 18f      // frequency 0..255 -> 0..14
         private const val MaxAutoCost = 7f     // about two likely slips
         private const val MinSplitFreq = 120   // only split into everyday words
-        /** Letters on the bottom row, next to the space bar. */
-        private const val NearSpace = "xcvbnm"
-
-        /** Keys next to each letter on QWERTY (row 2 is offset half a key, row 3 one and a half). */
-        private val Neighbours: Map<Char, Set<Char>> = run {
-            val rows = listOf("qwertyuiop" to 0f, "asdfghjkl" to 0.5f, "zxcvbnm" to 1.5f)
-            val pos = rows.flatMapIndexed { r, (keys, offset) -> keys.mapIndexed { i, c -> c to (i + offset to r.toFloat()) } }
-            pos.associate { (c, p) ->
-                c to pos.filter { (o, q) -> o != c && abs(q.first - p.first) <= 1.1f && abs(q.second - p.second) <= 1f }
-                    .map { it.first }.toSet()
+        /** Keys next to each letter: the ones beside it, and those it touches in the rows above and below. */
+        internal fun neighboursOn(layout: LetterLayout): Map<Char, Set<Char>> {
+            val pos = layout.centers.filterKeys { it.isLetter() }
+            return pos.mapValues { (c, p) ->
+                pos.filter { (o, q) -> o != c && abs(q.first - p.first) <= 1.1f && abs(q.second - p.second) <= 1.1f }.keys.toSet()
             }
         }
 

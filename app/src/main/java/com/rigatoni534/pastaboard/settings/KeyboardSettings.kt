@@ -169,6 +169,26 @@ data class KeyboardSettings(
     val faithfulExpressive: Boolean = false,
     /** Experimental, Cool Integrations: keyboard colors follow the song an allowed app says is playing. */
     val songColors: Boolean = false,
+    /** Experimental: swipe across the letters to type a word. */
+    val glideTyping: Boolean = false,
+    /** Experimental: draw a line behind your finger while gliding. */
+    val glideTrail: Boolean = true,
+    /** Experimental: which letter layout to use ([com.rigatoni534.pastaboard.ime.LetterLayouts] id). */
+    val letterLayout: String = "qwerty",
+    /** Experimental: one-handed mode exists, with its own toolbar button. */
+    val oneHandedMode: Boolean = false,
+    /** One-handed mode is on right now. */
+    val oneHandedOn: Boolean = false,
+    /** Which side the one-handed keyboard sits on. */
+    val oneHandedLeft: Boolean = false,
+    /** How wide the one-handed keyboard is, as a share of the screen. */
+    val oneHandedWidth: Float = 0.8f,
+    /** Extras: fireworks over the app around New Year. */
+    val fireworks: Boolean = false,
+    /** Little fireworks on the keyboard as you type. */
+    val fireworksKeyboard: Boolean = true,
+    /** How often fireworks go off (multiplier). */
+    val fireworksRate: Float = 1f,
     /** Voice typing stays in the toolbar instead of covering the keys. */
     val voiceCompact: Boolean = false,
     /** Animations follow what you tapped: it swells into the page it opens. */
@@ -210,6 +230,8 @@ val DefaultToolbar = listOf("floating", "translate", "voice", "undo", "theme")
 const val MaxToolbarItems = 6
 const val MinHeightScale = 0.7f
 const val MaxHeightScale = 1.4f
+const val MinOneHandedWidth = 0.65f
+const val MaxOneHandedWidth = 0.9f
 
 val SeedColors = listOf(
     0xFF6750A4.toInt(), // violet
@@ -296,6 +318,16 @@ object SettingsRepository {
     private val GLASS_SHAPES = booleanPreferencesKey("glass_shapes")
     private val FAITHFUL_EXPRESSIVE = booleanPreferencesKey("faithful_expressive")
     private val SONG_COLORS = booleanPreferencesKey("song_colors")
+    private val GLIDE = booleanPreferencesKey("glide_typing")
+    private val GLIDE_TRAIL = booleanPreferencesKey("glide_trail")
+    private val LAYOUT = stringPreferencesKey("letter_layout")
+    private val ONE_HANDED = booleanPreferencesKey("one_handed_mode")
+    private val ONE_HANDED_ON = booleanPreferencesKey("one_handed_on")
+    private val ONE_HANDED_LEFT = booleanPreferencesKey("one_handed_left")
+    private val ONE_HANDED_WIDTH = floatPreferencesKey("one_handed_width")
+    private val FIREWORKS = booleanPreferencesKey("fireworks")
+    private val FIREWORKS_KEYBOARD = booleanPreferencesKey("fireworks_keyboard")
+    private val FIREWORKS_RATE = floatPreferencesKey("fireworks_rate")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
     private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
@@ -379,6 +411,16 @@ object SettingsRepository {
             glassShapes = p[GLASS_SHAPES] ?: d.glassShapes,
             faithfulExpressive = p[FAITHFUL_EXPRESSIVE] ?: d.faithfulExpressive,
             songColors = p[SONG_COLORS] ?: d.songColors,
+            glideTyping = p[GLIDE] ?: d.glideTyping,
+            glideTrail = p[GLIDE_TRAIL] ?: d.glideTrail,
+            letterLayout = p[LAYOUT] ?: d.letterLayout,
+            oneHandedMode = p[ONE_HANDED] ?: d.oneHandedMode,
+            oneHandedOn = p[ONE_HANDED_ON] ?: d.oneHandedOn,
+            oneHandedLeft = p[ONE_HANDED_LEFT] ?: d.oneHandedLeft,
+            oneHandedWidth = (p[ONE_HANDED_WIDTH] ?: d.oneHandedWidth).coerceIn(MinOneHandedWidth, MaxOneHandedWidth),
+            fireworks = p[FIREWORKS] ?: d.fireworks,
+            fireworksKeyboard = p[FIREWORKS_KEYBOARD] ?: d.fireworksKeyboard,
+            fireworksRate = p[FIREWORKS_RATE] ?: d.fireworksRate,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
@@ -496,6 +538,16 @@ object SettingsRepository {
             p[GLASS_SHAPES] = new.glassShapes
             p[FAITHFUL_EXPRESSIVE] = new.faithfulExpressive
             p[SONG_COLORS] = new.songColors
+            p[GLIDE] = new.glideTyping
+            p[GLIDE_TRAIL] = new.glideTrail
+            p[LAYOUT] = new.letterLayout
+            p[ONE_HANDED] = new.oneHandedMode
+            p[ONE_HANDED_ON] = new.oneHandedOn
+            p[ONE_HANDED_LEFT] = new.oneHandedLeft
+            p[ONE_HANDED_WIDTH] = new.oneHandedWidth
+            p[FIREWORKS] = new.fireworks
+            p[FIREWORKS_KEYBOARD] = new.fireworksKeyboard
+            p[FIREWORKS_RATE] = new.fireworksRate
             p[VOICE_COMPACT] = new.voiceCompact
             p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile

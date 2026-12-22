@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v27**, based on stable 1.0.1.
+**Current version: Experimental v28**, based on stable 1.0.1.
 **Download:** [the website](https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.apk), or the
 [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
@@ -20,6 +20,17 @@ replacing it.
 ## New in Experimental
 
 Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pastaboard)), plus:
+
+### Being tried out (More → Experimental)
+
+Each one has a card with how stable it is and how close it is to stable Pastaboard. All are off until you turn them on.
+
+- **Glide typing.** Swipe across the letters of a word without lifting your finger. Tap a suggestion to swap the
+  word, or press backspace to take it back. English only.
+- **More layouts.** AZERTY, QWERTZ, Spanish, Swedish and Finnish, Danish, Dvorak, Colemak, Colemak Mod-DH, Workman
+  and ABC.
+- **One-handed mode.** A narrower keyboard on the left or right, with its own toolbar button.
+- **Cool Integrations.** Apps you allow can tell the keyboard what's playing, for song colors and Share Song.
 
 ### Backups, emoji and the toolbar
 
@@ -46,6 +57,8 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
   your phone's tilt, piles up along the bottom, slides when you tilt, falls off when you turn the phone over, and
   flies everywhere when you shake it. The flakes are Material shapes that spin, stretch with speed and squish
   like jelly, and the pile's surface ripples where they land.
+- **New Year's fireworks** (More → Extras), from December 30 to January 2: rockets burst into Material shapes over the
+  app, and your keys spark as you type.
 
 ### Backgrounds
 
@@ -179,21 +192,22 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 
 - **Not guaranteed to work.** New features in this branch get less testing than stable releases, and some
   haven't been tried on a real phone yet.
-- **v4 to v27 are signed with a temporary key.** Each updates over the one before, but none **can update over
+- **v4 to v28 are signed with a temporary key.** Each updates over the one before, but none **can update over
   v3 or earlier Experimental builds**. Uninstall the old Experimental first (stable Pastaboard isn't affected). The
   next build signed with the usual key won't update over these either.
-- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v27.** Stable 1.0.1 only
+- **Copying data back from Experimental to stable Pastaboard doesn't work with v4 to v28.** Stable 1.0.1 only
   accepts data from an app signed with its own key. Copying from stable *into* Experimental works.
 - **Noto Color Emoji makes the app about 10 MB bigger.** Noto is only used in the picker; the emoji you send
   look however the app you send them to shows them.
 - **Picking a ready-made background replaces your background photo.** Pick your photo again to get it back.
 - Autopunctuation rules are still simple. They can miss a question or add a comma you didn't want.
 - Settings and data added here may change shape between versions.
+- **Glide typing is new.** It picks words one at a time, without looking at the words before, so similar words get mixed up.
+- **Other layouts still use the English dictionary**, so autocorrect may change words in other languages.
 
 **Same as stable:**
 - **English only.** The dictionary, autocorrect, autopunctuation and letter model are English.
   Translation covers English and one language you download.
-- **QWERTY only.** There are no other layouts and no glide (swipe) typing.
 - **ARM phones only.** The APK includes `arm64-v8a` and `armeabi-v7a`, not x86.
 - **Android 8.0 (API 26) or newer.**
 - Autopunctuation is still experimental, and its rules are simple. It can miss questions or add a

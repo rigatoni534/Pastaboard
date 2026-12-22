@@ -124,6 +124,21 @@ fun ExtrasScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> Ke
                     }
                 }
             } }
+            item { Box(Modifier.springIn(entrance, 10)) { SectionHeader("New Year") } }
+            val newYear = newYearSeason()
+            item { Box(Modifier.springIn(entrance, 10)) {
+                SnowToggle(GroupPosition.First, newYear, R.drawable.ms_celebration, "Fireworks",
+                    if (newYear) "Rockets climb over the app and burst into Material shapes in your theme's colors"
+                    else "Only available from December 30 to January 2", settings.fireworks && newYear) { v -> onChange { it.copy(fireworks = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 10)) {
+                SnowToggle(GroupPosition.Middle, newYear && settings.fireworks, R.drawable.ms_keyboard, "Sparks as you type",
+                    "Every key you press goes off like a tiny firework", settings.fireworksKeyboard) { v -> onChange { it.copy(fireworksKeyboard = v) } }
+            } }
+            item { Box(Modifier.springIn(entrance, 10)) {
+                SnowSlider(GroupPosition.Last, newYear && settings.fireworks, R.drawable.ms_timer, "How many", settings.fireworksRate, 0.3f..3f,
+                    { when { it < 0.7f -> "A few"; it < 1.5f -> "Normal"; it < 2.3f -> "Lots"; else -> "Grand finale" } }) { v -> onChange { it.copy(fireworksRate = v) } }
+            } }
             item { Box(Modifier.springIn(entrance, 10)) {
                 Text(
                     "More extras show up here over time.",
@@ -258,27 +273,9 @@ internal fun MorePage(title: String, subtitle: String, onBack: () -> Unit, conte
     }
 }
 
-/** The experiments on the Experimental page. More's Experimental button shows how many. */
-val Experiments = listOf("Cool Integrations")
-
-/** More → Experimental: features still being tried out. */
-@Composable
-fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit, onBack: () -> Unit) {
-    MorePage("Experimental", "Features that might change or break", onBack) { entrance ->
-        item { Box(Modifier.springIn(entrance, 0)) { SectionHeader("Cool Integrations") } }
-        item { Box(Modifier.springIn(entrance, 1)) {
-            SnowToggle(GroupPosition.Single, true, R.drawable.ms_music_note, "Song colors",
-                "While an app you allow below is playing a song, the keyboard takes on the song's colors",
-                settings.songColors) { v -> onChange { it.copy(songColors = v) } }
-        } }
-        item { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Apps") } }
-        item { Box(Modifier.springIn(entrance, 2)) { CoolIntegrationApps() } }
-    }
-}
-
 /** Apps that said hello through Cool Integrations: allow them, and choose whether they get Share Song. */
 @Composable
-private fun CoolIntegrationApps() {
+internal fun CoolIntegrationApps() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val ci = com.rigatoni534.pastaboard.integrations.CoolIntegrations
     val version = ci.version

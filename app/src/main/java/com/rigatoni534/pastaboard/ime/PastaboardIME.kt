@@ -90,6 +90,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     private var floatingBounds: Rect? = null
     /** Password / incognito field: no letter model, no learning. */
     private var sensitive by mutableStateOf(false)
+    /** Gliding types dictionary words, so it's off wherever autocorrect is, and in private fields. */
+    private var glideAllowed by mutableStateOf(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -202,6 +204,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 style = style,
                                 screenshot = screenshots.fresh?.takeIf { settings.screenshotChip },
                                 showHitboxes = settings.alwaysShowHitboxes || (trainerField && TrainerSession.showHitboxes),
+                                onGlide = ::handleGlide.takeIf { settings.glideTyping && glideAllowed },
                                 actions = actions,
                             )
                         }
@@ -259,6 +262,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         assist.questionOnEnter = enterAction != EditorInfo.IME_ACTION_SEARCH && enterAction != EditorInfo.IME_ACTION_GO
         assist.correctionAllowed = allowsCorrection(info) && !trainerField
         assist.learningAllowed = !sensitive
+        glideAllowed = assist.correctionAllowed && !sensitive
         assist.reset()
         assist.refresh()
         learner.clear()
@@ -591,6 +595,12 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         val end = it.last()
         val start = it.previous()
         return if (start == BreakIterator.DONE) 1 else end - start
+    }
+
+    private fun handleGlide(path: com.rigatoni534.pastaboard.text.GlidePath, caps: GlideCaps) {
+        val word = assist.onGlide(path, caps) ?: return
+        learner.onSpecial("space")
+        stats.onWordGlided(word.count { it.isLetter() })
     }
 
     private fun handleKey(key: Key) {

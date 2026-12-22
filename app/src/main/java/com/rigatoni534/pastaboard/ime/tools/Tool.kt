@@ -17,6 +17,8 @@ enum class Tool(
     Translate("translate", "Translate", R.drawable.ms_translate, R.drawable.ms_translate_fill, isPanel = true),
     Floating("floating", "Floating", R.drawable.ms_picture_in_picture_alt, R.drawable.ms_picture_in_picture_alt_fill, isPanel = false),
     Resize("resize", "Resize", R.drawable.ms_height, R.drawable.ms_height_fill, isPanel = true),
+    /** Experimental: shrinks the keyboard toward one side. */
+    OneHanded("one_handed", "One-handed", R.drawable.ms_swap_horiz, R.drawable.ms_swap_horiz_fill, isPanel = false),
     Numpad("numpad", "Number pad", R.drawable.ms_dialpad, R.drawable.ms_dialpad_fill, isPanel = true),
     Theme("theme", "Themes", R.drawable.ms_palette, R.drawable.ms_palette_fill, isPanel = true),
     /** Cool Integrations (Experimental): share the song an allowed app says is playing. */
@@ -26,10 +28,10 @@ enum class Tool(
     companion object {
         fun byId(id: String): Tool? = entries.firstOrNull { it.id == id }
 
-        /** The tools you can use right now: Share Song only once an allowed app has it turned on. */
-        fun available(context: android.content.Context): List<Tool> {
+        /** The tools you can use right now: Share Song once an allowed app has it on, One-handed once it's on in Experimental. */
+        fun available(context: android.content.Context, settings: com.rigatoni534.pastaboard.settings.KeyboardSettings): List<Tool> {
             val shareSong = com.rigatoni534.pastaboard.integrations.CoolIntegrations.shareSongEnabled(context)
-            return entries.filter { it != ShareSong || shareSong }
+            return entries.filter { (it != ShareSong || shareSong) && (it != OneHanded || settings.oneHandedMode) }
         }
     }
 }

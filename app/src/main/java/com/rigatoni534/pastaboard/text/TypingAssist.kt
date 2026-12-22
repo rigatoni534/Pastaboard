@@ -7,6 +7,8 @@ import android.view.inputmethod.InputConnection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rigatoni534.pastaboard.ime.GlideCaps
+import com.rigatoni534.pastaboard.ime.LetterLayouts
 import com.rigatoni534.pastaboard.ime.TouchSample
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +27,11 @@ class TypingAssist(
     private val connection: () -> InputConnection?,
 ) {
     var settings = KeyboardSettings()
+        set(value) {
+            field = value
+            corrector?.layout = LetterLayouts.byId(value.letterLayout)
+            prepareGlide()
+        }
     /** Off in password, email, URL and "no suggestions" fields. */
     var correctionAllowed = true
     /** Off in password / incognito fields: nothing is remembered there. */
@@ -108,11 +115,75 @@ class TypingAssist(
     private var autoSpace = false
     private var job: Job? = null
 
+    private var dictionary: Dictionary? = null
+    /** Built the first time glide typing is on: it takes a moment and some memory. */
+    private var glide: GlideDecoder? = null
+    private var preparingGlide = false
+
     val learnedWordCount: Int get() = userWords.size
 
     init {
-        scope.launch { corrector = Corrector(Dictionary.load(context), userWords, userFixes) }
+        scope.launch {
+            val dict = Dictionary.load(context)
+            dictionary = dict
+            corrector = Corrector(dict, userWords, userFixes).also { it.layout = LetterLayouts.byId(settings.letterLayout) }
+            prepareGlide()
+        }
     }
+
+    // ---- Glide typing --------------------------------------------------------------------------
+
+    /** The word a glide just typed, while it's still right before the cursor. */
+    private class Glided(
+        /** Everything it added: a space first if one was needed, the word, and a space after. */
+        val text: String,
+        /** The space put before the word, if any. */
+        val lead: String,
+        /** What to offer instead: other words, with this one in the middle. */
+        val choices: Suggestions,
+    )
+    private var glided: Glided? = null
+
+    private fun prepareGlide() {
+        val dict = dictionary ?: return
+        if (!settings.glideTyping || glide != null || preparingGlide) return
+        preparingGlide = true
+        scope.launch {
+            glide = withContext(Dispatchers.Default) { GlideDecoder(dict) }
+            preparingGlide = false
+        }
+    }
+
+    /** Types the word that fits [path] best. Returns it, or null if nothing fits. */
+    fun onGlide(path: GlidePath, caps: GlideCaps): String? {
+        val decoder = glide ?: return null
+        val ic = connection() ?: return null
+        val words = decoder.decode(path, extra = userWords.all(), allowed = { !userFixes.isBlocked(it) }).map { w ->
+            when (caps) {
+                GlideCaps.None -> w
+                GlideCaps.First -> w.replaceFirstChar { it.uppercase() }
+                GlideCaps.All -> w.uppercase()
+            }
+        }
+        val word = words.firstOrNull() ?: return null
+        // Finish a word that was being tapped out, and keep a space between words.
+        val before = if (ic.getSelectedText(0).isNullOrEmpty()) ic.getTextBeforeCursor(1, 0)?.lastOrNull() else null
+        val lead = if (before != null && (before.isLetterOrDigit() || before in ".,!?;:)\"”%")) " " else ""
+        val text = "$lead$word "
+        ic.commitText(text, 1)
+        finish()
+        lastCorrection = null
+        lastAuto = null
+        lastSpaceAt = 0L
+        autoSpace = true
+        glided = Glided(text, lead, Suggestions(listOf(words.getOrElse(1) { "" }, word, words.getOrElse(2) { "" }), autocorrect = null))
+        suggestions = glided?.choices?.takeIf { settings.suggestions }
+        return word
+    }
+
+    /** The last glide, if its word is still untouched right before the cursor. */
+    private fun currentGlided(ic: InputConnection): Glided? =
+        glided?.takeIf { ic.getTextBeforeCursor(it.text.length, 0)?.toString() == it.text }
 
     fun clearLearnedWords() {
         userWords.clear()
@@ -135,6 +206,7 @@ class TypingAssist(
 
     fun reset() {
         autoSpace = false
+        glided = null
         settleRecent()
         lastLength = -1
         lastCursor = -1
@@ -156,8 +228,11 @@ class TypingAssist(
             // The cursor moved or text changed some other way: we no longer know the taps.
             if (word.isEmpty()) taps.clear() else while (taps.size > word.length) taps.removeAt(taps.lastIndex)
         }
+        glided = currentGlided(ic)
         if (word.isEmpty() || !settings.suggestions || !correctionAllowed) {
-            suggestions = null
+            job?.cancel()
+            // Right after a glide, offer the other words it could have been.
+            suggestions = glided?.choices?.takeIf { settings.suggestions }
             suggestionsFor = ""
             return
         }
@@ -180,6 +255,16 @@ class TypingAssist(
         val before = ic.getTextBeforeCursor(400, 0)?.toString() ?: ""
         val word = before.takeLastWhile { it.isLetter() || it == '\'' }
         val now = SystemClock.uptimeMillis()
+
+        // A glide already put a space after its word: one you type yourself is that same space.
+        val afterGlide = currentGlided(ic) != null
+        glided = null
+        if (afterGlide && separator == " " && autoSpace) {
+            autoSpace = false
+            lastSpaceAt = now
+            suggestions = null
+            return true
+        }
 
         // Double space -> ". " (or "? " for questions with autopunctuation).
         if (separator == " " && word.isEmpty() && settings.doubleSpacePeriod && correctionAllowed &&
@@ -298,6 +383,17 @@ class TypingAssist(
     /** Backspace right after an autocorrection puts your word back (and remembers it). */
     fun onBackspace(): Boolean {
         autoSpace = false
+        if (glided != null) {
+            // Right after a glide, backspace takes the whole word back.
+            val ic = connection()
+            val g = ic?.let(::currentGlided)
+            glided = null
+            suggestions = null
+            if (ic != null && g != null && ic.getSelectedText(0).isNullOrEmpty()) {
+                ic.deleteSurroundingText(g.text.length, 0)
+                return true
+            }
+        }
         val auto = lastAuto
         if (auto != null && lastCorrection == null) {
             // Deleting the mark autopunctuation just added: try something else next time.
@@ -333,6 +429,18 @@ class TypingAssist(
     fun pick(word: String) {
         if (word.isEmpty()) return
         val ic = connection() ?: return
+        currentGlided(ic)?.let { g ->
+            // Swap the glided word for the one you picked.
+            val text = "${g.lead}$word "
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(g.text.length, 0)
+            ic.commitText(text, 1)
+            ic.endBatchEdit()
+            finish()
+            glided = null
+            autoSpace = true
+            return
+        }
         val typed = currentWord(ic)
         ic.beginBatchEdit()
         ic.deleteSurroundingText(typed.length, 0)

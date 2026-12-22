@@ -469,6 +469,9 @@ class MainActivity : ComponentActivity() {
                 stick = settings.snowStick,
             )
         }
+        if (settings.fireworks && com.rigatoni534.pastaboard.extras.newYearSeason()) {
+            com.rigatoni534.pastaboard.extras.FireworksOverlay(rate = settings.fireworksRate)
+        }
         com.rigatoni534.pastaboard.ui.SmartBurstOverlay()
         UpdatePopup()
         }

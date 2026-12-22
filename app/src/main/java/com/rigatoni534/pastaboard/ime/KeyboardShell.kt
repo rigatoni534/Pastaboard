@@ -139,6 +139,8 @@ fun KeyboardRoot(
     screenshot: FreshScreenshot?,
     /** Draw each key's learned hitbox (setting, or the touch trainer asking for it). */
     showHitboxes: Boolean,
+    /** Glide typing, or null when it's off or doesn't fit this text field. */
+    onGlide: ((com.rigatoni534.pastaboard.text.GlidePath, GlideCaps) -> Unit)?,
     actions: KeyboardActions,
 ) {
     val previewState = remember { KeyPreviewState() }
@@ -157,6 +159,11 @@ fun KeyboardRoot(
             Tool.Floating -> {
                 panel = Panel.None
                 actions.updateSettings { it.copy(floating = !it.floating) }
+            }
+            Tool.OneHanded -> {
+                panel = Panel.None
+                // Floating and one-handed don't mix: picking one-handed docks the keyboard first.
+                actions.updateSettings { it.copy(oneHandedOn = it.floating || !it.oneHandedOn, floating = false) }
             }
             else -> panel = if (panel == Panel.Open(tool)) Panel.None else Panel.Open(tool)
         }
@@ -184,7 +191,7 @@ fun KeyboardRoot(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     com.rigatoni534.pastaboard.integrations.CoolIntegrations.version // Share Song comes and goes with Cool Integrations
-    val tools = Tool.available(context)
+    val tools = Tool.available(context, settings)
     fun itemFor(id: String): ToolbarItem? = Tool.byId(id)?.takeIf { it in tools }?.asItem() ?: moduleItems.firstOrNull { it.id == id }
 
     fun runItem(item: ToolbarItem) {
@@ -293,7 +300,8 @@ fun KeyboardRoot(
                         menuOpen = panel == Panel.Menu,
                         isActive = { item ->
                             val t = item.builtin
-                            t != null && (panel == Panel.Open(t) || (t == Tool.Floating && settings.floating))
+                            t != null && (panel == Panel.Open(t) || (t == Tool.Floating && settings.floating) ||
+                                (t == Tool.OneHanded && settings.oneHandedOn && !settings.floating))
                         },
                         onMenu = { panel = if (panel == Panel.Menu) Panel.None else Panel.Menu },
                         onTool = ::runItem,
@@ -349,6 +357,8 @@ fun KeyboardRoot(
                     else -> null // Resize and Translate keep the keys visible
                 }
             },
+            // The translate box takes letters one at a time.
+            onGlide = onGlide?.takeIf { !translating },
             onKey = { k ->
                 if (translating && settings.translateEnabled) {
                     // Typing goes into the translation box.
@@ -387,6 +397,8 @@ fun KeyboardRoot(
             longPressMs = settings.longPressMs.toLong(),
             keyGap = settings.keyGap,
             keyHeightFraction = settings.keyHeightFraction,
+            layout = LetterLayouts.byId(settings.letterLayout),
+            glideTrail = settings.glideTrail,
         ),
     ) {
         if (settings.floating) {
@@ -397,7 +409,13 @@ fun KeyboardRoot(
                 Column(Modifier.fillMaxWidth()) {
                     Spacer(Modifier.height(PreviewHeadroom))
                     Box {
-                        keyboard(false)
+                        // One-handed is for phones held upright; sideways there's no thumb to help.
+                        val upright = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp >= it.screenWidthDp }
+                        if (settings.oneHandedMode && settings.oneHandedOn && upright) {
+                            OneHandedKeyboard(settings, actions) { keyboard(false) }
+                        } else {
+                            keyboard(false)
+                        }
                         // Extras: it snows on the keyboard too (in season).
                         if (settings.snowfall && settings.snowKeyboard && com.rigatoni534.pastaboard.extras.snowSeason()) {
                             com.rigatoni534.pastaboard.extras.SnowfallOverlay(
@@ -411,9 +429,47 @@ fun KeyboardRoot(
                                 saveKey = "keyboard",
                             )
                         }
+                        // Extras: little fireworks where you type, around New Year.
+                        if (settings.fireworks && settings.fireworksKeyboard && com.rigatoni534.pastaboard.extras.newYearSeason()) {
+                            com.rigatoni534.pastaboard.extras.FireworksOverlay(
+                                modifier = Modifier.matchParentSize(),
+                                rate = 0f,
+                                onKeys = true,
+                            )
+                        }
                     }
                 }
                 KeyPreviewBubble(previewState)
+            }
+        }
+    }
+}
+
+/** One-handed mode: the keyboard against one side, and buttons to switch sides or go back in the space left. */
+@Composable
+private fun OneHandedKeyboard(settings: KeyboardSettings, actions: KeyboardActions, content: @Composable () -> Unit) {
+    val left = settings.oneHandedLeft
+    val width = settings.oneHandedWidth
+    val background = LocalStyleSheet.current.color("keyboard.background") ?: MaterialTheme.colorScheme.surfaceContainer
+    Box(Modifier.fillMaxWidth().background(background)) {
+        Box(Modifier.fillMaxWidth(width).align(if (left) Alignment.CenterStart else Alignment.CenterEnd)) { content() }
+        Box(Modifier.matchParentSize()) {
+            Column(
+                Modifier
+                    .fillMaxWidth(1f - width)
+                    .align(if (left) Alignment.CenterEnd else Alignment.CenterStart),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                IconButton(onClick = { actions.updateSettings { it.copy(oneHandedOn = false) } }) {
+                    Icon(painterResource(R.drawable.ms_keyboard), "Full-width keyboard")
+                }
+                IconButton(onClick = { actions.updateSettings { it.copy(oneHandedLeft = !it.oneHandedLeft) } }) {
+                    Icon(
+                        painterResource(if (left) R.drawable.ms_chevron_right else R.drawable.ms_chevron_left),
+                        if (left) "Move to the right" else "Move to the left",
+                    )
+                }
             }
         }
     }

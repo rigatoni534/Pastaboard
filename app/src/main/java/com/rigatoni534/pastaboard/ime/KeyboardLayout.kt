@@ -65,6 +65,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.rigatoni534.pastaboard.touch.TouchModel
+import com.rigatoni534.pastaboard.text.GlidePath
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -146,6 +147,10 @@ data class KeyAppearance(
     val symbolRow: Boolean = true,
     /** Liquid glass keys over a colorful layer. */
     val liquidGlass: Boolean = false,
+    /** Which letters go where (Experimental: More layouts). */
+    val layout: LetterLayout = LetterLayouts.Qwerty,
+    /** Draw a line behind your finger while gliding. */
+    val glideTrail: Boolean = true,
 )
 
 internal val LocalKeyAppearance = staticCompositionLocalOf { KeyAppearance() }
@@ -166,6 +171,8 @@ private val UltraKeyMorph by lazy {
 
 private enum class Page { Letters, Symbols, MoreSymbols, Emoji }
 private enum class ShiftState { Off, Once, Locked }
+/** How a glided word should be capitalized. */
+enum class GlideCaps { None, First, All }
 enum class KeyStyle { Normal, Secondary, Accent, Ghost }
 
 private data class CharKey(val char: String, val hint: String? = null)
@@ -173,10 +180,11 @@ private data class CharKey(val char: String, val hint: String? = null)
 private fun keys(chars: String, hints: String? = null) =
     chars.mapIndexed { i, c -> CharKey(c.toString(), hints?.getOrNull(i)?.toString()) }
 
-private val letterRows = listOf(
-    keys("qwertyuiop", "1234567890"),
-    keys("asdfghjkl", "@#\$_&-+()"),
-    keys("zxcvbnm", "*\"':;!?"),
+/** Numbers and symbols sit in the same places on every letter layout. */
+private fun letterRows(layout: LetterLayout) = listOf(
+    keys(layout.rows[0], "1234567890"),
+    keys(layout.rows[1], "@#\$_&-+()"),
+    keys(layout.rows[2], "*\"':;!?"),
 )
 private val symbolRows = listOf(keys("1234567890"), keys("@#\$_&-+()/"), keys("*\"':;!?"))
 private val numberRowKeys = keys("1234567890")
@@ -300,6 +308,8 @@ internal fun KeyboardLayout(
     panelKey: Any? = null,
     /** A panel (clipboard, voice, ...) shown instead of the keys; gets the width of a 1.5-key button. */
     panel: (@Composable (sideKeyWidth: Dp) -> Unit)? = null,
+    /** Glide typing: a finger swiped across the letters. Null turns gliding off. */
+    onGlide: ((path: GlidePath, caps: GlideCaps) -> Unit)? = null,
     onKey: (Key) -> Unit,
 ) {
     var page by remember { mutableStateOf(Page.Letters) }
@@ -358,6 +368,15 @@ internal fun KeyboardLayout(
         onKey(Key.Char(text))
         if (shift == ShiftState.Once) shift = ShiftState.Off
         autoShifted = false
+    }
+
+    // Gliding is for words in the text field: not for emoji search, and not on the symbol pages.
+    val glide: ((GlidePath) -> Unit)? = onGlide?.takeIf { page == Page.Letters && emojiQuery == null }?.let { send ->
+        { path ->
+            send(path, when (shift) { ShiftState.Off -> GlideCaps.None; ShiftState.Once -> GlideCaps.First; ShiftState.Locked -> GlideCaps.All })
+            if (shift == ShiftState.Once) shift = ShiftState.Off
+            autoShifted = false
+        }
     }
 
     val emojiState = if (page == Page.Emoji && panel == null && numpad == null) rememberEmojiPanelState() else null
@@ -456,26 +475,35 @@ internal fun KeyboardLayout(
                         return@AnimatedContent
                     }
 
+                    val layout = LocalKeyAppearance.current.layout
+                    val letters = page == Page.Letters
                     val rows = when (page) {
                         Page.Symbols -> symbolRows
                         Page.MoreSymbols -> moreSymbolRows
-                        else -> letterRows
+                        else -> remember(layout) { letterRows(layout) }
                     }
+                    // Some letter layouts are wider than ten keys; rows that are shorter are centered.
+                    val columns = if (letters) layout.columns else SlotsPerRow
+                    @Suppress("NAME_SHADOWING") val slot = (maxWidth + gap) / columns
+                    @Suppress("NAME_SHADOWING") fun span(slots: Float): Dp = slot * slots - gap
+                    fun inset(keys: List<CharKey>): Dp = slot * ((columns - keys.size) / 2f)
                     val caps = page == Page.Letters && shift != ShiftState.Off
                     val registry = remember { KeyRegistry() }
                     val touch = rememberKeyTouchModifier(
                         registry = registry,
                         wordSoFar = { if (useLetterModel && page == Page.Letters) wordSoFar() else null },
                         observer = observer,
+                        onGlide = glide,
                     )
 
                     CompositionLocalProvider(LocalKeyRegistry provides registry) {
                     Column(
-                        modifier = Modifier.height(KeyAreaHeight).then(touch).then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier),
+                        modifier = Modifier.height(KeyAreaHeight).then(touch).then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier)
+                            .then(if (glide != null && LocalKeyAppearance.current.glideTrail) Modifier.glideTrail(registry) else Modifier),
                         verticalArrangement = Arrangement.spacedBy(RowGap),
                     ) {
                         if (page == Page.Letters && LocalKeyAppearance.current.numberRow) {
-                            KeyRow(Modifier.weight(1f), fill = true) {
+                            KeyRow(Modifier.weight(1f).padding(start = inset(numberRowKeys)), fill = true) {
                                 numberRowKeys.forEach { k -> CharacterKey(k, false, span(1f), ::type) }
                             }
                         }
@@ -484,21 +512,21 @@ internal fun KeyboardLayout(
                                 (if (page == Page.Symbols) extraSymbolKeys else extraMoreSymbolKeys).forEach { k -> CharacterKey(k, false, span(1f), ::type) }
                             }
                         }
-                        // Rows 1 and 2: character keys (row 2 of the letter page is inset by half a key).
+                        // Rows 1 and 2: character keys (on QWERTY that insets row 2 by half a key).
                         for (i in 0..1) {
-                            val inset = if (page == Page.Letters && i == 1) slot / 2 else 0.dp
-                            KeyRow(Modifier.weight(1f).padding(start = inset), fill = true) {
+                            KeyRow(Modifier.weight(1f).padding(start = inset(rows[i])), fill = true) {
                                 rows[i].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
                             }
                         }
 
-                        // Row 3: modifier key, characters, backspace.
+                        // Row 3: modifier key, characters, backspace. The outer two share what the letters leave.
+                        val outer = span((columns - rows[2].size) / 2f)
                         KeyRow(Modifier.weight(1f), fill = true) {
                             when (page) {
                                 Page.Letters -> {
                                     val locked = shift == ShiftState.Locked
                                     IconKey(
-                                        width = span(1.5f),
+                                        width = outer,
                                         icon = if (locked) R.drawable.ms_shift_lock else R.drawable.ms_shift,
                                         iconFilled = if (locked) R.drawable.ms_shift_lock_fill else R.drawable.ms_shift_fill,
                                         description = "Shift",
@@ -508,12 +536,12 @@ internal fun KeyboardLayout(
                                         onTap = ::onShift,
                                     )
                                 }
-                                Page.Symbols -> LabelKey("=\\<", span(1.5f), id = "mode") { page = Page.MoreSymbols }
-                                else -> LabelKey("?123", span(1.5f), id = "mode") { page = Page.Symbols }
+                                Page.Symbols -> LabelKey("=\\<", outer, id = "mode") { page = Page.MoreSymbols }
+                                else -> LabelKey("?123", outer, id = "mode") { page = Page.Symbols }
                             }
                             rows[2].forEach { k -> CharacterKey(k, caps, span(1f), ::type) }
                             IconKey(
-                                width = span(1.5f),
+                                width = outer,
                                 icon = R.drawable.ms_backspace,
                                 iconFilled = R.drawable.ms_backspace_fill,
                                 description = "Backspace",
@@ -530,7 +558,11 @@ internal fun KeyboardLayout(
                             } else {
                                 LabelKey("ABC", span(1.5f), pill = true, id = "page") { page = Page.Letters }
                             }
-                            CharacterKey(CharKey(","), false, span(1f), ::type, KeyStyle.Secondary)
+                            // Dvorak has letters either side of the space bar; elsewhere it's , and .
+                            val left = if (letters) layout.left else ','
+                            val right = if (letters) layout.right else '.'
+                            fun sideStyle(c: Char) = if (c.isLetter()) KeyStyle.Normal else KeyStyle.Secondary
+                            CharacterKey(CharKey(left.toString()), caps && left.isLetter(), span(1f), ::type, sideStyle(left))
                             if (allowEmoji) {
                                 IconKey(
                                     width = span(1f),
@@ -540,11 +572,11 @@ internal fun KeyboardLayout(
                                     style = KeyStyle.Ghost,
                                     id = "emoji",
                                 ) { page = Page.Emoji }
-                                SpaceKey(span(4f), id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
+                                SpaceKey(span(columns - 6f), id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
                             } else {
-                                SpaceKey(span(5f) + KeyGap, id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
+                                SpaceKey(span(columns - 5f), id = "space", onSwipe = { onKey(Key.MoveCursor(it, select = shift == ShiftState.Locked)) }) { onKey(Key.Space) }
                             }
-                            CharacterKey(CharKey("."), false, span(1f), ::type, KeyStyle.Secondary)
+                            CharacterKey(CharKey(right.toString()), caps && right.isLetter(), span(1f), ::type, sideStyle(right))
                             val (enterIcon, enterIconFilled) = enterIcons(enterAction)
                             IconKey(
                                 width = span(1.5f),
@@ -999,6 +1031,27 @@ private fun Modifier.hitboxOverlay(registry: KeyRegistry): Modifier = composed {
                 drawCircle(color, radius = 2.5.dp.toPx(), center = center)
             }
         }
+}
+
+/** Glide typing: a line behind the finger that thins out toward its tail. */
+private fun Modifier.glideTrail(registry: KeyRegistry): Modifier = composed {
+    val color = LocalStyleSheet.current.color("glide.trail") ?: MaterialTheme.colorScheme.primary
+    drawWithContent {
+        drawContent()
+        val trail = registry.trail
+        if (trail.size < 2) return@drawWithContent
+        val widest = 9.dp.toPx()
+        for (i in 1 until trail.size) {
+            val t = i / (trail.size - 1f)
+            drawLine(
+                color.copy(alpha = 0.15f + 0.6f * t),
+                trail[i - 1],
+                trail[i],
+                strokeWidth = widest * (0.3f + 0.7f * t),
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
+        }
+    }
 }
 
 /** null = still held after [ms]; true = released; false = cancelled (slid off / interrupted). */

@@ -65,6 +65,18 @@ class TypingStats(context: Context) : TouchObserver {
         maybeFlush()
     }
 
+    /** Glide typing: a whole word of [letterCount] letters at once. */
+    fun onWordGlided(letterCount: Int) {
+        if (!enabled) return
+        tick()
+        // A word being tapped out just before the glide is finished by it.
+        if (inWord) words++
+        inWord = false
+        words++
+        letters += letterCount
+        maybeFlush()
+    }
+
     private fun tick() {
         val now = SystemClock.elapsedRealtime()
         if (lastKeyAt != 0L && now - lastKeyAt < IdleMs) millis += now - lastKeyAt

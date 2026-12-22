@@ -39,6 +39,11 @@ class Dictionary private constructor(
 
     fun isOffensive(word: String): Boolean = byLower[word.lowercase()]?.let { offensive[it] } ?: false
 
+    /** Every word with its frequency (0-255) and whether it's offensive. */
+    internal fun forEachWord(action: (word: String, freq: Int, offensive: Boolean) -> Unit) {
+        for (i in words.indices) action(words[i], freqs[i], offensive[i])
+    }
+
     /** Most frequent non-offensive words starting with [prefix] (excluding [prefix] itself). */
     fun completions(prefix: String, limit: Int): List<String> {
         val p = prefix.lowercase()

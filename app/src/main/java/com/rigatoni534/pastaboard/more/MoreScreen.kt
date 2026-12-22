@@ -217,7 +217,7 @@ fun MoreScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            com.rigatoni534.pastaboard.extras.Experiments.size.toString(),
+                            com.rigatoni534.pastaboard.extras.Experiment.entries.size.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onPrimary,
                         )

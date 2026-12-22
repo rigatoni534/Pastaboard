@@ -3,8 +3,10 @@ package com.rigatoni534.pastaboard.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -17,6 +19,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
+import com.rigatoni534.pastaboard.text.GlidePath
 import com.rigatoni534.pastaboard.touch.KeyGeom
 import com.rigatoni534.pastaboard.touch.TouchModel
 import kotlinx.coroutines.Job
@@ -63,6 +66,8 @@ class KeyRegistry {
 
     val entries = LinkedHashMap<String, Entry>()
     val pressed = mutableStateMapOf<String, Boolean>()
+    /** Glide typing: where the finger has just been, for drawing the line behind it. */
+    var trail by mutableStateOf<List<Offset>>(emptyList())
 }
 
 val LocalKeyRegistry = staticCompositionLocalOf<KeyRegistry?> { null }
@@ -78,17 +83,24 @@ private val FastStep = 5.dp
 private val SlowSpeed = 0.15.dp
 private val FastSpeed = 1.2.dp
 
+/** Glide typing starts once the finger is this far from where it landed (in keys) and off that key. */
+private const val GlideStart = 0.6f
+/** How many points of the glide the line behind the finger keeps. */
+private const val TrailPoints = 24
+
 /**
  * Touch handling for a whole key area:
  *  - special keys are hit-tested (gaps go to the nearest key);
  *  - character keys are chosen by [TouchModel] (learned hitboxes + letter model);
- *  - multi-touch rollover: a new finger commits any key still held by another finger.
+ *  - multi-touch rollover: a new finger commits any key still held by another finger;
+ *  - with [onGlide], a finger that slides from one letter across others types a word.
  */
 @Composable
 fun rememberKeyTouchModifier(
     registry: KeyRegistry,
     wordSoFar: () -> String?,
     observer: TouchObserver?,
+    onGlide: ((GlidePath) -> Unit)? = null,
 ): Modifier {
     val haptics = LocalKeyHaptics.current
     val previews = LocalKeyPreview.current
@@ -97,6 +109,7 @@ fun rememberKeyTouchModifier(
     val container = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val currentWord by rememberUpdatedState(wordSoFar)
     val currentObserver by rememberUpdatedState(observer)
+    val currentGlide by rememberUpdatedState(onGlide)
     val currentShowPress by rememberUpdatedState(showPressPreview)
 
     return Modifier
@@ -115,6 +128,9 @@ fun rememberKeyTouchModifier(
                     var speed = 0f
                     /** The long-press menu is open. */
                     var picking = false
+                    /** Everywhere this finger has been, for glide typing. Only kept for letter keys. */
+                    var path: ArrayList<Offset>? = null
+                    var gliding = false
                 }
                 val active = HashMap<PointerId, Active>()
 
@@ -142,6 +158,23 @@ fun rememberKeyTouchModifier(
                     return entry to TouchSample(p, candidates)
                 }
 
+                /** The glide so far, measured in keys, with the letter keys it could be spelling with. */
+                fun glidePath(points: List<Offset>): GlidePath? {
+                    val c = container[0]?.takeIf { it.isAttached } ?: return null
+                    val rects = registry.entries.values.mapNotNull { e ->
+                        val k = e.modelKey?.singleOrNull()?.takeIf { it in 'a'..'z' } ?: return@mapNotNull null
+                        e.coords?.takeIf { it.isAttached }?.let { k to c.localBoundingBoxOf(it) }
+                    }
+                    val first = rects.firstOrNull()?.second ?: return null
+                    val w = first.width.coerceAtLeast(1f)
+                    val h = first.height.coerceAtLeast(1f)
+                    return GlidePath(
+                        FloatArray(points.size) { points[it].x / w },
+                        FloatArray(points.size) { points[it].y / h },
+                        rects.associate { (k, r) -> k to (r.center.x / w to r.center.y / h) },
+                    )
+                }
+
                 fun release(a: Active, commit: Boolean) {
                     if (a.done) return
                     a.done = true
@@ -149,6 +182,11 @@ fun rememberKeyTouchModifier(
                     registry.pressed.remove(a.entry.id)
                     previews?.hide(a.previewId)
                     if (!commit && a.picking) previews?.hidePicker()
+                    if (a.gliding) {
+                        registry.trail = emptyList()
+                        if (commit) a.path?.let(::glidePath)?.let { currentGlide?.invoke(it) }
+                        return
+                    }
                     if (!commit || a.swiped) return
                     val e = a.entry
                     when {
@@ -229,7 +267,10 @@ fun rememberKeyTouchModifier(
                                     // Rollover: commit whatever the other fingers are holding.
                                     active.values.forEach { if (!it.entry.repeat) release(it, commit = true) }
                                     val (entry, sample) = resolve(change.position) ?: continue
-                                    active[change.id] = press(entry, sample)
+                                    active[change.id] = press(entry, sample).also { a ->
+                                        val letter = entry.modelKey?.singleOrNull()?.let { it in 'a'..'z' } == true
+                                        if (currentGlide != null && letter) a.path = arrayListOf(change.position)
+                                    }
                                 }
                                 change.changedToUpIgnoreConsumed() -> {
                                     change.consume()
@@ -244,6 +285,26 @@ fun rememberKeyTouchModifier(
                                             val root = c.localToRoot(change.position)
                                             if (previews?.movePicker(root.x, root.y) == true) haptics?.tick()
                                         }
+                                        change.consume()
+                                        continue
+                                    }
+                                    val path = a.path
+                                    if (path != null && currentGlide != null && !a.done && !a.longFired) {
+                                        // Fast swipes send several points per frame; corners need all of them.
+                                        change.historical.forEach { path += it.position }
+                                        path += change.position
+                                        if (!a.gliding) {
+                                            val c = container[0]?.takeIf { it.isAttached }
+                                            val key = a.entry.coords?.takeIf { it.isAttached }?.let { c?.localBoundingBoxOf(it) } ?: continue
+                                            val dx = (change.position.x - path.first().x) / key.width
+                                            val dy = (change.position.y - path.first().y) / key.height
+                                            if (dx * dx + dy * dy < GlideStart * GlideStart || key.contains(change.position)) continue
+                                            a.gliding = true
+                                            a.job?.cancel()
+                                            previews?.hide(a.previewId)
+                                            registry.pressed.remove(a.entry.id)
+                                        }
+                                        registry.trail = path.takeLast(TrailPoints)
                                         change.consume()
                                         continue
                                     }
