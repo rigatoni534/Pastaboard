@@ -187,7 +187,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                     // Cool Integrations (Experimental): colors from the song that's playing.
                     com.rigatoni534.pastaboard.integrations.SongTheme(settings.songColors) {
                         // Outside the session, so moving to another text field doesn't cool it down.
-                        val heat = rememberKeyboardHeat(settings.heatOn, settings.heatTemp)
+                        val heat = rememberKeyboardHeat(settings.heatOn, settings.heatTemp, settings.heatMelts)
                         // New session per text field: resets page/shift back to letters.
                         CompositionLocalProvider(LocalKeyboardHeat provides heat) {
                         key(session) {

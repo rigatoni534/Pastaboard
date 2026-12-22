@@ -25,6 +25,8 @@ class GlideDecoder(private val dict: Dictionary) {
     private val words = ArrayList<String>()
     private val traces = ArrayList<String>()
     private val freqs = ArrayList<Int>()
+    /** The letters each of your own words passes, so they're only worked out once. */
+    private val ownTraces = HashMap<String, String>()
 
     init {
         val building = HashMap<Int, ArrayList<Int>>()
@@ -69,8 +71,9 @@ class GlideDecoder(private val dict: Dictionary) {
         for (s in starts) for (e in ends) {
             buckets[bucket(s, e)]?.forEach { i -> consider(words[i], traces[i], freqs[i]) }
         }
+        if (ownTraces.size > 2 * UserWords.MaxWords) ownTraces.clear()
         for (word in extra) {
-            val trace = traceOf(word)
+            val trace = ownTraces.getOrPut(word) { traceOf(word) }
             if (trace.isNotEmpty() && trace.first() in starts && trace.last() in ends) consider(word, trace, OwnWordFreq)
         }
         return best.values.sortedByDescending { it.second }.take(limit).map { it.first }

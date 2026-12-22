@@ -112,7 +112,7 @@ class Corrector(
         }
 
         val words = scores.mapNotNull { (w, cost) ->
-            val spelled = dict.lookup(w) ?: w
+            val spelled = dict.lookup(w) ?: userWords.spelling(w) ?: w
             if (dict.isOffensive(spelled) || userFixes.isBlocked(spelled)) return@mapNotNull null
             val freq = dict.frequency(spelled).coerceAtLeast(0) + if (w in userWords) 120 else 0
             Triple(spelled, cost, freq / FreqScale - cost)

@@ -4,6 +4,9 @@ package com.rigatoni534.pastaboard.settings
 
 import com.rigatoni534.pastaboard.ui.glass.glassBackground
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -30,6 +33,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import com.rigatoni534.pastaboard.ui.glass.FilledIconButton
+import com.rigatoni534.pastaboard.ui.glass.FilledTonalButton
 import androidx.compose.material3.Icon
 import com.rigatoni534.pastaboard.ui.glass.IconButton
 import androidx.compose.material3.MaterialShapes
@@ -46,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +64,10 @@ import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.text.UserCorrections
 import com.rigatoni534.pastaboard.text.UserWords
+import com.rigatoni534.pastaboard.text.WordList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class DictTab(val label: String) { Words("Words"), Fixes("Shortcuts"), Blocked("Blocked") }
 
@@ -125,12 +134,16 @@ internal fun DictionarySheet(onDismiss: () -> Unit) {
 
 @Composable
 private fun WordsTab(words: UserWords, onChanged: () -> Unit) {
+    val context = LocalContext.current
     val list = words.all()
     Column(Modifier.fillMaxHeight()) {
-        AddRow("Add a word", "Like a name or slang autocorrect keeps changing") { w ->
-            words.add(w.trim())
+        AddRow("Add words", "Names, slang, anything. Autocorrect leaves them alone, and glide typing can swipe them", several = true) { text ->
+            val parsed = WordList.parse(text)
+            words.addWritten(parsed.words)
             onChanged()
+            WordList.problem(parsed)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
         }
+        WordFileButtons(words, onChanged)
         Spacer(Modifier.height(12.dp))
         EntryList(
             empty = "No words yet. Words you add (or keep by undoing an autocorrection) show up here.",
@@ -247,7 +260,7 @@ private fun BlockedTab(fixes: UserCorrections, onChanged: () -> Unit) {
 }
 
 @Composable
-private fun AddRow(label: String, hint: String, onAdd: (String) -> Unit) {
+private fun AddRow(label: String, hint: String, several: Boolean = false, onAdd: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     fun add() {
         val t = text.trim()
@@ -257,7 +270,8 @@ private fun AddRow(label: String, hint: String, onAdd: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = text,
-            onValueChange = { text = it.filter { c -> !c.isWhitespace() } },
+            // Room for a pasted list, or just the one word.
+            onValueChange = { text = if (several) it.replace('\n', ' ') else it.filter { c -> !c.isWhitespace() } },
             label = { Text(label) },
             supportingText = { Text(hint) },
             singleLine = true,
@@ -273,6 +287,49 @@ private fun AddRow(label: String, hint: String, onAdd: (String) -> Unit) {
             shape = MaterialShapes.Cookie6Sided.toShape(),
             modifier = Modifier.padding(bottom = 20.dp),
         ) { Icon(painterResource(R.drawable.ms_add), "Add") }
+    }
+}
+
+/** Your words as a plain text file, one per line: bring some in, save them, or send them to someone. */
+@Composable
+private fun WordFileButtons(words: UserWords, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { WordList.read(context, uri) } }
+                .onSuccess { parsed ->
+                    val new = words.addWritten(parsed.words)
+                    onChanged()
+                    val had = parsed.words.size - new
+                    say(
+                        when {
+                            parsed.words.isEmpty() -> "No words in that file"
+                            words.size >= UserWords.MaxWords -> "Added $new. Your dictionary is full at ${UserWords.MaxWords} words"
+                            else -> "Added $new word${if (new == 1) "" else "s"}" + (if (had > 0) ", $had you already had" else "") +
+                                (WordList.problem(parsed)?.let { ". $it" } ?: "")
+                        },
+                    )
+                }
+                .onFailure { say("Couldn't read that file: ${it.message}") }
+        }
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val list = words.all()
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { WordList.write(context, uri, list) } }
+                .onSuccess { say("Saved ${list.size} word${if (list.size == 1) "" else "s"}") }
+                .onFailure { say("Couldn't save: ${it.message}") }
+        }
+    }
+    val any = words.size > 0
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { open.launch(arrayOf("text/*")) }, modifier = Modifier.weight(1f)) { Text("Import", maxLines = 1) }
+        FilledTonalButton(onClick = { save.launch(WordList.suggestedName()) }, enabled = any, modifier = Modifier.weight(1f)) { Text("Export", maxLines = 1) }
+        FilledTonalButton(onClick = { runCatching { WordList.share(context, words.all()) }.onFailure { say("Too many words to share. Export them instead") } }, enabled = any, modifier = Modifier.weight(1f)) { Text("Share", maxLines = 1) }
     }
 }
 

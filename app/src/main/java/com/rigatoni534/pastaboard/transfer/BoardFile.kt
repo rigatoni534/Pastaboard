@@ -70,7 +70,7 @@ object BoardFile {
     private fun prefsOf(part: BoardPart): List<String> = when (part) {
         BoardPart.Theme -> listOf("background_presets")
         BoardPart.Text -> listOf("user_corrections", "user_words", "autopunct_learning")
-        BoardPart.Stats -> listOf("typing_stats")
+        BoardPart.Stats -> listOf("typing_stats", "grill")
         BoardPart.Modules -> listOf("module_repos")
         BoardPart.Emoji -> listOf("emoji")
         else -> emptyList()

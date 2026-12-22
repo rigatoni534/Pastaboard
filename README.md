@@ -26,7 +26,8 @@ Everything in stable Pastaboard 1.0.1 ([listed below](#everything-from-stable-pa
 Each one has a card with how stable it is and how close it is to stable Pastaboard. All are off until you turn them on.
 
 - **Glide typing.** Swipe across the letters of a word without lifting your finger. Tap a suggestion to swap the
-  word, or press backspace to take it back. English only.
+  word, or press backspace to take it back. English, plus any words you teach it: add, import, export or share the
+  list as a plain text file.
 - **More layouts.** AZERTY, QWERTZ, Spanish, Swedish and Finnish, Danish, Dvorak, Colemak, Colemak Mod-DH, Workman
   and ABC.
 - **One-handed mode.** A narrower keyboard on the left or right, with its own toolbar button.
@@ -59,8 +60,10 @@ Each one has a card with how stable it is and how close it is to stable Pastaboa
   like jelly, and the pile's surface ripples where they land.
 - **New Year's fireworks** (More → Extras), from December 30 to January 2: rockets burst into Material shapes over the
   app, and your keys spark as you type.
-- **Warming up the keyboard** (top of More). The keys heat up and glow like hot metal each time the keyboard opens, at a
-  temperature you set, from a dull glow to white hot.
+- **Warming up the keyboard** (top of More). The keys heat up each time the keyboard opens, to a temperature you set.
+  Around 200 °C you can **cook burgers on it** with the Grill tool: drop them on the keys, flip them, add cheese and
+  serve them for a score against the order. Too hot and they burn outside while the middle is raw. From 1000 °C the
+  **keyboard melts** like ice cream, and sets again when you turn it down.
 
 ### Backgrounds
 

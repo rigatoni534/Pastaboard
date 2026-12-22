@@ -207,6 +207,8 @@ fun KeyboardRoot(
     val keyboard: @Composable (floating: Boolean) -> Unit = { floating ->
         val resizing = panel == Panel.Open(Tool.Resize)
         val translating = panel == Panel.Open(Tool.Translate)
+        val grillOn = settings.heatOn && settings.heatGrill
+        val grilling = grillOn && panel == Panel.Open(Tool.Grill)
         val voiceInBar = panel == Panel.Open(Tool.Voice) && settings.voiceCompact
         fun closeTranslate() {
             actions.finishDictation()
@@ -261,6 +263,7 @@ fun KeyboardRoot(
                                 onDone = { panel = Panel.None },
                             )
                         })
+                        grilling -> ({ GrillBar(onType = actions::commitText, onDone = { panel = Panel.None }) })
                         panel == Panel.None && emojiTabs != null -> emojiTabs
                         panel == Panel.None && suggestions != null && numpad == null -> ({
                             SuggestionStrip(suggestions, onPickSuggestion)
@@ -354,9 +357,10 @@ fun KeyboardRoot(
                     }
                     // The number pad on demand: only digits, a point and a minus, like a calculator's.
                     Tool.Numpad -> { _ -> Numpad(NumpadMode.SignedDecimal, enterAction, actions::onKey) }
-                    else -> null // Resize and Translate keep the keys visible
+                    else -> null // Resize, Translate and Grill keep the keys visible
                 }
             },
+            overKeys = if (grillOn) ({ GrillOverlay(grilling, it) }) else null,
             // The translate box takes letters one at a time.
             onGlide = onGlide?.takeIf { !translating },
             onKey = { k ->

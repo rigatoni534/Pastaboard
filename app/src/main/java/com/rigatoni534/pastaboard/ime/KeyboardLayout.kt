@@ -309,6 +309,8 @@ internal fun KeyboardLayout(
     panelKey: Any? = null,
     /** A panel (clipboard, voice, ...) shown instead of the keys; gets the width of a 1.5-key button. */
     panel: (@Composable (sideKeyWidth: Dp) -> Unit)? = null,
+    /** Drawn over the letter and symbol keys (burgers, when the keyboard is hot). */
+    overKeys: (@Composable (Modifier) -> Unit)? = null,
     /** Glide typing: a finger swiped across the letters. Null turns gliding off. */
     onGlide: ((path: GlidePath, caps: GlideCaps) -> Unit)? = null,
     onKey: (Key) -> Unit,
@@ -501,7 +503,8 @@ internal fun KeyboardLayout(
                     CompositionLocalProvider(LocalKeyRegistry provides registry) {
                     Column(
                         modifier = Modifier.height(KeyAreaHeight).then(touch).then(if (showHitboxes) Modifier.hitboxOverlay(registry) else Modifier)
-                            .then(if (glide != null && LocalKeyAppearance.current.glideTrail) Modifier.glideTrail(registry) else Modifier),
+                            .then(if (glide != null && LocalKeyAppearance.current.glideTrail) Modifier.glideTrail(registry) else Modifier)
+                            .meltDrips(registry),
                         verticalArrangement = Arrangement.spacedBy(RowGap),
                     ) {
                         if (page == Page.Letters && LocalKeyAppearance.current.numberRow) {
@@ -604,7 +607,10 @@ internal fun KeyboardLayout(
                     label = "panel",
                 ) { t ->
                     when (t) {
-                        "keys" -> keysContent()
+                        "keys" -> Box(Modifier.fillMaxWidth()) {
+                            keysContent()
+                            if (page != Page.Emoji) overKeys?.invoke(Modifier.matchParentSize())
+                        }
                         "numpad" -> if (numpad != null) Numpad(numpad, enterAction, onKey)
                         else -> Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panels[t]?.invoke(sideWidth) }
                     }
@@ -845,6 +851,9 @@ private fun KeyVisual(
     val maxTilt = remember { listOf(-14f, -9f, 9f, 14f).random() }
     val motion = MaterialTheme.motionScheme
     val isPill = pill || shapeSetting == KeyShape.Pill
+    // Melting keys lose their corners first, in a few steps so the shape can settle between them.
+    val heat = LocalKeyboardHeat.current
+    val melted by remember(heat) { derivedStateOf { (heat.melt.value * 6f).toInt() / 6f } }
     val restCorner = when {
         isPill -> KeyHeight / 2
         shapeSetting == KeyShape.Square -> 3.dp
@@ -864,7 +873,7 @@ private fun KeyVisual(
     val styledRest = sheet.keyDp(id, style, "corner")
     val styledPressed = sheet.keyDp(id, style, "pressedCorner")
     val corner by animateDpAsState(
-        if (pressed) styledPressed ?: styledRest ?: pressedCorner else styledRest ?: restCorner,
+        (if (pressed) styledPressed ?: styledRest ?: pressedCorner else styledRest ?: restCorner).let { it + (KeyHeight / 2 - it).coerceAtLeast(0.dp) * melted },
         dpSpec,
         label = "keyCorner",
     )
@@ -914,8 +923,7 @@ private fun KeyVisual(
     val borderWidth = sheet.keyDp(id, style, "border.width")
     val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
     val shadow = sheet.keyDp(id, style, "shadow")
-    val heat = LocalKeyboardHeat.current
-    val hotLabel by remember(heat) { derivedStateOf { heatLabelColor(heat.value) } }
+    val hotLabel by remember(heat) { derivedStateOf { heatLabelColor(heat.temp.value) } }
 
     Box(
         modifier = Modifier
@@ -926,6 +934,7 @@ private fun KeyVisual(
                 scaleX = scale
                 scaleY = scale
                 rotationZ = tilt
+                slump(heat.melt.value, id)
             }
             .then(if (shadow != null && shadow > 0.dp) Modifier.shadow(shadow, shape) else Modifier)
             .then(

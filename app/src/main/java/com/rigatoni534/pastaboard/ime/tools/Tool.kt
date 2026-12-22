@@ -23,15 +23,18 @@ enum class Tool(
     Theme("theme", "Themes", R.drawable.ms_palette, R.drawable.ms_palette_fill, isPanel = true),
     /** Cool Integrations (Experimental): share the song an allowed app says is playing. */
     ShareSong("share_song", "Share Song", R.drawable.ms_music_note, R.drawable.ms_music_note_fill, isPanel = true),
+    /** More, Warming up the keyboard: cook burgers on the keys. */
+    Grill("grill", "Grill", R.drawable.ms_lunch_dining, R.drawable.ms_lunch_dining_fill, isPanel = true),
     Settings("settings", "Settings", R.drawable.ms_settings, R.drawable.ms_settings_fill, isPanel = false);
 
     companion object {
         fun byId(id: String): Tool? = entries.firstOrNull { it.id == id }
 
-        /** The tools you can use right now: Share Song once an allowed app has it on, One-handed once it's on in Experimental. */
+        /** The tools you can use right now: Share Song once an allowed app has it on, One-handed once it's on in Experimental, Grill while the keyboard is heated. */
         fun available(context: android.content.Context, settings: com.rigatoni534.pastaboard.settings.KeyboardSettings): List<Tool> {
             val shareSong = com.rigatoni534.pastaboard.integrations.CoolIntegrations.shareSongEnabled(context)
-            return entries.filter { (it != ShareSong || shareSong) && (it != OneHanded || settings.oneHandedMode) }
+            return entries.filter { (it != ShareSong || shareSong) && (it != OneHanded || settings.oneHandedMode) &&
+                (it != Grill || (settings.heatOn && settings.heatGrill)) }
         }
     }
 }

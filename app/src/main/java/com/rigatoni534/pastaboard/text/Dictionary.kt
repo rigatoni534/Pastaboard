@@ -120,34 +120,67 @@ class Dictionary private constructor(
 class UserWords internal constructor(private val prefs: SharedPreferences) {
     private constructor(context: Context) : this(context.applicationContext.getSharedPreferences("user_words", Context.MODE_PRIVATE))
     private val words: MutableSet<String> = prefs.getStringSet(KEY, emptySet())!!.toMutableSet()
+    /** How you write the ones with capitals, by their lowercase spelling ("nasa" -> "NASA"). */
+    private val written = HashMap<String, String>().apply { prefs.getStringSet(KEY_WRITTEN, emptySet())!!.forEach { put(it.lowercase(), it) } }
+    /** [all], kept until something changes: glide typing asks for it on every swipe. */
+    private var listed: List<String>? = null
 
     operator fun contains(word: String) = word.lowercase() in words
+
+    /** Your own spelling of [word], if you added it with capitals. */
+    @Synchronized
+    fun spelling(word: String): String? = written[word.lowercase()]
+
+    private fun save() {
+        listed = null
+        prefs.edit().putStringSet(KEY, words.toSet()).putStringSet(KEY_WRITTEN, written.values.toSet()).apply()
+    }
+
+    /** Adds words exactly as written, capitals and all. Returns how many are new. */
+    @Synchronized
+    fun addWritten(list: Collection<String>): Int {
+        var new = 0
+        for (w in list) {
+            val key = w.lowercase()
+            if (w.length < 2 || (key !in words && words.size >= MaxWords)) continue
+            if (words.add(key)) new++
+            if (w != key) written[key] = w else written.remove(key)
+        }
+        save()
+        return new
+    }
 
     @Synchronized
     fun add(word: String) {
         if (word.length < 2 || !words.add(word.lowercase())) return
-        prefs.edit().putStringSet(KEY, words.toSet()).apply()
+        save()
     }
 
     val size: Int get() = words.size
 
     /** Everything you've added, A to Z. */
     @Synchronized
-    fun all(): List<String> = words.sorted()
+    fun all(): List<String> = listed ?: words.sorted().map { written[it] ?: it }.also { listed = it }
 
     @Synchronized
     fun remove(word: String) {
-        if (words.remove(word.lowercase())) prefs.edit().putStringSet(KEY, words.toSet()).apply()
+        val key = word.lowercase()
+        written.remove(key)
+        if (words.remove(key)) save()
     }
 
     @Synchronized
     fun clear() {
         words.clear()
-        prefs.edit().remove(KEY).apply()
+        written.clear()
+        save()
     }
 
     companion object {
         private const val KEY = "words"
+        private const val KEY_WRITTEN = "written"
+        /** Plenty for one person, and few enough to compare a swipe with all of them. */
+        const val MaxWords = 5000
         @Volatile private var shared: UserWords? = null
 
         /** The one copy shared by the keyboard and the app. */

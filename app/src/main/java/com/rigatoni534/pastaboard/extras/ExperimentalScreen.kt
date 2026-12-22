@@ -170,10 +170,21 @@ private fun StabilityChip(label: String, container: Color, content: Color) {
 @Composable
 private fun GlideSettings(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     SnowToggle(GroupPosition.Middle, true, R.drawable.ms_touch_app, "Glide typing",
-        "English words only. Tap a suggestion to swap the word, or backspace to take it back. Off in passwords, web addresses and email fields",
+        "English words, plus any you teach it. Tap a suggestion to swap the word, or backspace to take it back. Off in passwords, web addresses and email fields",
         settings.glideTyping) { v -> onChange { it.copy(glideTyping = v) } }
-    SnowToggle(GroupPosition.Last, settings.glideTyping, R.drawable.ms_edit, "Show the trail",
+    SnowToggle(GroupPosition.Middle, settings.glideTyping, R.drawable.ms_edit, "Show the trail",
         "Draw a line behind your finger", settings.glideTrail) { v -> onChange { it.copy(glideTrail = v) } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var teaching by remember { mutableStateOf(false) }
+    val count = remember(teaching) { com.rigatoni534.pastaboard.text.UserWords.get(context).size }
+    Group(position = GroupPosition.Last, onClick = { teaching = true }) {
+        SettingTitle(R.drawable.ms_model_training, "Teach it new words")
+        com.rigatoni534.pastaboard.settings.SettingSubtitle(
+            if (count == 0) "Add names and slang so you can swipe them, then export the list to keep or share"
+            else "$count word${if (count == 1) "" else "s"} of your own. Add more, or import and export the list",
+        )
+    }
+    if (teaching) com.rigatoni534.pastaboard.settings.DictionarySheet(onDismiss = { teaching = false })
 }
 
 @Composable

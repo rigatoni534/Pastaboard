@@ -187,6 +187,10 @@ data class KeyboardSettings(
     val heatOn: Boolean = false,
     /** How hot it gets, in °C. */
     val heatTemp: Float = com.rigatoni534.pastaboard.ime.DefaultHeatTemp,
+    /** Past its melting point, the keyboard melts. */
+    val heatMelts: Boolean = true,
+    /** Burgers can go on the keys, with a Grill tool for them. */
+    val heatGrill: Boolean = true,
     /** Extras: fireworks over the app around New Year. */
     val fireworks: Boolean = false,
     /** Little fireworks on the keyboard as you type. */
@@ -331,6 +335,8 @@ object SettingsRepository {
     private val ONE_HANDED_WIDTH = floatPreferencesKey("one_handed_width")
     private val HEAT_ON = booleanPreferencesKey("heat_on")
     private val HEAT_TEMP = floatPreferencesKey("heat_temp")
+    private val HEAT_MELTS = booleanPreferencesKey("heat_melts")
+    private val HEAT_GRILL = booleanPreferencesKey("heat_grill")
     private val FIREWORKS = booleanPreferencesKey("fireworks")
     private val FIREWORKS_KEYBOARD = booleanPreferencesKey("fireworks_keyboard")
     private val FIREWORKS_RATE = floatPreferencesKey("fireworks_rate")
@@ -426,6 +432,8 @@ object SettingsRepository {
             oneHandedWidth = (p[ONE_HANDED_WIDTH] ?: d.oneHandedWidth).coerceIn(MinOneHandedWidth, MaxOneHandedWidth),
             heatOn = p[HEAT_ON] ?: d.heatOn,
             heatTemp = (p[HEAT_TEMP] ?: d.heatTemp).coerceIn(com.rigatoni534.pastaboard.ime.MinHeatTemp, com.rigatoni534.pastaboard.ime.MaxHeatTemp),
+            heatMelts = p[HEAT_MELTS] ?: d.heatMelts,
+            heatGrill = p[HEAT_GRILL] ?: d.heatGrill,
             fireworks = p[FIREWORKS] ?: d.fireworks,
             fireworksKeyboard = p[FIREWORKS_KEYBOARD] ?: d.fireworksKeyboard,
             fireworksRate = p[FIREWORKS_RATE] ?: d.fireworksRate,
@@ -555,6 +563,8 @@ object SettingsRepository {
             p[ONE_HANDED_WIDTH] = new.oneHandedWidth
             p[HEAT_ON] = new.heatOn
             p[HEAT_TEMP] = new.heatTemp
+            p[HEAT_MELTS] = new.heatMelts
+            p[HEAT_GRILL] = new.heatGrill
             p[FIREWORKS] = new.fireworks
             p[FIREWORKS_KEYBOARD] = new.fireworksKeyboard
             p[FIREWORKS_RATE] = new.fireworksRate
