@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v29",
+        "Warming up the keyboard",
+        listOf(
+            "Warming up the keyboard, at the top of More: the keys heat up and glow red hot",
+            "Set the temperature, from a dull glow at 200 °C to white hot at 1500 °C",
+        ),
+    ),
+    ReleaseNote(
         "v28",
         "Glide typing",
         listOf(
