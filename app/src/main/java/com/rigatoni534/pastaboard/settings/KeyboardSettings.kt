@@ -183,6 +183,10 @@ data class KeyboardSettings(
     val oneHandedLeft: Boolean = false,
     /** How wide the one-handed keyboard is, as a share of the screen. */
     val oneHandedWidth: Float = 0.8f,
+    /** More: the keyboard glows like hot metal. */
+    val heatOn: Boolean = false,
+    /** How hot it gets, in °C. */
+    val heatTemp: Float = com.rigatoni534.pastaboard.ime.DefaultHeatTemp,
     /** Extras: fireworks over the app around New Year. */
     val fireworks: Boolean = false,
     /** Little fireworks on the keyboard as you type. */
@@ -325,6 +329,8 @@ object SettingsRepository {
     private val ONE_HANDED_ON = booleanPreferencesKey("one_handed_on")
     private val ONE_HANDED_LEFT = booleanPreferencesKey("one_handed_left")
     private val ONE_HANDED_WIDTH = floatPreferencesKey("one_handed_width")
+    private val HEAT_ON = booleanPreferencesKey("heat_on")
+    private val HEAT_TEMP = floatPreferencesKey("heat_temp")
     private val FIREWORKS = booleanPreferencesKey("fireworks")
     private val FIREWORKS_KEYBOARD = booleanPreferencesKey("fireworks_keyboard")
     private val FIREWORKS_RATE = floatPreferencesKey("fireworks_rate")
@@ -418,6 +424,8 @@ object SettingsRepository {
             oneHandedOn = p[ONE_HANDED_ON] ?: d.oneHandedOn,
             oneHandedLeft = p[ONE_HANDED_LEFT] ?: d.oneHandedLeft,
             oneHandedWidth = (p[ONE_HANDED_WIDTH] ?: d.oneHandedWidth).coerceIn(MinOneHandedWidth, MaxOneHandedWidth),
+            heatOn = p[HEAT_ON] ?: d.heatOn,
+            heatTemp = (p[HEAT_TEMP] ?: d.heatTemp).coerceIn(com.rigatoni534.pastaboard.ime.MinHeatTemp, com.rigatoni534.pastaboard.ime.MaxHeatTemp),
             fireworks = p[FIREWORKS] ?: d.fireworks,
             fireworksKeyboard = p[FIREWORKS_KEYBOARD] ?: d.fireworksKeyboard,
             fireworksRate = p[FIREWORKS_RATE] ?: d.fireworksRate,
@@ -545,6 +553,8 @@ object SettingsRepository {
             p[ONE_HANDED_ON] = new.oneHandedOn
             p[ONE_HANDED_LEFT] = new.oneHandedLeft
             p[ONE_HANDED_WIDTH] = new.oneHandedWidth
+            p[HEAT_ON] = new.heatOn
+            p[HEAT_TEMP] = new.heatTemp
             p[FIREWORKS] = new.fireworks
             p[FIREWORKS_KEYBOARD] = new.fireworksKeyboard
             p[FIREWORKS_RATE] = new.fireworksRate

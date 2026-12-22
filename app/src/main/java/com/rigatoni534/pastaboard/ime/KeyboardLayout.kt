@@ -68,6 +68,7 @@ import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.text.GlidePath
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableLongStateOf
@@ -422,6 +423,7 @@ internal fun KeyboardLayout(
                 Modifier
                     .fillMaxWidth()
                     .keyboardBackdrop(LocalKeyboardBackdrop.current, keyboardBg)
+                    .backgroundHeat(LocalKeyboardHeat.current)
                     .then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier),
             ) {
             topBar?.invoke(emojiTabs)
@@ -912,6 +914,8 @@ private fun KeyVisual(
     val borderWidth = sheet.keyDp(id, style, "border.width")
     val borderColor = sheet.keyColor(id, style, "border.color") ?: content2.copy(alpha = 0.4f)
     val shadow = sheet.keyDp(id, style, "shadow")
+    val heat = LocalKeyboardHeat.current
+    val hotLabel by remember(heat) { derivedStateOf { heatLabelColor(heat.value) } }
 
     Box(
         modifier = Modifier
@@ -932,10 +936,11 @@ private fun KeyVisual(
                     Modifier.clip(shape).then(glass).background(shownBackground)
                 },
             )
+            .keyHeat(heat, pressed)
             .then(if (borderWidth != null && borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        val contentColor = when {
+        val contentColor = hotLabel ?: when {
             styledContent != null -> styledContent
             pressed && ultra && style != KeyStyle.Accent -> colors.onPrimaryContainer
             else -> onContainer

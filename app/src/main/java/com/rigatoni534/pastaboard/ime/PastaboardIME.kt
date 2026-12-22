@@ -18,6 +18,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -185,7 +186,10 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                     StyledTheme(style) {
                     // Cool Integrations (Experimental): colors from the song that's playing.
                     com.rigatoni534.pastaboard.integrations.SongTheme(settings.songColors) {
+                        // Outside the session, so moving to another text field doesn't cool it down.
+                        val heat = rememberKeyboardHeat(settings.heatOn, settings.heatTemp)
                         // New session per text field: resets page/shift back to letters.
+                        CompositionLocalProvider(LocalKeyboardHeat provides heat) {
                         key(session) {
                             KeyboardRoot(
                                 settings = settings,
@@ -207,6 +211,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 onGlide = ::handleGlide.takeIf { settings.glideTyping && glideAllowed },
                                 actions = actions,
                             )
+                        }
                         }
                     }
                     }

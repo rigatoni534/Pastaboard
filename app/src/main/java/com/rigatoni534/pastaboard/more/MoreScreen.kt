@@ -9,6 +9,7 @@ import com.rigatoni534.pastaboard.settings.rememberEntrance
 import kotlinx.coroutines.launch
 import com.rigatoni534.pastaboard.ui.MorphShape
 import androidx.graphics.shapes.Morph
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
@@ -100,6 +101,7 @@ fun MoreScreen(
     onOpenTour: () -> Unit,
     onOpenExtras: () -> Unit = {},
     onOpenExperimental: () -> Unit = {},
+    onOpenWarmUp: () -> Unit = {},
     onOpenDeveloper: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -153,6 +155,24 @@ fun MoreScreen(
                 }
                 }
             }
+            // Above everything, even the app's own card.
+            item { Box(Modifier.springIn(entrance, 0).padding(bottom = 6.dp)) {
+                Group(position = GroupPosition.Single, onClick = onOpenWarmUp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(R.drawable.ms_keyboard), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Text("Warming up the keyboard", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Icon(painterResource(R.drawable.ms_arrow_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    }
+                }
+            } }
             item { Box(Modifier.springIn(entrance, 0)) {
                 if (AppChannel.experimental) {
                     // This app IS Pastaboard Experimental, so its card is the one at the top.

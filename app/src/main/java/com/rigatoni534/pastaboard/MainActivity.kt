@@ -409,6 +409,7 @@ class MainActivity : ComponentActivity() {
                             onRunSetup = { change { it.copy(onboarded = false) } },
                             onOpenTour = { showTour = true },
                             onOpenExtras = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "extras" },
+                            onOpenWarmUp = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "warmup" },
                             onOpenExperimental = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "experimental" },
                             onOpenDeveloper = { com.rigatoni534.pastaboard.ui.SmartMotion.open(); page = "developer" },
                         )
@@ -432,6 +433,9 @@ class MainActivity : ComponentActivity() {
                 p == null -> Unit
                 p == "experimental" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.extras.ExperimentalScreen(settings, change, onBack = { page = null })
+                }
+                p == "warmup" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
+                    com.rigatoni534.pastaboard.extras.WarmUpScreen(settings, change, onBack = { page = null })
                 }
                 p == "developer" -> com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { page = null }) {
                     com.rigatoni534.pastaboard.extras.DeveloperScreen(
