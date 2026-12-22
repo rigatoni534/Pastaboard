@@ -1,12 +1,12 @@
 {
-  "version": "v27",
+  "version": "v28",
   "versionCode": 16,
-  "name": "Pastaboard Experimental v27",
+  "name": "Pastaboard Experimental v28",
   "notes": "",
-  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v27/Pastaboard-Experimental-v27.apk",
-  "file": "Pastaboard-Experimental-v27.apk",
-  "size": 45595765,
-  "sha256": "f1acf497d674517642d7dde770f0bef1db50a747e7a22b9f6ef9b1300d748e9d",
-  "published": "2026-12-20T21:22:27Z",
+  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v28/Pastaboard-Experimental-v28.apk",
+  "file": "Pastaboard-Experimental-v28.apk",
+  "size": 45612149,
+  "sha256": "338a85dd2841a23e4b25dfa6e88501aef4fdfd1bd861c1091e5a2ea81210c078",
+  "published": "2026-12-22T19:29:41Z",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
