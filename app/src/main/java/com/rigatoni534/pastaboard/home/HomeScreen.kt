@@ -263,7 +263,7 @@ private fun WrappedBanner(onOpen: () -> Unit) {
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text("Merry Christmas! 🎄", style = MaterialTheme.typography.titleMediumEmphasized)
-                Text("Your Pastaboard Wrapped $year is ready. Tap to unwrap.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
+                Text("Your $year in typing is ready. Tap to unwrap.", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
             }
         }
     }
@@ -381,16 +381,16 @@ private fun ModulesCard(onOpenModules: () -> Unit) {
                 Modifier.size(48.dp).clip(MaterialShapes.Cookie6Sided.toShape()).glassBackground(MaterialTheme.colorScheme.tertiaryContainer, MaterialShapes.Cookie6Sided.toShape()),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${all.size}", style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text("$on", style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onTertiaryContainer)
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (all.isEmpty()) "No modules yet" else "${all.size} module${if (all.size == 1) "" else "s"} installed",
+                    if (on == 0) "No modules turned on" else "$on module${if (on == 1) "" else "s"} turned on",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    if (all.isEmpty()) "Add features to your keyboard" else "$on turned on",
+                    "${all.size} to choose from",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

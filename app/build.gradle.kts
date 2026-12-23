@@ -3,6 +3,39 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/** The modules compiled into the app (folders in modules/). Keep in step with BuiltInModules.kt. */
+val builtInModules = listOf(
+    "calculator", "case-converter", "date-time", "fancy-text", "kaomoji",
+    "share-pastaboard", "styler", "styler-advanced", "text-expander", "word-counter",
+)
+
+/** Copies each built-in module's module.json into the app's assets as modules/<id>.json. */
+abstract class CopyModuleListings : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val listings: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = outputDir.get().asFile
+        dir.deleteRecursively()
+        listings.forEach { it.copyTo(File(dir, "modules/${it.parentFile.name}.json")) }
+    }
+}
+
+val copyModuleListings = tasks.register<CopyModuleListings>("copyModuleListings") {
+    listings.from(builtInModules.map { rootProject.file("modules/$it/module.json") })
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyModuleListings, CopyModuleListings::outputDir)
+    }
+}
+
 android {
     namespace = "com.rigatoni534.pastaboard"
     compileSdk {
@@ -10,13 +43,16 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.rigatoni534.pastaboard"
+        // The Google Play app: its own app next to the ones from GitHub. This can never change once
+        // it's on Play.
+        applicationId = "com.rigatoni534.keyboard"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
+        // Play counts these on its own: raise it for every upload, test builds included.
+        versionCode = 1
         versionName = "2.0.0"
-        buildConfigField("String", "CHANNEL", "\"stable\"")
-        // Modules check compatibility against this.
+        buildConfigField("String", "CHANNEL", "\"play\"")
+        // The stable version this branch is built on. Modules see it as Pastaboard's version.
         buildConfigField("String", "BASE_VERSION", "\"2.0.0\"")
 
         // Phones only. ML Kit's translation engine is ~16 MB per CPU type, so leaving out the
@@ -47,6 +83,7 @@ android {
 
 dependencies {
     implementation(project(":module-api"))
+    builtInModules.forEach { implementation(project(":modules:$it")) }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)

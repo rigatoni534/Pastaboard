@@ -43,8 +43,6 @@ import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.extras.Translation
 import com.rigatoni534.pastaboard.home.BouncingShapes
-import com.rigatoni534.pastaboard.modules.ModuleManifest
-import com.rigatoni534.pastaboard.modules.ModuleStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
@@ -52,8 +50,7 @@ import kotlinx.coroutines.coroutineScope
 /** What setup was asked to download; worked through on the loading screen once setup ends. */
 class SetupQueue {
     var translation by mutableStateOf<String?>(null)
-    val modules = mutableStateListOf<ModuleManifest>()
-    val isEmpty get() = translation == null && modules.isEmpty()
+    val isEmpty get() = translation == null
 }
 
 private class LoadTask(val label: String, val doing: String, val icon: Int, val work: suspend () -> Unit)
@@ -73,12 +70,6 @@ internal fun SetupLoadingScreen(queue: SetupQueue, onDone: () -> Unit) {
                 val name = Translation.displayName(lang)
                 add(LoadTask("$name translation", "Downloading the English ↔ $name model (about 30 MB)…", R.drawable.ms_translate) {
                     if (!Translation.isDownloaded(lang)) Translation.download(lang)
-                })
-            }
-            queue.modules.forEach { m ->
-                add(LoadTask(m.name, "Installing ${m.name} by ${m.creator}…", R.drawable.ms_extension) {
-                    ModuleStore.install(m)
-                    ModuleStore.setEnabled(m.id, true)
                 })
             }
             add(LoadTask("Warming up the keyboard", "Warming up the keyboard…", R.drawable.ms_keyboard) { delay(900) })
@@ -175,7 +166,7 @@ internal fun SetupLoadingScreen(queue: SetupQueue, onDone: () -> Unit) {
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Text(
-                                    task.label + if (state == TaskState.Failed) " — try again later in Extras or Modules" else "",
+                                    task.label + if (state == TaskState.Failed) " — try again later in Settings" else "",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (state == TaskState.Waiting) colors.outline else colors.onSurface,
                                 )

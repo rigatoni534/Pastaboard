@@ -80,7 +80,7 @@ class ClipboardStore(private val context: Context) {
         if (stamp != 0L && stamp == lastSeenTimestamp) return
         lastSeenTimestamp = stamp
         if (!enabled || isSensitive(desc)) return
-        // Images (like auto-copied screenshots) aren't text history.
+        // Images aren't text history.
         if ((0 until desc.mimeTypeCount).none { desc.getMimeType(it).startsWith("text/") }) return
         val text = clip.getItemAt(0)?.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() } ?: return
         if (pinned.any { it.text == text }) return
@@ -103,11 +103,6 @@ class ClipboardStore(private val context: Context) {
 
     fun setText(text: String) {
         manager?.setPrimaryClip(android.content.ClipData.newPlainText("Pastaboard", text))
-    }
-
-    /** Puts an image (by content URI) on the clipboard, e.g. a screenshot. */
-    fun setImage(uri: android.net.Uri, label: String) {
-        runCatching { manager?.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, label, uri)) }
     }
 
     fun pin(item: ClipItem) {

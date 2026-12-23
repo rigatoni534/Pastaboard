@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.rigatoni534.pastaboard.modules.BuiltInModules
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -105,8 +106,6 @@ data class KeyboardSettings(
     val clipboardChip: Boolean = true,
     /** Quick settings shown on Home, in order (see QuickSetting ids in HomeScreen). */
     val homeQuick: List<String> = listOf("theme", "popup", "autocorrect", "learn", "trainer"),
-    /** Offer a screenshot you just took in the toolbar (needs photo access). */
-    val screenshotChip: Boolean = false,
     /** Show the long-press character in each key's corner. */
     val keyHints: Boolean = true,
     /** Always-visible row of numbers above the letters. */
@@ -261,7 +260,6 @@ object SettingsRepository {
     private val CLIP_CHIP = booleanPreferencesKey("clipboard_chip")
     private val HOME_QUICK = stringPreferencesKey("home_quick")
 
-    private val SHOT_CHIP = booleanPreferencesKey("screenshot_chip")
     private val KEY_HINTS = booleanPreferencesKey("key_hints")
     private val NUMBER_ROW = booleanPreferencesKey("number_row")
     private val LONG_PRESS = intPreferencesKey("long_press_ms")
@@ -323,7 +321,8 @@ object SettingsRepository {
             keyPopup = p[KEY_POPUP] ?: d.keyPopup,
             learnFromTyping = p[LEARN] ?: d.learnFromTyping,
             statsEnabled = p[STATS] ?: d.statsEnabled,
-            toolbar = p[TOOLBAR]?.split(',')?.filter(String::isNotBlank) ?: d.toolbar,
+            // An imported toolbar can name modules this app doesn't have; they'd take up a slot unseen.
+            toolbar = p[TOOLBAR]?.split(',')?.filter { it.isNotBlank() && BuiltInModules.hasToolbarItem(it) } ?: d.toolbar,
             heightScale = (p[HEIGHT] ?: d.heightScale).coerceIn(MinHeightScale, MaxHeightScale),
             floating = p[FLOATING] ?: d.floating,
             floatX = p[FLOAT_X] ?: d.floatX,
@@ -331,7 +330,7 @@ object SettingsRepository {
             vibrationMs = p[VIBRATION_MS] ?: d.vibrationMs,
             amoled = p[AMOLED] ?: d.amoled,
             contrast = p[CONTRAST] ?: d.contrast,
-            omniTool = p[OMNI] ?: d.omniTool,
+            omniTool = p[OMNI]?.takeIf(BuiltInModules::hasToolbarItem) ?: d.omniTool,
             translateEnabled = p[TRANSLATE] ?: d.translateEnabled,
             translateLanguage = p[TRANSLATE_LANG] ?: d.translateLanguage,
             autocorrect = p[AUTOCORRECT] ?: d.autocorrect,
@@ -342,7 +341,6 @@ object SettingsRepository {
             clipboardChip = p[CLIP_CHIP] ?: d.clipboardChip,
             homeQuick = p[HOME_QUICK]?.split(',')?.filter(String::isNotBlank) ?: d.homeQuick,
 
-            screenshotChip = p[SHOT_CHIP] ?: d.screenshotChip,
             keyShape = p[KEY_SHAPE]?.let { runCatching { KeyShape.valueOf(it) }.getOrNull() } ?: d.keyShape,
             keyHints = p[KEY_HINTS] ?: d.keyHints,
             numberRow = p[NUMBER_ROW] ?: d.numberRow,
@@ -459,7 +457,6 @@ object SettingsRepository {
             p[CLIP_CHIP] = new.clipboardChip
             p[HOME_QUICK] = new.homeQuick.joinToString(",")
 
-            p[SHOT_CHIP] = new.screenshotChip
             p[KEY_HINTS] = new.keyHints
             p[NUMBER_ROW] = new.numberRow
             p[SYMBOL_ROW] = new.symbolRow

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: the same as data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="clipboard.json" />
+    <exclude domain="sharedpref" path="user_words.xml" />
+    <exclude domain="sharedpref" path="user_corrections.xml" />
+    <exclude domain="sharedpref" path="autopunct_learning.xml" />
+    <exclude domain="sharedpref" path="typing_stats.xml" />
+</full-backup-content>

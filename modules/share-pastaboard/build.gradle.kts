@@ -1,4 +1,4 @@
-// A Pastaboard module. Build with:  ./gradlew :modules:<name>:dexModule
+// A Pastaboard module, compiled into the app (see BuiltInModules.kt).
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -21,5 +21,3 @@ kotlin {
 dependencies {
     compileOnly(project(":module-api"))
 }
-
-apply(from = "../dex.gradle.kts")

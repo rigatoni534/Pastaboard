@@ -101,8 +101,7 @@ internal fun BoardBackupRows() {
     }
 
     importing?.let { (uri, info) ->
-        // Modules run code on your keyboard, so they're only brought in if you tick them.
-        var chosen by remember(uri) { mutableStateOf(info.parts - BoardPart.Modules) }
+        var chosen by remember(uri) { mutableStateOf(info.parts) }
         PartsDialog(
             title = "Import a .board file",
             note = buildString {
@@ -110,7 +109,7 @@ internal fun BoardBackupRows() {
                 if (info.created != null) append(" Made ${info.created.replace('T', ' ')}")
                 if (info.fromVersion != null) append(" with Pastaboard ${info.fromVersion}")
                 append('.')
-                if (BoardPart.Modules in info.parts) append("\n\nModules run code in your keyboard. Only import them from a file you made or trust.")
+                if (BoardPart.Modules in info.parts) append("\n\nOnly settings for modules built into this app are imported.")
             },
             available = BoardPart.entries.filter { it in info.parts },
             selected = chosen,
@@ -121,8 +120,9 @@ internal fun BoardBackupRows() {
                 busy = true
                 scope.launch {
                     runCatching { BoardFile.import(context, uri, chosen) }
-                        .onSuccess {
-                            Toast.makeText(context, "Imported. Restarting…", Toast.LENGTH_SHORT).show()
+                        .onSuccess { skipped ->
+                            val left = if (skipped.isEmpty()) "" else " Not in this app: ${skipped.joinToString()}."
+                            Toast.makeText(context, "Imported.$left Restarting…", if (skipped.isEmpty()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
                             BoardFile.restart(context)
                         }
                         .onFailure { Toast.makeText(context, "Couldn't import: ${it.message}", Toast.LENGTH_LONG).show() }

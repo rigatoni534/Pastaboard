@@ -420,8 +420,8 @@ private fun WrappedRow(year: Int, open: Boolean, onOpen: () -> Unit) {
     ) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                SettingTitle(R.drawable.ms_redeem, "Pastaboard Wrapped $year")
-                SettingSubtitle(if (open) "Your year in typing, with a few fun facts" else "Unwraps on December 25")
+                SettingTitle(R.drawable.ms_redeem, "Your $year in typing")
+                SettingSubtitle(if (open) "A look back, with a few fun facts" else "Unwraps on December 25")
             }
             if (open) FilledTonalButton(onClick = onOpen) { Text("Open") }
             else Icon(painterResource(R.drawable.ms_lock), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

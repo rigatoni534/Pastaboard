@@ -27,5 +27,4 @@ include(":modules:calculator")
 include(":modules:word-counter")
 include(":modules:kaomoji")
 include(":modules:fancy-text")
-include(":modules:define")
-include(":modules:spammer")
+// modules/define and modules/spammer stay out of the Google Play app: see docs/play-plan.md.

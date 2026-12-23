@@ -84,7 +84,7 @@ private fun slidesFor(w: WrappedStats): List<Slide> {
     val t = w.totals
     if (t.isEmpty) {
         return listOf(
-            Slide("Merry Christmas!", "🎄", listOf("No typing stats for ${w.year} yet.", "Turn on Typing stats on Home and you'll get a full Wrapped next Christmas."), MaterialShapes.Cookie12Sided, Pine),
+            Slide("Merry Christmas!", "🎄", listOf("No typing stats for ${w.year} yet.", "Turn on Typing stats on Home and you'll get a full recap next Christmas."), MaterialShapes.Cookie12Sided, Pine),
         )
     }
     val locale = Locale.getDefault()
@@ -170,7 +170,7 @@ fun WrappedScreen(year: Int, onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.ms_redeem), null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Pastaboard Wrapped $year", color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text("Your $year in typing", color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(painterResource(R.drawable.ms_close), "Close", tint = Color.White) }
             }
             AnimatedContent(
@@ -193,7 +193,7 @@ fun WrappedScreen(year: Int, onClose: () -> Unit) {
                                 "${t.activeDays} days, longest streak ${t.longestStreak}\n" +
                                 timeFact(t.millis)
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                            runCatching { context.startActivity(Intent.createChooser(send, "Share your Wrapped")) }
+                            runCatching { context.startActivity(Intent.createChooser(send, "Share your year")) }
                         }) {
                             Icon(painterResource(R.drawable.ms_share), null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))

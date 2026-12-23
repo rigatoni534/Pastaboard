@@ -131,8 +131,8 @@ private fun stepsFor(experimental: Boolean): List<Step> = listOfNotNull(
     Step(
         StepId.Enable, "Turn on Pastaboard",
         "Switch Pastaboard on in your keyboard list. Android warns that any keyboard could collect " +
-            "what you type. Pastaboard never sends your typing anywhere; it only goes online to download " +
-            "extras you choose.",
+            "what you type. Pastaboard doesn't collect it. It goes online only for translation and fonts, " +
+            "which come from Google.",
         R.drawable.ms_toggle_on_fill, MaterialShapes.Clover4Leaf,
     ),
     Step(
@@ -163,7 +163,7 @@ private fun stepsFor(experimental: Boolean): List<Step> = listOfNotNull(
     ),
     Step(
         StepId.Modules, "Add some modules",
-        "Modules add new tools to the keyboard. These are checked by Pastaboard; pick any and they'll install once setup ends.",
+        "Modules add new tools to the keyboard. Turn on any you like, and change them later in the Modules tab.",
         R.drawable.ms_extension_fill, MaterialShapes.Pill,
     ),
     Step(
@@ -272,6 +272,7 @@ fun SetupScreen(
 private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
     var privacyOpen by rememberSaveable { mutableStateOf(false) }
     val chevron by animateFloatAsState(if (privacyOpen) 90f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "chevron")
     Box(Modifier.fillMaxSize()) {
@@ -293,12 +294,14 @@ private fun WelcomePage(onStart: () -> Unit, onSkip: () -> Unit) {
                 )
             }
             AnimatedVisibility(privacyOpen) {
-                Text(
-                    "Pastaboard never sends what you type anywhere. It only goes online to download extras you choose, like translation.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 40.dp, bottom = 8.dp),
-                )
+                Column(Modifier.padding(start = 40.dp, bottom = 8.dp)) {
+                    Text(
+                        "Pastaboard doesn't collect what you type. It goes online only for translation and fonts, which come from Google. Voice typing uses your phone's speech service, which may process your voice online.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { runCatching { links.openUri(com.rigatoni534.pastaboard.more.PrivacyUrl) } }) { Text("Privacy policy") }
+                }
             }
             Spacer(Modifier.height(40.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -524,7 +527,7 @@ private fun StepPage(
                     StepId.Feel -> FeelCard(settings, onChange)
                     StepId.Glass -> GlassCard(settings, onChange)
                     StepId.Extras -> ExtrasCard(settings, onChange, queue)
-                    StepId.Modules -> ModulesCard(queue)
+                    StepId.Modules -> ModulesCard()
                     StepId.Done -> {
                         var text by rememberSaveable { mutableStateOf("") }
                         OutlinedTextField(
@@ -675,7 +678,7 @@ private fun ExtrasCard(settings: KeyboardSettings, onChange: ((KeyboardSettings)
                 ExtraSwitch(
                     R.drawable.ms_translate, "Translation",
                     "Translate as you type (English ↔ ${com.rigatoni534.pastaboard.extras.Translation.displayName(lang)}). " +
-                        "The model (about 30 MB) downloads once setup ends.",
+                        "The model (about 30 MB) downloads once setup ends. " + com.rigatoni534.pastaboard.extras.TranslationPrivacy,
                     queue.translation != null,
                 ) { v ->
                     queue.translation = if (v) lang else null
@@ -717,38 +720,16 @@ private fun ExtraSwitch(icon: Int, title: String, body: String, checked: Boolean
     }
 }
 
-/** Pastaboard-checked modules from the repos, each one a switch; picks install after setup. */
+/** The built-in modules, each one a switch. */
 @Composable
-private fun ModulesCard(queue: SetupQueue) {
-    var listed by remember { mutableStateOf<List<com.rigatoni534.pastaboard.modules.ModuleManifest>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        val (all, _) = runCatching { com.rigatoni534.pastaboard.modules.ModuleStore.fetchAll() }.getOrDefault(emptyList<com.rigatoni534.pastaboard.modules.ModuleManifest>() to emptyList())
-        val app = com.rigatoni534.pastaboard.modules.ModuleStore.appVersion
-        listed = all
-            .filter { it.verified && com.rigatoni534.pastaboard.modules.ModuleStore.get(it.id) == null && com.rigatoni534.pastaboard.modules.ModuleStore.isCompatible(it, app) }
-            .distinctBy { it.id }
-        failed = all.isEmpty()
-    }
-    val items = listed
-    when {
-        items == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.LoadingIndicator(Modifier.size(40.dp))
-            Spacer(Modifier.width(12.dp))
-            Text("Looking for modules…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        items.isEmpty() -> Text(
-            if (failed) "Couldn't reach the module repos. You can add modules later in the Modules tab."
-            else "Nothing new to suggest right now. More are in the Modules tab.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        else -> SetupGroup(*items.map { m ->
-            @Composable {
-                ExtraSwitch(R.drawable.ms_extension, m.name, m.description.ifBlank { "By ${m.creator}" }, queue.modules.any { it.id == m.id }) { v ->
-                    if (v) queue.modules += m else queue.modules.removeAll { it.id == m.id }
-                }
+private fun ModulesCard() {
+    val version = com.rigatoni534.pastaboard.modules.ModuleStore.version
+    val modules = remember(version) { com.rigatoni534.pastaboard.modules.ModuleStore.all() }
+    SetupGroup(*modules.map { m ->
+        @Composable {
+            ExtraSwitch(R.drawable.ms_extension, m.manifest.name, m.manifest.description, m.enabled) { v ->
+                com.rigatoni534.pastaboard.modules.ModuleStore.setEnabled(m.manifest.id, v)
             }
-        }.toTypedArray())
-    }
+        }
+    }.toTypedArray())
 }

@@ -4,18 +4,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Voice typing (only while the voice panel is open). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- In-app updates from GitHub Releases (Android asks the user to allow this once). -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Optional: offer new screenshots in the keyboard's toolbar (only if the user turns it on). -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <queries>
         <!-- Translate tool hands text to Google Translate. -->
         <package android:name="com.google.android.apps.translate" />
-        <!-- Stable Pastaboard and Pastaboard Experimental find each other to copy data across. -->
-        <package android:name="com.rigatoni534.pastaboard" />
-        <package android:name="com.rigatoni534.pastaboard.experimental" />
         <!-- Voice typing uses the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -24,6 +16,8 @@
 
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -50,30 +44,6 @@
             android:noHistory="true"
             android:process=":restart"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <!-- Receives data copied from stable Pastaboard (checks the sender and asks, with a warning if unverified). -->
-        <activity
-            android:name=".transfer.ImportActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="com.rigatoni534.pastaboard.IMPORT_DATA" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/zip" />
-            </intent-filter>
-        </activity>
-
-        <!-- Hands the data zip to the other app, read-only and only for that one request. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.transfer"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/transfer_paths" />
-        </provider>
 
         <service
             android:name=".ime.PastaboardIME"

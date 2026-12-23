@@ -40,6 +40,9 @@ import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import kotlinx.coroutines.launch
 
+/** Shown wherever translation can be turned on, before anything downloads. */
+const val TranslationPrivacy = "It uses Google ML Kit, which sends Google some device and usage info, but not your text."
+
 private enum class ModelState { Checking, Missing, Downloading, Ready, Failed }
 
 /**
@@ -72,7 +75,7 @@ fun TranslationExtra(settings: KeyboardSettings, onChange: ((KeyboardSettings) -
                 Text("Translation", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Translate as you type, right in the keyboard. Downloads a language model once (about 30 MB); " +
-                        "translating then happens on your phone.",
+                        "translating then happens on your phone. " + TranslationPrivacy,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

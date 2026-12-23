@@ -91,8 +91,8 @@ private val Pages = listOf(
         R.drawable.ms_spellcheck_fill, MaterialShapes.SoftBurst,
     ),
     TourPage(
-        "Clipboard and screenshots",
-        "Copy something and it pops up in the toolbar, ready to paste. The clipboard tool keeps your last five copies and anything you pin. Turn on screenshots in Settings → Toolbar to see new ones there too.",
+        "Clipboard",
+        "Copy something and it pops up in the toolbar, ready to paste. The clipboard tool keeps your last five copies and anything you pin.",
         R.drawable.ms_content_paste_fill, MaterialShapes.Cookie6Sided,
     ),
     TourPage(

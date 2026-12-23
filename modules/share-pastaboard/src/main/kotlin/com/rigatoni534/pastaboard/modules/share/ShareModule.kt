@@ -20,7 +20,7 @@ class ShareModule : PastaboardModule {
     }
 
     private companion object {
-        const val DOWNLOAD_URL = "https://github.com/rigatoni534/Pastaboard/releases/latest"
+        const val DOWNLOAD_URL = "https://play.google.com/store/apps/details?id=com.rigatoni534.keyboard"
         const val WEBSITE = "https://rigatoni534.github.io/Pastaboard"
     }
 }

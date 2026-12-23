@@ -6,8 +6,6 @@ import com.rigatoni534.pastaboard.ui.glass.glassBackground
 
 import androidx.compose.foundation.lazy.LazyItemScope
 import com.rigatoni534.pastaboard.ui.PredictiveBackHost
-import android.Manifest
-import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import android.widget.Toast
@@ -179,7 +177,7 @@ private enum class SettingsPage(
     Text("Text correction", "Autocorrect, suggestions, autopunctuation", R.drawable.ms_spellcheck),
     Touch("Smart touch", "Hitboxes that learn how you type", R.drawable.ms_touch_app),
     Toolbar("Toolbar", "Tools above the keys", R.drawable.ms_apps),
-    Clipboard("Clipboard", "History, screenshots, quick paste", R.drawable.ms_content_paste),
+    Clipboard("Clipboard", "History, new copies, quick paste", R.drawable.ms_content_paste),
     Extras("Fun & extras", "Ultra Expressive, snow, translation", R.drawable.ms_download),
     Privacy("Privacy & data", "Stats, learned words, resets", R.drawable.ms_lock),
 }
@@ -784,28 +782,10 @@ private fun LazyListScope.clipboardPage(settings: KeyboardSettings, onChange: ((
 
     item { SectionHeader("In the toolbar") }
     item {
-        SwitchRow(GroupPosition.First, R.drawable.ms_content_paste, "New copies",
+        SwitchRow(GroupPosition.Single, R.drawable.ms_content_paste, "New copies",
             "Show something you just copied in the toolbar, ready to paste",
             settings.clipboardChip) { v -> onChange { it.copy(clipboardChip = v) } }
     }
-    item {
-        val context = LocalContext.current
-        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) onChange { it.copy(screenshotChip = true) }
-            else Toast.makeText(context, "Pastaboard needs photo access to copy new screenshots", Toast.LENGTH_SHORT).show()
-        }
-        SwitchRow(GroupPosition.Last, R.drawable.ms_image, "Automatically copy screenshots",
-            "Each screenshot you take goes straight to your clipboard and pops up in the toolbar, ready to send. Needs photo access.",
-            settings.screenshotChip) { v ->
-            when {
-                !v -> onChange { it.copy(screenshotChip = false) }
-                context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED -> onChange { it.copy(screenshotChip = true) }
-                else -> launcher.launch(permission)
-            }
-        }
-    }
-
     item { SectionHeader("Quick paste") }
     item {
         SwitchRow(GroupPosition.First, R.drawable.ms_send, "Quick paste",
@@ -862,7 +842,7 @@ private fun LazyListScope.extrasPage(settings: KeyboardSettings, onChange: ((Key
     item { Group(position = GroupPosition.Single) { TranslationExtra(settings, onChange) } }
     item {
         Text(
-            "Pastaboard only goes online to download extras you choose. Your typing never leaves your phone.",
+            "Pastaboard doesn't collect what you type. It goes online only for translation and fonts, which come from Google.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 8.dp, top = 12.dp),

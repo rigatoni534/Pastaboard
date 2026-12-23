@@ -39,4 +39,6 @@ class FakeHost(var text: String = "", var selection: String = "", private val se
         override fun put(key: String, value: String?) { if (value == null) store.remove(key) else store[key] = value }
     }
     override fun hasPermission(permission: String) = true
+    override fun runLater(delayMs: Long, task: Runnable) = task.run()
+    override fun pressEnter() { text += "\n" }
 }

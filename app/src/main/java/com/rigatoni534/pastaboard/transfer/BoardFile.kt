@@ -10,6 +10,9 @@ import androidx.annotation.DrawableRes
 import com.rigatoni534.pastaboard.AppChannel
 import com.rigatoni534.pastaboard.MainActivity
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.modules.BuiltInModules
+import com.rigatoni534.pastaboard.modules.ModuleStates
+import com.rigatoni534.pastaboard.modules.ModuleStore
 import com.rigatoni534.pastaboard.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,7 +33,7 @@ enum class BoardPart(val id: String, val title: String, val summary: String, @pa
     Text("text", "Autocorrect & autopunctuation data", "Words you added and the corrections it learned", R.drawable.ms_spellcheck),
     Stats("stats", "Usage stats", "Words, characters and typing time for every day", R.drawable.ms_bar_chart),
     Clipboard("clipboard", "Clipboard history", "Copied and pinned items", R.drawable.ms_content_paste),
-    Modules("modules", "Modules", "Installed modules, their settings and repos", R.drawable.ms_extension),
+    Modules("modules", "Modules", "Which modules are on, and their settings", R.drawable.ms_extension),
     Emoji("emoji", "Recent emoji", "The emoji you used last", R.drawable.ms_sentiment_satisfied),
     ;
 
@@ -56,9 +59,9 @@ object BoardFile {
         "ultra_expressive", "ultra_max", "background_image", "background_preset", "background_dim", "expressive_config",
         "key_opacity", "background_zoom", "background_x", "background_y", "key_blur",
     )
-    private val ToolbarKeys = setOf("toolbar", "omni_tool", "clipboard_chip", "screenshot_chip", "hide_toolbar")
-    /** Never copied: whether setup is done belongs to this phone. */
-    private val NeverKeys = setOf("onboarded")
+    private val ToolbarKeys = setOf("toolbar", "omni_tool", "clipboard_chip", "hide_toolbar")
+    /** Never copied: whether setup is done belongs to this phone, and this app has no screenshot chip. */
+    private val NeverKeys = setOf("onboarded", "screenshot_chip")
 
     private fun settingsFilter(part: BoardPart): ((String) -> Boolean)? = when (part) {
         BoardPart.Theme -> { k -> k in ThemeKeys }
@@ -71,7 +74,6 @@ object BoardFile {
         BoardPart.Theme -> listOf("background_presets")
         BoardPart.Text -> listOf("user_corrections", "user_words", "autopunct_learning")
         BoardPart.Stats -> listOf("typing_stats")
-        BoardPart.Modules -> listOf("module_repos")
         BoardPart.Emoji -> listOf("emoji")
         else -> emptyList()
     }
@@ -79,11 +81,28 @@ object BoardFile {
     /** Stored values per module go along with the modules. */
     private const val ModuleStoragePrefix = "module_storage_"
 
+    /** Built-in modules only: storage left by modules this app doesn't have isn't brought in. */
+    private fun isModuleStorage(name: String) =
+        name.startsWith(ModuleStoragePrefix) && name.removePrefix(ModuleStoragePrefix) in BuiltInModules.ids
+
+    /** Where the GitHub apps' .board files list their modules. The code files beside it are never unpacked. */
+    private const val InstalledList = "files/modules/installed.json"
+
+    private fun modulesIn(dir: File): ModuleStates.Imported {
+        val own = File(dir, "files/${ModuleStates.FileName}")
+        val installed = File(dir, InstalledList)
+        return when {
+            own.exists() -> ModuleStates.Imported(ModuleStates.fromJson(own.readText()), emptyList())
+            installed.exists() -> ModuleStates.fromInstalled(installed.readText())
+            else -> ModuleStates.Imported(emptyMap(), emptyList())
+        }
+    }
+
     private fun filesOf(part: BoardPart): List<String> = when (part) {
         BoardPart.Theme -> listOf("keyboard_background.jpg")
         BoardPart.Touch -> listOf("touch_model.json")
         BoardPart.Clipboard -> listOf("clipboard.json")
-        BoardPart.Modules -> listOf("modules")
+        BoardPart.Modules -> listOf(ModuleStates.FileName)
         else -> emptyList()
     }
 
@@ -191,8 +210,11 @@ object BoardFile {
         error("This isn't a Pastaboard .board file")
     }
 
-    /** Replaces the chosen parts of your data with the ones in the file. Restart afterwards. */
-    suspend fun import(context: Context, uri: Uri, parts: Set<BoardPart>) = withContext(Dispatchers.IO) {
+    /**
+     * Replaces the chosen parts of your data with the ones in the file. Restart afterwards.
+     * Returns the names of modules in the file that aren't built into this app.
+     */
+    suspend fun import(context: Context, uri: Uri, parts: Set<BoardPart>): List<String> = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val staging = File(app.cacheDir, "board-import").apply { deleteRecursively(); mkdirs() }
         val stagingPath = staging.canonicalPath + File.separator
@@ -208,7 +230,9 @@ object BoardFile {
                     if (part !in parts) continue
                     require(".." !in name.split('/') && !name.startsWith("/")) { "Unexpected file: $name" }
                     val rest = name.substringAfter('/')
-                    val allowed = rest == "settings.json" ||
+                    // Google Play doesn't allow bringing in code, so module files stay in the zip.
+                    if (part == BoardPart.Modules && rest.startsWith("files/modules/") && rest != InstalledList) continue
+                    val allowed = rest == "settings.json" || (part == BoardPart.Modules && rest == InstalledList) ||
                         (rest.startsWith("prefs/") && rest.count { it == '/' } == 1) ||
                         (rest.startsWith("files/") && filesOf(part).any { root -> rest.removePrefix("files/").let { it == root || it.startsWith("$root/") } })
                     require(allowed) { "Unexpected file: $name" }
@@ -229,6 +253,7 @@ object BoardFile {
             }
         }
         // Check it all reads before swapping anything in.
+        val modules = modulesIn(File(staging, BoardPart.Modules.id))
         for (part in parts) {
             val dir = File(staging, part.id)
             File(dir, "settings.json").takeIf { it.exists() }?.let { JSONObject(it.readText()) }
@@ -246,7 +271,7 @@ object BoardFile {
             for (name in existing) app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
             File(dir, "prefs").listFiles()?.forEach { f ->
                 val name = f.name.removeSuffix(".json")
-                if (name !in prefsOf(part) && !(part == BoardPart.Modules && name.startsWith(ModuleStoragePrefix))) return@forEach
+                if (name !in prefsOf(part) && !(part == BoardPart.Modules && isModuleStorage(name))) return@forEach
                 val edit = app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
                 for ((k, v) in untyped(JSONObject(f.readText()))) {
                     when (v) {
@@ -261,19 +286,20 @@ object BoardFile {
                 }
                 edit.commit()
             }
+            if (part == BoardPart.Modules) {
+                ModuleStore.replaceStates(app, modules.states)
+                continue
+            }
             // Files: replace the part's files with the file's.
             for (root in filesOf(part)) {
                 val current = File(app.filesDir, root)
                 current.walkBottomUp().forEach { it.setWritable(true); it.delete() }
                 val incoming = File(dir, "files/$root")
-                if (incoming.exists()) {
-                    incoming.copyRecursively(current, overwrite = true)
-                    // Android 14+ only loads module code from read-only files.
-                    current.walkTopDown().filter { it.isFile && it.name.endsWith(".jar") }.forEach { it.setReadOnly() }
-                }
+                if (incoming.exists()) incoming.copyRecursively(current, overwrite = true)
             }
         }
         staging.deleteRecursively()
+        modules.skipped
     }
 
     /** Starts Pastaboard fresh, so everything loads what was just imported. */

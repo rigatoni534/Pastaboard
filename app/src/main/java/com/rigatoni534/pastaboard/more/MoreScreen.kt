@@ -13,7 +13,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Animatable
-import com.rigatoni534.pastaboard.transfer.DataTransfer
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -65,26 +64,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
-import com.rigatoni534.pastaboard.AppChannel
 import com.rigatoni534.pastaboard.settings.Group
 import com.rigatoni534.pastaboard.settings.GroupPosition
 import com.rigatoni534.pastaboard.settings.SectionHeader
 import com.rigatoni534.pastaboard.settings.SettingSubtitle
 import com.rigatoni534.pastaboard.settings.SettingTitle
-import com.rigatoni534.pastaboard.update.ReleaseNotes
-import com.rigatoni534.pastaboard.update.UpdateCard
+import com.rigatoni534.pastaboard.update.PlayReleaseNotes
 import com.rigatoni534.pastaboard.update.WhatsNewDialog
-import com.rigatoni534.pastaboard.update.releaseNoteFor
+import com.rigatoni534.pastaboard.update.playNoteFor
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 
 const val RepoUrl = "https://github.com/rigatoni534/Pastaboard"
+const val PrivacyUrl = "https://rigatoni534.github.io/Pastaboard/privacy.html"
 
 private val Credits = listOf(
     "Material 3 Expressive & Jetpack Compose" to "Google · Apache 2.0",
     "Material Symbols Rounded icons" to "Google · Apache 2.0",
     "Emoji data (androidx.emoji2)" to "Google · Apache 2.0",
     "Emoji names and search words (CLDR)" to "Unicode · Unicode License v3",
+    "Emoji font (Noto Color Emoji)" to "Google · SIL Open Font License 1.1",
+    "English word list (AOSP LatinIME)" to "The Android Open Source Project · Apache 2.0",
+    "Nature backgrounds" to "U.S. National Park Service and others · public domain, via Wikimedia Commons",
     "MaterialKolor color schemes" to "Jordon de Hoog · MIT",
     "Liquid glass (Backdrop)" to "Kyant · Apache 2.0",
     "On-device translation" to "Google ML Kit",
@@ -119,8 +120,8 @@ fun MoreScreen(
                 Column {
                 Text(
                     "A Material 3 Expressive keyboard for Android with smart, trainable hitboxes. " +
-                        "Open source. Your typing never leaves your phone; Pastaboard only goes online " +
-                        "to download extras you choose, like translation.",
+                        "Open source. It doesn't collect what you type, and goes online only for " +
+                        "translation and fonts, which come from Google.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 12.dp),
                 )
@@ -151,11 +152,7 @@ fun MoreScreen(
                 }
             }
             item { Box(Modifier.springIn(entrance, 0)) {
-                if (AppChannel.experimental) {
-                    // This app IS Pastaboard Experimental, so its card is the one at the top.
-                    ExperimentalCard(about = about)
-                } else {
-                    Group(position = GroupPosition.Single) {
+                Group(position = GroupPosition.Single) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             // Tap the logo: it squishes, spins and turns into the next shape.
                             val logoShapes = remember { listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Flower, MaterialShapes.Sunny) }
@@ -196,15 +193,8 @@ fun MoreScreen(
                         }
                         about()
                     }
-                }
             } }
 
-            if (!AppChannel.experimental) {
-                item { Box(Modifier.springIn(entrance, 1)) { Spacer(Modifier.height(6.dp)) } }
-                item { Box(Modifier.springIn(entrance, 1)) { ExperimentalCard() } }
-            }
-            item { Box(Modifier.springIn(entrance, 2)) { SectionHeader("Updates") } }
-            item { Box(Modifier.springIn(entrance, 3)) { UpdateCard(version) } }
             item { Box(Modifier.springIn(entrance, 5)) { Spacer(Modifier.height(2.dp)) } }
             item { Box(Modifier.springIn(entrance, 6)) {
                 var showNotes by rememberSaveable { mutableStateOf(false) }
@@ -212,7 +202,7 @@ fun MoreScreen(
                     SettingTitle(R.drawable.ms_celebration, "What's new")
                     SettingSubtitle("See what changed in this version")
                 }
-                val note = releaseNoteFor(version) ?: ReleaseNotes.first()
+                val note = playNoteFor(version) ?: PlayReleaseNotes.first()
                 if (showNotes) WhatsNewDialog(note) { showNotes = false }
             } }
 
@@ -230,6 +220,12 @@ fun MoreScreen(
                 Group(position = GroupPosition.First, onClick = { openUrl(context, feedbackUrl(version)) }) {
                     SettingTitle(R.drawable.ms_feedback, "Send feedback")
                     SettingSubtitle("Report a bug or suggest an idea on GitHub")
+                }
+            } }
+            item { Box(Modifier.springIn(entrance, 11)) {
+                Group(position = GroupPosition.Middle, onClick = { openUrl(context, PrivacyUrl) }) {
+                    SettingTitle(R.drawable.ms_lock, "Privacy policy")
+                    SettingSubtitle("What Pastaboard keeps, and what it never collects")
                 }
             } }
             item { Box(Modifier.springIn(entrance, 11)) {

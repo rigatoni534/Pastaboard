@@ -1,0 +1,128 @@
+# Checks, tests and builds the Google Play app (the "play" branch).
+#
+#   - Every push to "play" checks the Play rules, runs the tests and builds a test APK.
+#   - Actions > Google Play build > Run workflow (on "play"), or a tag like "play-v3" (the
+#     versionCode), also needs the upload key and makes the .aab to upload in Play Console.
+#
+# Everything is a workflow artifact, never a GitHub release: update-manifest.yml reads those, and
+# Play doesn't take updates from GitHub.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   PLAY_UPLOAD_KEYSTORE_BASE64     the upload keystore, base64-encoded
+#   PLAY_UPLOAD_KEYSTORE_PASSWORD   its password (store and key)
+#   PLAY_UPLOAD_KEY_ALIAS           its alias
+# Until they exist, the test APK is signed with a throwaway key: uninstall it before the next one.
+name: Google Play build
+
+on:
+  push:
+    branches: [play]
+    tags: ["play-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.event_name == 'push' }}
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Google Play rules
+        run: python3 tools/check_play.py
+      - name: Check the tag
+        if: github.ref_type == 'tag'
+        run: |
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          [ "$GITHUB_REF_NAME" = "play-v$code" ] || {
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match versionCode $code"; exit 1; }
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the app's and modules' unit tests
+        run: bash ./gradlew --no-daemon test -x testReleaseUnitTest
+
+  build:
+    needs: rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install the Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build the bundle and the APK
+        run: bash ./gradlew --no-daemon bundleRelease assembleRelease
+      - name: Check the built APK
+        run: python3 tools/check_play.py app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          FOR_PLAY: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          ks="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f "$ks" "$RUNNER_TEMP/aligned.apk"' EXIT
+          name="Pastaboard-Play-$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)"
+          mkdir -p out
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            # A secret pasted from PowerShell can carry CR or spaces; strip them before decoding.
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$ks" || {
+              echo "::error::PLAY_UPLOAD_KEYSTORE_BASE64 is not valid base64"; exit 1; }
+            jarsigner -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD \
+              -sigalg SHA256withRSA -digestalg SHA-256 \
+              -signedjar "out/$name.aab" app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS" > /dev/null
+            jarsigner -verify "out/$name.aab" | grep -q "jar verified" || {
+              echo "::error::The bundle isn't signed"; exit 1; }
+          elif [ "$FOR_PLAY" = true ]; then
+            echo "::error::Add the PLAY_UPLOAD_* secrets first (see the top of this workflow)"; exit 1
+          else
+            echo "::notice::No upload key yet: the test APK is signed with a throwaway key"
+            export KEYSTORE_PASSWORD=throwaway KEY_ALIAS=test
+            keytool -genkeypair -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Pastaboard test build"
+          fi
+          "$bt/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" sign --ks "$ks" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" \
+            --out "out/$name-test.apk" "$RUNNER_TEMP/aligned.apk"
+          "$bt/apksigner" verify "out/$name-test.apk"
+          rm -f out/*.idsig
+          sha256sum out/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pastaboard-play
+          path: out/
+          if-no-files-found: error
+      - name: Keep the R8 mapping (for reading crash reports)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapping
+          path: app/build/outputs/mapping/release/mapping.txt

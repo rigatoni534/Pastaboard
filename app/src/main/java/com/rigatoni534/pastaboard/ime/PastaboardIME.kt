@@ -1,13 +1,7 @@
 package com.rigatoni534.pastaboard.ime
 
 import com.rigatoni534.pastaboard.touch.TrainerSession
-import android.content.ClipDescription
 import android.content.Context
-import androidx.core.view.inputmethod.EditorInfoCompat
-import androidx.core.view.inputmethod.InputConnectionCompat
-import androidx.core.view.inputmethod.InputContentInfoCompat
-import com.rigatoni534.pastaboard.ime.tools.FreshScreenshot
-import com.rigatoni534.pastaboard.ime.tools.ScreenshotWatcher
 import android.content.Intent
 import android.icu.text.BreakIterator
 import android.net.Uri
@@ -85,7 +79,6 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     private lateinit var clipboard: ClipboardStore
     private lateinit var assist: TypingAssist
     private lateinit var modules: ModuleRuntime
-    private lateinit var screenshots: ScreenshotWatcher
     /** Floating keyboard's bounds in window coordinates (null when docked). */
     private var floatingBounds: Rect? = null
     /** Password / incognito field: no letter model, no learning. */
@@ -138,11 +131,9 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         })
         assist.wordHook = modules::transformWord
         assist.onRelabel = { sample, key, weight -> learner.relabel(sample, key, weight) }
-        // "Automatically copy screenshots": each new one goes straight onto the clipboard.
-        screenshots = ScreenshotWatcher(this) { shot -> clipboard.setImage(shot.uri, "Screenshot") }
-        // (Re)load modules whenever they're installed, toggled or changed in the app.
+        // (Re)load modules whenever they're toggled or changed in the app.
         lifecycleScope.launch {
-            snapshotFlow { ModuleStore.version }.collect { modules.reload(ModuleStore.appVersion) }
+            snapshotFlow { ModuleStore.version }.collect { modules.reload() }
         }
 
         // Read settings once up front (tiny file) so the first frame already has the right theme.
@@ -161,7 +152,6 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 learner.enabled = it.learnFromTyping && !sensitive && !trainerField
                 stats.enabled = it.statsEnabled && !sensitive && !trainerField
                 assist.settings = it
-                screenshots.setEnabled(it.screenshotChip)
                 clipboard.configure(it.clipboardEnabled, it.clipRecentCount, it.clipRecentMinutes)
                 if (floatingChanged) refreshInsets()
             }
@@ -198,7 +188,6 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 autoCaps = assist.capsRequested,
                                 moduleItems = modules.items,
                                 style = style,
-                                screenshot = screenshots.fresh?.takeIf { settings.screenshotChip },
                                 showHitboxes = settings.alwaysShowHitboxes || (trainerField && TrainerSession.showHitboxes),
                                 actions = actions,
                             )
@@ -237,8 +226,6 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        // Photo access may have been granted since the keyboard started.
-        screenshots.setEnabled(settings.screenshotChip)
         val options = info?.imeOptions ?: 0
         enterAction = if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) {
             EditorInfo.IME_ACTION_NONE
@@ -285,7 +272,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
-        // Anything a module was repeating (like Spammer) stops when the keyboard closes.
+        // Anything a module was repeating stops when the keyboard closes.
         modules.cancelTimers()
         learner.clear()
         stats.flush()
@@ -297,7 +284,6 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         // super.onDestroy() calls onFinishInputView(), so it must run before we mark DESTROYED.
         super.onDestroy()
         clipboard.stop()
-        screenshots.setEnabled(false)
         modules.unloadAll()
         moveTo(Lifecycle.State.DESTROYED)
         store.clear()
@@ -409,23 +395,6 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         override fun updateSettings(transform: (KeyboardSettings) -> KeyboardSettings) {
             lifecycleScope.launch { SettingsRepository.update(applicationContext, transform) }
         }
-
-        override fun insertScreenshot(screenshot: FreshScreenshot) {
-            screenshots.dismiss()
-            val ic = currentInputConnection ?: return
-            val info = currentInputEditorInfo
-            val accepts = info != null && EditorInfoCompat.getContentMimeTypes(info).any { ClipDescription.compareMimeTypes("image/png", it) }
-            if (accepts) {
-                val content = InputContentInfoCompat(screenshot.uri, ClipDescription("Screenshot", arrayOf("image/png")), null)
-                InputConnectionCompat.commitContent(ic, info, content, InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null)
-            } else {
-                // This app can't take images from keyboards: copy it so it can be pasted instead.
-                clipboard.setImage(screenshot.uri, "Screenshot")
-                Toast.makeText(this@PastaboardIME, "Screenshot copied. Paste it where you need it.", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        override fun dismissScreenshot() = screenshots.dismiss()
 
         override fun quickPaste(text: String) {
             commitText(text)

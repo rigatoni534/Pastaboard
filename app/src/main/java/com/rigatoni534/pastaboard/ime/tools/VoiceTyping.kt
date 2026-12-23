@@ -333,7 +333,7 @@ fun VoicePanel(
 ) {
     val context = LocalContext.current
     if (!hasMicPermission(context)) {
-        VoiceMessage("Voice typing needs the microphone", "Pastaboard only listens while voice typing is open.", "Allow microphone", onRequestPermission)
+        VoiceMessage("Voice typing needs the microphone", "It only listens while voice typing is open. $VoicePrivacy", "Allow microphone", onRequestPermission)
         return
     }
     if (!SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -361,6 +361,9 @@ fun VoicePanel(
     }
 }
 
+/** Shown before asking for the microphone. */
+private const val VoicePrivacy = "Your phone's speech service gets the audio and may process it online."
+
 /** Voice typing in just the toolbar: the keys stay where they are. */
 @Composable
 fun VoiceBar(
@@ -379,7 +382,10 @@ fun VoiceBar(
         }
         when {
             !hasMicPermission(context) -> {
-                Text("Voice typing needs the microphone", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text("Voice typing needs the microphone", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    Text(VoicePrivacy, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
                 TextButton(onClick = onRequestPermission) { Text("Allow") }
             }
             !SpeechRecognizer.isRecognitionAvailable(context) -> {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. What you copied, words learned from your typing and stats stay out of cloud backup.
+     Moving straight to a new phone (device-transfer) still copies everything. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="clipboard.json" />
+        <exclude domain="sharedpref" path="user_words.xml" />
+        <exclude domain="sharedpref" path="user_corrections.xml" />
+        <exclude domain="sharedpref" path="autopunct_learning.xml" />
+        <exclude domain="sharedpref" path="typing_stats.xml" />
+    </cloud-backup>
+</data-extraction-rules>

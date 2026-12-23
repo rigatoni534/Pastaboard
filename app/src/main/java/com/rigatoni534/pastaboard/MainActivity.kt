@@ -11,7 +11,6 @@ import com.rigatoni534.pastaboard.ui.smartRoot
 import com.rigatoni534.pastaboard.ui.smartTap
 import android.Manifest
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
@@ -46,19 +45,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import android.content.pm.PackageInstaller
 import androidx.compose.runtime.LaunchedEffect
 import com.rigatoni534.pastaboard.home.HomeScreen
-import com.rigatoni534.pastaboard.update.UpdatePopup
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.rigatoni534.pastaboard.update.UpdateNotice
-import com.rigatoni534.pastaboard.update.Updater
 import com.rigatoni534.pastaboard.tour.TourScreen
 import com.rigatoni534.pastaboard.ui.glass.AlertDialog
 import com.rigatoni534.pastaboard.ui.glass.TextButton
 import com.rigatoni534.pastaboard.update.WhatsNewDialog
-import com.rigatoni534.pastaboard.update.releaseNoteFor
+import com.rigatoni534.pastaboard.update.playNoteFor
 import com.rigatoni534.pastaboard.modules.ModuleStore
 import com.rigatoni534.pastaboard.modules.ModulesScreen
 import com.rigatoni534.pastaboard.more.MoreScreen
@@ -159,9 +152,9 @@ class MainActivity : ComponentActivity() {
         val prefs = remember { getSharedPreferences("app", MODE_PRIVATE) }
         val current = AppChannel.displayVersion
         var note by remember {
-            mutableStateOf(
-                if (prefs.getString("last_seen_version", null) != current) releaseNoteFor(current) else null,
-            )
+            // Nothing's new on a fresh install.
+            val seen = prefs.getString("last_seen_version", null)
+            mutableStateOf(if (seen != null && seen != current) playNoteFor(current) else null)
         }
         LaunchedEffect(Unit) { if (note == null) prefs.edit().putString("last_seen_version", current).apply() }
         note?.let {
@@ -172,43 +165,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Package installer callbacks (updates) and the keyboard's microphone permission request. */
+    /** The keyboard's microphone permission request. */
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == Updater.ActionInstallStatus) {
-            when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    @Suppress("DEPRECATION")
-                    intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let(::launchInstallerConfirmation)
-                }
-                PackageInstaller.STATUS_SUCCESS -> Unit
-                else -> Toast.makeText(
-                    this,
-                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "The update didn't install",
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-            return
-        }
         if (intent?.getBooleanExtra(EXTRA_REQUEST_MIC, false) == true) {
             intent.removeExtra(EXTRA_REQUEST_MIC)
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
-    }
-
-    /**
-     * Any app can start this activity, so only open the confirmation screen if it really belongs
-     * to the system's package installer, and never pass on access to files or links.
-     */
-    private fun launchInstallerConfirmation(confirm: Intent) {
-        val target = packageManager.resolveActivity(confirm, 0)?.activityInfo ?: return
-        val system = target.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
-        if (!system || target.packageName == packageName) return
-        confirm.removeFlags(
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
-        )
-        confirm.setClassName(target.packageName, target.name)
-        runCatching { startActivity(confirm) }
     }
 
     private fun openKeyboardList() = startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -222,9 +184,6 @@ class MainActivity : ComponentActivity() {
         // Full-screen pages over the tabs: "stats", "extras" or "wrapped:<year>".
         var page by rememberSaveable { mutableStateOf<String?>(null) }
         val status = rememberImeStatus()
-        // Every time the app opens (or comes back to the front), look for a newer release.
-        LifecycleEventEffect(Lifecycle.Event.ON_START) { UpdateNotice.onAppOpened(this@MainActivity, AppChannel.displayVersion) }
-
         if (showTour) {
             com.rigatoni534.pastaboard.ui.PredictiveBackPage(onBack = { showTour = false }) {
                 TourScreen(onDone = { showTour = false })
@@ -430,7 +389,6 @@ class MainActivity : ComponentActivity() {
             )
         }
         com.rigatoni534.pastaboard.ui.SmartBurstOverlay()
-        UpdatePopup()
         }
     }
 
@@ -451,7 +409,7 @@ class MainActivity : ComponentActivity() {
             onDismissRequest = ::done,
             icon = { Icon(painterResource(R.drawable.ms_redeem), null) },
             title = { Text("Merry Christmas! 🎄") },
-            text = { Text("Your Pastaboard Wrapped $year is ready: your whole year of typing, with a few fun facts.") },
+            text = { Text("Your $year in typing is ready: your whole year, with a few fun facts.") },
             confirmButton = {
                 TextButton(onClick = {
                     done()

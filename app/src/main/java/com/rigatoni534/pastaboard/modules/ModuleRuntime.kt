@@ -22,28 +22,11 @@ import com.rigatoni534.pastaboard.module.api.FetchCallback
 import com.rigatoni534.pastaboard.module.api.ModulePermissions
 import com.rigatoni534.pastaboard.module.api.ModuleStorage
 import com.rigatoni534.pastaboard.module.api.WordHandler
-import dalvik.system.DexClassLoader
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
-
-/** Reads at most [limit] bytes. */
-private fun InputStream.readNBytesCompat(limit: Int): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
-    val buf = ByteArray(16 * 1024)
-    while (out.size() < limit) {
-        val n = read(buf, 0, minOf(buf.size, limit - out.size()))
-        if (n < 0) break
-        out.write(buf, 0, n)
-    }
-    return out.toByteArray()
-}
 
 /**
- * Runs enabled modules inside the keyboard (never in the app). Each module gets its own class
- * loader and a [ModuleHost] limited to keyboard actions; a module that throws is skipped and its
- * error shown in the Modules tab.
+ * Runs enabled modules inside the keyboard (never in the app). Modules are compiled
+ * in ([BuiltInModules]); each gets a [ModuleHost] limited to what its listing asks for, and one that
+ * throws is skipped and its error shown in the Modules tab.
  */
 class ModuleRuntime(private val bridge: Bridge) {
     /** What modules may do to the text field / user, provided by the keyboard service. */
@@ -75,13 +58,11 @@ class ModuleRuntime(private val bridge: Bridge) {
     private val handlers = HashMap<String, ToolbarActionHandler>()
     private val wordHandlers = ArrayList<WordHandler>()
     private val mainHandler = Handler(Looper.getMainLooper())
-    /** Class loaders are reused while a module's file is unchanged (settings changes reload often). */
-    private val loaders = HashMap<String, Pair<Long, ClassLoader>>()
     private val loaded = ArrayList<PastaboardModule>()
     /** Tags every [ModuleHost.runLater] task so they can all be cancelled at once. */
     private val timerToken = Any()
 
-    fun reload(appVersion: String) {
+    fun reload() {
         unloadAll()
         val newOverrides = LinkedHashMap<String, String>()
         val newHidden = HashSet<String>()
@@ -90,18 +71,9 @@ class ModuleRuntime(private val bridge: Bridge) {
 
         for (installed in ModuleStore.all().filter { it.enabled }) {
             val m = installed.manifest
-            if (!ModuleStore.isCompatible(m, appVersion)) {
-                ModuleStore.loadErrors[m.id] = "Needs Pastaboard ${m.supportedRange} (module API ${m.api})"
-                continue
-            }
             try {
-                val jar = ModuleStore.jarFile(m.id)
-                check(jar.exists()) { "Module file is missing. Reinstall it." }
-                val stamp = jar.lastModified() xor jar.length()
-                val loader = loaders[m.id]?.takeIf { it.first == stamp }?.second
-                    ?: DexClassLoader(jar.absolutePath, null, null, javaClass.classLoader).also { loaders[m.id] = stamp to it }
-                val module = loader.loadClass(m.entry).getDeclaredConstructor().newInstance() as PastaboardModule
-                module.onLoad(hostFor(m.id, newOverrides, newHidden, newStyle))
+                val module = checkNotNull(BuiltInModules.create(m.id)) { "This module isn't built in" }
+                module.onLoad(hostFor(m, newOverrides, newHidden, newStyle))
                 loaded += module
                 m.actions.forEach { a -> newItems += ToolbarItem(moduleActionId(m.id, a.id), a.label, iconPath = a.icon) }
                 ModuleStore.loadErrors.remove(m.id)
@@ -148,14 +120,16 @@ class ModuleRuntime(private val bridge: Bridge) {
     }
 
     private fun hostFor(
-        moduleId: String,
+        manifest: ModuleManifest,
         overrides: MutableMap<String, String>,
         hidden: MutableSet<String>,
         style: MutableMap<String, String>,
     ) =
         object : ModuleHost {
-            // Permissions are re-read on every call, so turning one off works right away.
-            private fun allowed(p: String) = ModuleStore.get(moduleId)?.granted?.contains(p) == true
+            private val moduleId = manifest.id
+
+            // Built-in modules never go online, whatever their listing says.
+            private fun allowed(p: String) = p != ModulePermissions.INTERNET && p in manifest.permissions
 
             override val apiVersion = ModuleApi.VERSION
             override val pastaboardVersion = ModuleStore.appVersion
@@ -196,23 +170,7 @@ class ModuleRuntime(private val bridge: Bridge) {
             }
 
             override fun fetch(url: String, callback: FetchCallback) {
-                if (!allowed(ModulePermissions.INTERNET) || !url.startsWith("https://")) {
-                    mainHandler.post { callback.onResult(null) }
-                    return
-                }
-                thread(name = "module-fetch") {
-                    val body = runCatching {
-                        val conn = URL(url).openConnection() as HttpURLConnection
-                        conn.connectTimeout = 10_000
-                        conn.readTimeout = 15_000
-                        try {
-                            if (conn.responseCode in 200..299) conn.inputStream.use { String(it.readNBytesCompat(1_000_000)) } else null
-                        } finally {
-                            conn.disconnect()
-                        }
-                    }.getOrNull()
-                    mainHandler.post { runCatching { callback.onResult(body) } }
-                }
+                mainHandler.post { callback.onResult(null) }
             }
 
             override val storage = object : ModuleStorage {
