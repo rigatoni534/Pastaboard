@@ -1,8 +1,8 @@
 {
-  "version": "v29",
+  "version": "v30",
   "versionCode": 16,
-  "name": "Pastaboard Experimental v29",
-  "notes": "",
+  "name": "Pastaboard Experimental v30",
+  "notes": "- Voice typing uses the on-device speech engine where available: one continuous session, no restarts.\n- Fixed voice typing toggling itself in the background.\n- New Censor swear words toggle, off by default.\n- Soft new start and stop chimes.",
   "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v29/Pastaboard-Experimental-v29.apk",
   "file": "Pastaboard-Experimental-v29.apk",
   "size": 45612149,
