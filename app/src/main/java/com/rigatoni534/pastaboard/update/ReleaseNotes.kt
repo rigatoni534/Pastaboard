@@ -5,6 +5,16 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v30",
+        "Better voice typing",
+        listOf(
+            "Voice typing uses your phone's on-device speech engine where it has one: one continuous session instead of restarting after every sentence",
+            "Fixed voice typing turning itself on and off in the background: it now stops the moment the keyboard hides, and ends after a long silence",
+            "New: Censor swear words, off by default, so you get the real word instead of \"f***\"",
+            "Soft new chimes when voice typing starts and stops (can be turned off)",
+        ),
+    ),
+    ReleaseNote(
         "v29",
         "Warming up the keyboard",
         listOf(

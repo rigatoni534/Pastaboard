@@ -93,10 +93,39 @@ internal fun tidySpeech(raw: String, sentenceStart: Boolean): String {
     return sb.toString().replace(Regex("\\bi\\b"), "I")
 }
 
+/** What the voice settings say, handed to each session. */
+data class VoiceOptions(val onDevice: Boolean = true, val censor: Boolean = false, val sounds: Boolean = true)
+
+private val SwearStems = listOf(
+    "motherfuck", "fuck", "shit", "bitch", "asshole", "bastard", "cunt", "dick", "pussy", "cock", "whore",
+)
+private val SwearRegex = Regex("\\b(" + SwearStems.joinToString("|") + ")(\\w*)", RegexOption.IGNORE_CASE)
+
+/** "f***" → "fuck": speech services mask these by first letter and length, so put them back. */
+private val Unmasked = mapOf(
+    "f3" to "fuck", "s3" to "shit", "b4" to "bitch", "a2" to "ass", "a6" to "asshole", "b6" to "bastard",
+    "c3" to "cunt", "d3" to "dick", "p4" to "pussy", "w4" to "whore", "m9" to "motherfuck", "m10" to "motherfucker",
+)
+private val MaskedRegex = Regex("(?<![A-Za-z])([A-Za-z])(\\*{2,})([A-Za-z']*)")
+
+/** Swear words as you said them (censor off), or masked like "f***" (censor on), whatever the engine did. */
+internal fun filterSwears(text: String, censor: Boolean): String =
+    if (censor) {
+        SwearRegex.replace(text) { m -> val stem = m.groupValues[1]; stem.first() + "*".repeat(stem.length - 1) + m.groupValues[2] }
+    } else {
+        MaskedRegex.replace(text) { m ->
+            val first = m.groupValues[1]
+            val word = Unmasked[first.lowercase() + m.groupValues[2].length] ?: return@replace m.value
+            val rest = word.drop(1).let { if (m.groupValues[3].isNotEmpty() && m.groupValues[3].all { it.isUpperCase() }) it.uppercase() else it }
+            first + rest + m.groupValues[3]
+        }
+    }
+
 /**
- * One voice typing session: keeps listening across pauses until stopped, and quietly retries the
- * hiccups speech services have (busy, a dropped connection, a client error after a restart)
- * instead of showing an error for each one.
+ * One voice typing session. Where the phone has an on-device speech model (Android 13+), it runs
+ * one continuous segmented session: no restarting (and no restart beeps) between sentences.
+ * Otherwise it uses the phone's speech service and starts again after each pause. Hiccups are
+ * retried quietly, a long silence ends it, and it stops for good the moment the keyboard hides.
  */
 @Stable
 class VoiceSession internal constructor(private val context: Context) {
@@ -115,57 +144,128 @@ class VoiceSession internal constructor(private val context: Context) {
     internal var onFinal: (String) -> Unit = {}
     internal var onStop: () -> Unit = {}
     internal var sentenceStart: () -> Boolean = { true }
+    internal var options = VoiceOptions()
 
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
+    private var recognizerOnDevice = false
     private var session = 0
     /** Hiccups in a row; past a few, it's a real problem worth saying. */
     private var retries = 0
+    /** Restarts in a row with nothing heard; past this, it stops instead of looping forever. */
+    private var quietRuns = 0
     private var withLanguage = true
     private var gotResults = false
+    /** The on-device engine failed here (no model for the language, say): use the speech service. */
+    private var onDeviceFailed = false
+    /** Set once the keyboard hid or the panel closed: nothing may start again. */
+    private var dead = false
+
+    private val useOnDevice: Boolean
+        get() = options.onDevice && !onDeviceFailed && Build.VERSION.SDK_INT >= 33 &&
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
 
     fun toggle() {
         if (wanted) stop() else start()
     }
 
     fun start() {
+        if (dead) return
         wanted = true
         retries = 0
+        quietRuns = 0
         status = "Starting…"
-        begin(0)
+        // Chime first, then listen, so the chime isn't heard as speech.
+        if (options.sounds) VoiceChime.start(context)
+        begin(if (options.sounds) 220 else 0)
     }
 
     fun stop() {
+        if (!wanted) return
         wanted = false
+        handler.removeCallbacksAndMessages(null)
         // Finishes the sentence you were saying; its result still arrives.
         recognizer?.stopListening()
         status = "Tap the mic to keep talking"
+        if (options.sounds) VoiceChime.stop(context)
     }
 
-    fun release() {
+    /** The keyboard hid: stop dead, no sound, never restart. */
+    fun halt() {
+        val was = wanted || listening
+        dead = true
         wanted = false
+        listening = false
+        level = 0f
         handler.removeCallbacksAndMessages(null)
+        session++
         recognizer?.let {
-            it.cancel()
-            it.destroy()
+            runCatching { it.cancel() }
+            runCatching { it.destroy() }
         }
         recognizer = null
-        onStop()
+        if (was) onStop()
     }
+
+    fun release() = halt()
 
     private fun begin(delayMs: Long) {
         handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ if (wanted) listen() }, delayMs)
+        handler.postDelayed({ if (wanted && !dead) listen() }, delayMs)
+    }
+
+    private fun quietOrStop(delayMs: Long) {
+        quietRuns++
+        if (quietRuns > 12) {
+            wanted = false
+            status = "Stopped after a long quiet. Tap the mic to talk."
+            if (options.sounds) VoiceChime.stop(context)
+        } else {
+            begin(delayMs)
+        }
+    }
+
+    private fun deliver(text: String?, final: Boolean) {
+        if (text.isNullOrBlank()) return
+        quietRuns = 0
+        val tidy = filterSwears(tidySpeech(text, sentenceStart()), options.censor)
+        heard = tidy
+        if (final) onFinal(tidy) else onPartial(tidy)
     }
 
     private fun listen() {
-        recognizer?.destroy()
+        val onDevice = useOnDevice
+        // Keep one recognizer for the whole session; only make a new one when the engine changes.
+        val r = recognizer?.takeIf { recognizerOnDevice == onDevice } ?: run {
+            recognizer?.let { runCatching { it.destroy() } }
+            val made = if (onDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            else SpeechRecognizer.createSpeechRecognizer(context)
+            recognizerOnDevice = onDevice
+            recognizer = made
+            made
+        }
         val id = ++session
         gotResults = false
-        val r = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer = r
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+            // Give longer pauses before deciding you're done, so a breath doesn't cut a sentence.
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, if (onDevice) 1500L else 2500L)
+            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, if (onDevice) 1200L else 2000L)
+        if (withLanguage) intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Let the service add punctuation and capitals itself where it can.
+            intent.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+            intent.putExtra(RecognizerIntent.EXTRA_MASK_OFFENSIVE_WORDS, options.censor)
+            if (onDevice) {
+                // One long session cut into sentences at each pause, instead of a restart per sentence.
+                intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS)
+            }
+        }
         r.setRecognitionListener(object : RecognitionListener {
-            fun current() = id == session
+            fun current() = id == session && !dead
 
             override fun onReadyForSpeech(params: Bundle?) {
                 if (!current()) return
@@ -191,13 +291,25 @@ class VoiceSession internal constructor(private val context: Context) {
                 val noLanguage = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                 when {
                     !wanted -> status = "Tap the mic to keep talking"
-                    // Silence just means you paused: keep going.
-                    quiet -> begin(150)
+                    // Silence just means you paused: keep going (for a while).
+                    quiet -> quietOrStop(150)
+                    // No on-device model for this language: fetch it for next time, use the speech service now.
+                    noLanguage && recognizerOnDevice -> {
+                        if (Build.VERSION.SDK_INT >= 33) runCatching { r.triggerModelDownload(intent) }
+                        onDeviceFailed = true
+                        begin(100)
+                    }
                     noLanguage && withLanguage -> {
                         withLanguage = false
                         begin(100)
                     }
-                    hiccup && retries < 4 -> {
+                    // The on-device engine keeps hiccuping: the speech service it is.
+                    hiccup && recognizerOnDevice && retries >= 2 -> {
+                        onDeviceFailed = true
+                        retries = 0
+                        begin(200)
+                    }
+                    hiccup && retries < 6 -> {
                         retries++
                         status = "Listening…"
                         begin(250L * retries)
@@ -210,6 +322,7 @@ class VoiceSession internal constructor(private val context: Context) {
                             SpeechRecognizer.ERROR_AUDIO -> "Couldn't use the microphone. Tap to retry."
                             else -> "Voice typing stopped. Tap the mic to try again."
                         }
+                        if (options.sounds) VoiceChime.stop(context)
                     }
                 }
             }
@@ -220,41 +333,33 @@ class VoiceSession internal constructor(private val context: Context) {
                 listening = false
                 level = 0f
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) {
-                    val tidy = tidySpeech(text, sentenceStart())
-                    heard = tidy
-                    onFinal(tidy)
-                } else {
-                    onStop()
-                }
-                if (wanted) begin(100) else status = "Tap the mic to keep talking"
+                if (text.isNullOrBlank()) onStop() else deliver(text, final = true)
+                if (!wanted) status = "Tap the mic to keep talking"
+                else if (text.isNullOrBlank()) quietOrStop(100) else begin(100)
+            }
+
+            // Segmented sessions: each sentence arrives here while the session keeps listening.
+            override fun onSegmentResults(segmentResults: Bundle) {
+                if (!current()) return
+                val text = segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (text.isNullOrBlank()) quietRuns++ else deliver(text, final = true)
+            }
+
+            override fun onEndOfSegmentedSession() {
+                if (!current()) return
+                gotResults = true
+                listening = false
+                level = 0f
+                onStop()
+                if (wanted) quietOrStop(100) else status = "Tap the mic to keep talking"
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
                 if (!current()) return
-                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let {
-                        val tidy = tidySpeech(it, sentenceStart())
-                        heard = tidy
-                        onPartial(tidy)
-                    }
+                deliver(partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull(), final = false)
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-            // Give longer pauses before deciding you're done, so a breath doesn't cut a sentence.
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
-            .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
-        if (withLanguage) intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-        if (Build.VERSION.SDK_INT >= 33) {
-            // Let the service add punctuation and capitals itself where it can.
-            intent.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
-        }
         runCatching { r.startListening(intent) }.onFailure {
             if (retries < 4) {
                 retries++
@@ -270,6 +375,8 @@ fun rememberVoiceSession(
     onFinal: (String) -> Unit,
     onStop: () -> Unit,
     sentenceStart: () -> Boolean = { true },
+    options: VoiceOptions = VoiceOptions(),
+    onHidden: () -> Unit = {},
 ): VoiceSession {
     val context = LocalContext.current
     val session = remember { VoiceSession(context) }
@@ -277,15 +384,92 @@ fun rememberVoiceSession(
     val final by rememberUpdatedState(onFinal)
     val stop by rememberUpdatedState(onStop)
     val start by rememberUpdatedState(sentenceStart)
+    val hidden by rememberUpdatedState(onHidden)
     session.onPartial = { partial(it) }
     session.onFinal = { final(it) }
     session.onStop = { stop() }
     session.sentenceStart = { start() }
-    DisposableEffect(Unit) {
-        if (hasMicPermission(context) && SpeechRecognizer.isRecognitionAvailable(context)) session.start()
-        onDispose { session.release() }
+    session.options = options
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        // The keyboard stays composed while hidden: stop listening the moment it goes away.
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                session.halt()
+                hidden()
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        val visible = owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        if (visible && hasMicPermission(context) && SpeechRecognizer.isRecognitionAvailable(context)) session.start()
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            session.release()
+        }
     }
     return session
+}
+
+/**
+ * Voice typing's sounds: soft, round two-note chimes (up to start, down to stop), made on the spot
+ * from sine waves with a gentle fade, like the quiet system sounds on recent Pixels.
+ */
+internal object VoiceChime {
+    private const val RATE = 48_000
+    private val up by lazy { chime(listOf(659.25 to 0.0, 987.77 to 0.075), 0.16) }
+    private val down by lazy { chime(listOf(987.77 to 0.0, 659.25 to 0.075), 0.13) }
+
+    fun start(context: Context) = play(up)
+    fun stop(context: Context) = play(down)
+
+    private fun chime(notes: List<Pair<Double, Double>>, peak: Double): ShortArray {
+        val length = 0.42
+        val out = DoubleArray((RATE * length).toInt())
+        for ((freq, at) in notes) {
+            val from = (at * RATE).toInt()
+            for (i in from until out.size) {
+                val t = (i - from) / RATE.toDouble()
+                val attack = (t / 0.012).coerceAtMost(1.0)
+                val env = attack * kotlin.math.exp(-t / 0.085)
+                // A pure tone with a whisper of its octave: round, not beepy.
+                val wave = kotlin.math.sin(2 * Math.PI * freq * t) + 0.12 * kotlin.math.sin(4 * Math.PI * freq * t)
+                out[i] += wave * env
+            }
+        }
+        val fadeOut = (RATE * 0.04).toInt()
+        return ShortArray(out.size) { i ->
+            val tail = if (i > out.size - fadeOut) (out.size - i) / fadeOut.toDouble() else 1.0
+            (out[i] * peak * tail * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort()
+        }
+    }
+
+    private fun play(samples: ShortArray) {
+        Thread {
+            runCatching {
+                val track = android.media.AudioTrack.Builder()
+                    .setAudioAttributes(
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build(),
+                    )
+                    .setAudioFormat(
+                        android.media.AudioFormat.Builder()
+                            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(RATE)
+                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                            .build(),
+                    )
+                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                    .setBufferSizeInBytes(samples.size * 2)
+                    .build()
+                track.write(samples, 0, samples.size)
+                track.play()
+                Thread.sleep(samples.size * 1000L / RATE + 60)
+                track.release()
+            }
+        }.start()
+    }
 }
 
 /** The mic button: a circle that blooms into a cookie as you speak. */
@@ -330,6 +514,7 @@ fun VoicePanel(
     onDone: () -> Unit,
     onRequestPermission: () -> Unit,
     sentenceStart: () -> Boolean = { true },
+    options: VoiceOptions = VoiceOptions(),
 ) {
     val context = LocalContext.current
     if (!hasMicPermission(context)) {
@@ -340,7 +525,7 @@ fun VoicePanel(
         VoiceMessage("No speech recognition on this phone", "Install or enable a voice typing service (like Google's) and try again.", "Close", onDone)
         return
     }
-    val session = rememberVoiceSession(onPartial, onFinal, onStop, sentenceStart)
+    val session = rememberVoiceSession(onPartial, onFinal, onStop, sentenceStart, options, onHidden = onDone)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(
             session.status,
@@ -370,6 +555,7 @@ fun VoiceBar(
     onDone: () -> Unit,
     onRequestPermission: () -> Unit,
     sentenceStart: () -> Boolean = { true },
+    options: VoiceOptions = VoiceOptions(),
 ) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -386,7 +572,7 @@ fun VoiceBar(
                 Text("No speech recognition on this phone", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
             }
             else -> {
-                val session = rememberVoiceSession(onPartial, onFinal, onStop, sentenceStart)
+                val session = rememberVoiceSession(onPartial, onFinal, onStop, sentenceStart, options, onHidden = onDone)
                 MicButton(session, 36.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(

@@ -199,6 +199,12 @@ data class KeyboardSettings(
     val fireworksRate: Float = 1f,
     /** Voice typing stays in the toolbar instead of covering the keys. */
     val voiceCompact: Boolean = false,
+    /** Use the phone's on-device speech engine when it has one (continuous, no restarts). */
+    val voiceOnDevice: Boolean = true,
+    /** Mask swear words in voice typing ("f***"). Off: you get the real word. */
+    val voiceCensor: Boolean = false,
+    /** Soft start and stop sounds for voice typing. */
+    val voiceSounds: Boolean = true,
     /** Animations follow what you tapped: it swells into the page it opens. */
     val smartExpressive: Boolean = false,
     /** Extras: snow falls over the app (only in season, Dec 1 – Feb 1). */
@@ -341,6 +347,9 @@ object SettingsRepository {
     private val FIREWORKS_KEYBOARD = booleanPreferencesKey("fireworks_keyboard")
     private val FIREWORKS_RATE = floatPreferencesKey("fireworks_rate")
     private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
+    private val VOICE_ON_DEVICE = booleanPreferencesKey("voice_on_device")
+    private val VOICE_CENSOR = booleanPreferencesKey("voice_censor")
+    private val VOICE_SOUNDS = booleanPreferencesKey("voice_sounds")
     private val SYMBOL_ROW = booleanPreferencesKey("extra_symbol_row")
     private val HIDE_TOOLBAR = stringPreferencesKey("hide_toolbar")
     private val SNOW_PILE = booleanPreferencesKey("snow_pile")
@@ -438,6 +447,9 @@ object SettingsRepository {
             fireworksKeyboard = p[FIREWORKS_KEYBOARD] ?: d.fireworksKeyboard,
             fireworksRate = p[FIREWORKS_RATE] ?: d.fireworksRate,
             voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
+            voiceOnDevice = p[VOICE_ON_DEVICE] ?: d.voiceOnDevice,
+            voiceCensor = p[VOICE_CENSOR] ?: d.voiceCensor,
+            voiceSounds = p[VOICE_SOUNDS] ?: d.voiceSounds,
             hideToolbar = p[HIDE_TOOLBAR] ?: d.hideToolbar,
             snowPile = p[SNOW_PILE] ?: d.snowPile,
             snowKeep = p[SNOW_KEEP] ?: d.snowKeep,
@@ -569,6 +581,9 @@ object SettingsRepository {
             p[FIREWORKS_KEYBOARD] = new.fireworksKeyboard
             p[FIREWORKS_RATE] = new.fireworksRate
             p[VOICE_COMPACT] = new.voiceCompact
+            p[VOICE_ON_DEVICE] = new.voiceOnDevice
+            p[VOICE_CENSOR] = new.voiceCensor
+            p[VOICE_SOUNDS] = new.voiceSounds
             p[HIDE_TOOLBAR] = new.hideToolbar
             p[SNOW_PILE] = new.snowPile
             p[SNOW_KEEP] = new.snowKeep

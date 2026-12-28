@@ -701,9 +701,24 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
     }
     item { SectionHeader("Voice typing") }
     item {
-        SwitchRow(GroupPosition.Single, R.drawable.ms_mic, "Voice in the toolbar",
+        SwitchRow(GroupPosition.First, R.drawable.ms_mic, "Voice in the toolbar",
             "Voice typing stays up in the toolbar so you can still see and use the keys",
             settings.voiceCompact) { v -> onChange { it.copy(voiceCompact = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_auto_awesome, "On-device speech engine",
+            "Uses your phone's built-in speech model when it has one: faster, works offline and keeps listening without restarting",
+            settings.voiceOnDevice) { v -> onChange { it.copy(voiceOnDevice = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_filter_list, "Censor swear words",
+            "Shows words like \"f***\" instead of the real thing",
+            settings.voiceCensor) { v -> onChange { it.copy(voiceCensor = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Last, R.drawable.ms_volume_up, "Voice sounds",
+            "A soft chime when voice typing starts and stops",
+            settings.voiceSounds) { v -> onChange { it.copy(voiceSounds = v) } }
     }
     item { SectionHeader("Tools") }
     item {

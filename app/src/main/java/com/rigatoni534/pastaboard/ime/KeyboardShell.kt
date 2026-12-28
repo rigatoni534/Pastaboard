@@ -66,6 +66,7 @@ import com.rigatoni534.pastaboard.ime.tools.Toolbar
 import com.rigatoni534.pastaboard.ime.tools.ToolbarHeight
 import com.rigatoni534.pastaboard.ime.tools.VoicePanel
 import com.rigatoni534.pastaboard.ime.tools.VoiceBar
+import com.rigatoni534.pastaboard.ime.tools.VoiceOptions
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.MaxHeightScale
 import com.rigatoni534.pastaboard.settings.MinHeightScale
@@ -249,6 +250,7 @@ fun KeyboardRoot(
                                 onDone = { panel = Panel.None },
                                 onRequestPermission = actions::requestMicPermission,
                                 sentenceStart = { currentAutoCaps },
+                                options = VoiceOptions(settings.voiceOnDevice, settings.voiceCensor, settings.voiceSounds),
                             )
                         })
                         resizing -> ({
@@ -346,6 +348,7 @@ fun KeyboardRoot(
                             onStop = actions::finishDictation,
                             onDone = { panel = Panel.None },
                             onRequestPermission = actions::requestMicPermission,
+                            options = VoiceOptions(settings.voiceOnDevice, settings.voiceCensor, settings.voiceSounds),
                         )
                     }
                     Tool.Theme -> { _ -> ThemePanel(settings, actions::updateSettings) }
