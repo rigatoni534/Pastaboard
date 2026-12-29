@@ -98,7 +98,7 @@ interface KeyboardActions {
     fun dismissScreenshot()
     /** Runs a toolbar action added by a module. */
     fun runModuleAction(id: String)
-    /** Cool Integrations: type the playing song's info, and send its audio file too if [withAudio]. */
+    /** Better Together: type the playing song's info, and send its audio file too if [withAudio]. */
     fun shareSong(withAudio: Boolean)
     /** Window-space bounds of the floating keyboard, or null when docked. */
     fun onFloatingBounds(bounds: Rect?)
@@ -191,7 +191,7 @@ fun KeyboardRoot(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    com.rigatoni534.pastaboard.integrations.CoolIntegrations.version // Share Song comes and goes with Cool Integrations
+    com.rigatoni534.pastaboard.integrations.CoolIntegrations.version // Share Song comes and goes with Better Together
     val tools = Tool.available(context, settings)
     fun itemFor(id: String): ToolbarItem? = Tool.byId(id)?.takeIf { it in tools }?.asItem() ?: moduleItems.firstOrNull { it.id == id }
 

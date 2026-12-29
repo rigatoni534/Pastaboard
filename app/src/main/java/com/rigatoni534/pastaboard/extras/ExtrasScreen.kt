@@ -273,7 +273,7 @@ internal fun MorePage(title: String, subtitle: String, onBack: () -> Unit, conte
     }
 }
 
-/** Apps that said hello through Cool Integrations: allow them, and choose whether they get Share Song. */
+/** Apps that said hello through Better Together: allow them, and choose whether they get Share Song. */
 @Composable
 internal fun CoolIntegrationApps() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -282,7 +282,7 @@ internal fun CoolIntegrationApps() {
     val apps = androidx.compose.runtime.remember(version) { ci.apps(context) }
     if (apps.isEmpty()) {
         Text(
-            "No apps yet. When an app that works with Cool Integrations connects to Pastaboard, it shows up here for you to allow.",
+            "No apps yet. When an app that works with Better Together connects to Pastaboard, it shows up here for you to allow.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),

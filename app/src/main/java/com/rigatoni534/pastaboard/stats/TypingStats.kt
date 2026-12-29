@@ -31,6 +31,7 @@ data class StatsSnapshot(
  * stored, never text. Time counts gaps shorter than [IdleMs] between key presses.
  */
 class TypingStats(context: Context) : TouchObserver {
+    private val appContext = context.applicationContext
     private val prefs = prefs(context)
     var enabled = false
         set(value) {
@@ -102,6 +103,7 @@ class TypingStats(context: Context) : TouchObserver {
             .apply()
         words = 0; letters = 0; millis = 0; unsaved = 0
         lastKeyAt = 0L
+        StatsWidget.refresh(appContext)
     }
 
     companion object {

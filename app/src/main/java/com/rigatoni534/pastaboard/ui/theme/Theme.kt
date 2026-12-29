@@ -116,7 +116,7 @@ private fun ColorStyle.toPaletteStyle(): PaletteStyle = when (this) {
 }
 
 /** AMOLED: black background, with containers stepped up just enough to keep keys visible. */
-private fun ColorScheme.pureBlack(): ColorScheme = copy(
+internal fun ColorScheme.pureBlack(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
     surfaceDim = Color.Black,

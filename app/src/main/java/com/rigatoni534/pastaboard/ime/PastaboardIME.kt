@@ -184,7 +184,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 PastaboardTheme(settings) {
                     // Module theme styles (theme.seed / theme.<role>) recolor everything below.
                     StyledTheme(style) {
-                    // Cool Integrations (Experimental): colors from the song that's playing.
+                    // Better Together (Experimental): colors from the song that's playing.
                     com.rigatoni534.pastaboard.integrations.SongTheme(settings.songColors) {
                         // Outside the session, so moving to another text field doesn't cool it down.
                         val heat = rememberKeyboardHeat(settings.heatOn, settings.heatTemp, settings.heatMelts)
@@ -498,7 +498,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     }
 
     /**
-     * Share Song: copies the song's audio (the Cool Integrations app gave us read access to it) into
+     * Share Song: copies the song's audio (the Better Together app gave us read access to it) into
      * our own cache, so we can pass it on to whichever app you share it to. At most 50 MB.
      */
     private suspend fun copySongAudio(source: android.net.Uri, name: String?): android.net.Uri =

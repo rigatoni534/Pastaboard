@@ -167,7 +167,7 @@ data class KeyboardSettings(
     val faithfulGlass: Boolean = false,
     /** Material 3 Expressive by the book: the stock motion, type and components, none of Pastaboard's extras. */
     val faithfulExpressive: Boolean = false,
-    /** Experimental, Cool Integrations: keyboard colors follow the song an allowed app says is playing. */
+    /** Experimental, Better Together: keyboard colors follow the song an allowed app says is playing. */
     val songColors: Boolean = false,
     /** Experimental: swipe across the letters to type a word. */
     val glideTyping: Boolean = false,

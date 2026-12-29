@@ -14,11 +14,12 @@ import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import kotlinx.coroutines.delay
+import com.rigatoni534.pastaboard.ui.theme.pureBlack
 
 /**
- * Song colors (Experimental): while an allowed Cool Integrations app says a song is playing, the
- * keyboard's colors come from that song (its seed color, keeping light or dark). When it stops,
- * pauses or goes stale, the usual colors come back.
+ * Song colors (Experimental): while an allowed Better Together app says a song is playing, the
+ * keyboard's and the app's colors come from that song (its seed color, keeping light or dark and
+ * pure black). When it stops, pauses or goes stale, the usual colors come back.
  */
 @Composable
 fun SongTheme(enabled: Boolean, content: @Composable () -> Unit) {
@@ -42,8 +43,10 @@ fun SongTheme(enabled: Boolean, content: @Composable () -> Unit) {
     }
     val base = MaterialTheme.colorScheme
     val dark = base.surface.luminance() < 0.5f
-    val scheme = remember(seed, dark) {
+    val black = dark && base.surface == Color.Black
+    val scheme = remember(seed, dark, black) {
         dynamicColorScheme(seedColor = Color(seed!!), isDark = dark, specVersion = ColorSpec.SpecVersion.SPEC_2025)
+            .let { if (black) it.pureBlack() else it }
     }
     MaterialTheme(colorScheme = scheme, motionScheme = MaterialTheme.motionScheme, shapes = MaterialTheme.shapes, typography = MaterialTheme.typography, content = content)
 }

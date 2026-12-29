@@ -90,7 +90,7 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int, @par
 
 /** First run: setup wizard. Afterwards: Home / Settings / Train / More. */
 class MainActivity : ComponentActivity() {
-    /** A page another app asked us to open (Cool Integrations → its settings), shown over the tabs. */
+    /** A page another app asked us to open (Better Together → its settings), shown over the tabs. */
     private var requestedPage by mutableStateOf<String?>(null)
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
             }
 
             PastaboardTheme(current) {
+              // Better Together (Experimental): the app wears the playing song's colors too.
+              com.rigatoni534.pastaboard.integrations.SongTheme(current.songColors) {
               com.rigatoni534.pastaboard.ui.LiquidGlassRoot(current.liquidGlass && current.glassApp) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val motion = MaterialTheme.motionScheme
@@ -157,6 +159,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+              }
               }
             }
         }
@@ -201,6 +204,11 @@ class MainActivity : ComponentActivity() {
                     Toast.LENGTH_LONG,
                 ).show()
             }
+            return
+        }
+        if (intent?.action == ActionOpenStats) {
+            // The Stats widget was tapped.
+            requestedPage = "stats"
             return
         }
         if (intent?.action == com.rigatoni534.pastaboard.integrations.CoolIntegrations.ActionManage) {
@@ -514,5 +522,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_REQUEST_MIC = "com.rigatoni534.pastaboard.REQUEST_MIC"
+        const val ActionOpenStats = "com.rigatoni534.pastaboard.OPEN_STATS"
     }
 }

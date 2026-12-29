@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.integrations.CoolIntegrations
 
-/** Share Song (Cool Integrations): the song that's playing, with Share and Share with audio. */
+/** Share Song (Better Together): the song that's playing, with Share and Share with audio. */
 @Composable
 fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
     val context = LocalContext.current
@@ -43,7 +43,7 @@ fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Nothing playing", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                 Text(
-                    "Play something in an app that works with Cool Integrations, and you've allowed in Pastaboard.",
+                    "Play something in an app that works with Better Together, and you've allowed in Pastaboard.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,

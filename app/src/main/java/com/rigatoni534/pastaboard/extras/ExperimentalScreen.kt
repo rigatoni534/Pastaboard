@@ -84,8 +84,8 @@ enum class Experiment(
         Stability.Early, 30, "Testing on more screen sizes and with backgrounds",
     ),
     CoolIntegrations(
-        "Cool Integrations", R.drawable.ms_music_note,
-        "Apps you allow can tell the keyboard what's playing",
+        "Better Together", R.drawable.ms_music_note,
+        "Pastaboard and apps you allow, like PastaPlayer, working as a pair",
         Stability.Testing, 40, "More apps that support it",
     ),
 }
@@ -105,7 +105,7 @@ fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings)
                             Experiment.OneHanded -> OneHandedSettings(settings, onChange)
                             Experiment.CoolIntegrations -> {
                                 SnowToggle(GroupPosition.Last, true, R.drawable.ms_palette, "Song colors",
-                                    "While an app you allow below is playing a song, the keyboard takes on the song's colors",
+                                    "While an app you allow below is playing a song, the keyboard and the app take on the song's colors",
                                     settings.songColors) { v -> onChange { it.copy(songColors = v) } }
                                 Spacer(Modifier.height(8.dp))
                                 CoolIntegrationApps()

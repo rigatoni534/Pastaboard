@@ -5,6 +5,15 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v31",
+        "Better Together and a Stats widget",
+        listOf(
+            "Cool Integrations is now called Better Together, like in PastaPlayer",
+            "Song colors now recolor the Pastaboard app too, not just the keyboard",
+            "New Stats widget: today's words, typing time and your week, in Material 3 Expressive",
+        ),
+    ),
+    ReleaseNote(
         "v30",
         "Better voice typing",
         listOf(

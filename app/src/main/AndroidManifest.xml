@@ -40,7 +40,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Cool Integrations apps open this to send you to where you allow them. -->
+            <!-- Better Together apps open this to send you to where you allow them. -->
             <intent-filter>
                 <action android:name="com.rigatoni534.coolintegration.MANAGE" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -69,7 +69,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Cool Integrations: other apps call this (ContentResolver.call) to tell Pastaboard what's
+        <!-- Better Together: other apps call this (ContentResolver.call) to tell Pastaboard what's
              playing. Android says which app is calling; nothing is used until you allow the app. -->
         <provider
             android:name=".integrations.CoolIntegrationProvider"
@@ -103,5 +103,17 @@
                 android:name="android.view.im"
                 android:resource="@xml/method" />
         </service>
+        <!-- The Stats widget (Glance): today's typing and the last 7 days. -->
+        <receiver
+            android:name=".stats.StatsWidgetReceiver"
+            android:exported="true"
+            android:label="Typing stats">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/stats_widget" />
+        </receiver>
     </application>
 </manifest>

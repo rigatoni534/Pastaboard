@@ -12,20 +12,20 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
 /**
- * Cool Integrations: how other apps talk to Pastaboard. Version 1 of the protocol.
+ * Better Together: how other apps talk to Pastaboard. Version 1 of the protocol.
  *
  * An app finds Pastaboard by asking Android for content providers that handle [ActionHost], then
  * calls methods on that provider with `ContentResolver.call` (see [CoolIntegrationProvider]).
  * Android tells the provider which app is calling, so nobody can pretend to be another app.
- * Nothing an app sends is used until you allow that app in More → Experimental → Cool Integrations.
+ * Nothing an app sends is used until you allow that app in More → Experimental → Better Together.
  *
  * The full spec for app developers is docs/cool-integrations.md. Keep the two in step.
  */
 object CoolIntegrations {
     const val Protocol = 1
-    /** Intent action the provider declares, so apps can find every Cool Integrations host. */
+    /** Intent action the provider declares, so apps can find every Better Together host. */
     const val ActionHost = "com.rigatoni534.coolintegration.HOST"
-    /** Opens the host's Cool Integrations settings (where you allow apps). */
+    /** Opens the host's Better Together settings (where you allow apps). */
     const val ActionManage = "com.rigatoni534.coolintegration.MANAGE"
 
     // Methods.

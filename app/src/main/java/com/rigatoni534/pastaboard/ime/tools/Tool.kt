@@ -21,7 +21,7 @@ enum class Tool(
     OneHanded("one_handed", "One-handed", R.drawable.ms_swap_horiz, R.drawable.ms_swap_horiz_fill, isPanel = false),
     Numpad("numpad", "Number pad", R.drawable.ms_dialpad, R.drawable.ms_dialpad_fill, isPanel = true),
     Theme("theme", "Themes", R.drawable.ms_palette, R.drawable.ms_palette_fill, isPanel = true),
-    /** Cool Integrations (Experimental): share the song an allowed app says is playing. */
+    /** Better Together (Experimental): share the song an allowed app says is playing. */
     ShareSong("share_song", "Share Song", R.drawable.ms_music_note, R.drawable.ms_music_note_fill, isPanel = true),
     /** More, Warming up the keyboard: cook burgers on the keys. */
     Grill("grill", "Grill", R.drawable.ms_lunch_dining, R.drawable.ms_lunch_dining_fill, isPanel = true),
