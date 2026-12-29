@@ -1,12 +1,12 @@
 {
-  "version": "v30",
+  "version": "v31",
   "versionCode": 16,
-  "name": "Pastaboard Experimental v30",
-  "notes": "- Voice typing uses the on-device speech engine where available: one continuous session, no restarts.\n- Fixed voice typing toggling itself in the background.\n- New Censor swear words toggle, off by default.\n- Soft new start and stop chimes.",
+  "name": "Pastaboard Experimental v31",
+  "notes": "- Cool Integrations is now Better Together, like in PastaPlayer.\n- Song colors recolor the app too, not just the keyboard.\n- New Stats widget in Material 3 Expressive.",
   "apk": "experimental.apk",
   "file": "experimental.apk",
-  "size": 45649237,
-  "sha256": "1863537cf2fecb0227b43cce7c1403895831b58b3696a45b478cdb62e64402e9",
-  "published": "2026-12-28T19:32:00Z",
+  "size": 45806586,
+  "sha256": "7a5f6b5d626cfc63fc2b5823d0226caee54f5f57eeee1cb84eca13ffca81e29e",
+  "published": "2026-12-29T23:30:00Z",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
