@@ -1,12 +1,12 @@
 {
-  "version": "v31",
+  "version": "v32",
   "versionCode": 16,
-  "name": "Pastaboard Experimental v31",
-  "notes": "- Cool Integrations is now Better Together, like in PastaPlayer.\n- Song colors recolor the app too, not just the keyboard.\n- New Stats widget in Material 3 Expressive.",
+  "name": "Pastaboard Experimental v32",
+  "notes": "- Fixed v31 crashing the moment the keyboard or app opened.\n- Everything from v31 is still here: Better Together, song colors in the app, the Stats widget.",
   "apk": "experimental.apk",
   "file": "experimental.apk",
-  "size": 45806586,
-  "sha256": "7a5f6b5d626cfc63fc2b5823d0226caee54f5f57eeee1cb84eca13ffca81e29e",
-  "published": "2026-12-29T23:30:00Z",
+  "size": 46532315,
+  "sha256": "f1e7abbb32827e5c1c43415359de6021f35159ff54b72b2565e779fa4f614df5",
+  "published": "2026-12-30T00:30:00Z",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
