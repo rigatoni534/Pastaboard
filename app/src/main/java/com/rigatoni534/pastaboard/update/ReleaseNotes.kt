@@ -5,6 +5,13 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v32",
+        "Crash fix",
+        listOf(
+            "Fixed v31 crashing the moment the keyboard or app opened",
+        ),
+    ),
+    ReleaseNote(
         "v31",
         "Better Together and a Stats widget",
         listOf(

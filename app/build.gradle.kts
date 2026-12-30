@@ -14,8 +14,8 @@ android {
         applicationId = "com.rigatoni534.pastaboard.experimental"
         minSdk = 26
         targetSdk = 37
-        versionCode = 31
-        versionName = "v31"
+        versionCode = 32
+        versionName = "v32"
         buildConfigField("String", "CHANNEL", "\"experimental\"")
         // The stable version this branch is built on: modules check compatibility against it.
         buildConfigField("String", "BASE_VERSION", "\"1.0.1\"")
@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.material.kolor)
     implementation(libs.mlkit.translate)
     implementation(libs.kyant.backdrop) {
