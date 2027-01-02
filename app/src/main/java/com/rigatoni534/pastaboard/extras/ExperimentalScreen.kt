@@ -86,7 +86,7 @@ enum class Experiment(
     CoolIntegrations(
         "Better Together", R.drawable.ms_music_note,
         "Pastaboard and apps you allow, like PastaPlayer, working as a pair",
-        Stability.Stable, 90, "Almost ready to ship: one last round of testing",
+        Stability.Stable, 90, "One last round of testing",
     ),
     Feedback(
         "Feedback", R.drawable.tb_feedback_fill,
