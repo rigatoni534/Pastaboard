@@ -23,7 +23,7 @@ fun moduleActionId(moduleId: String, actionId: String) = "m:$moduleId:$actionId"
 /** Outlined at rest, filled when active (module icons have one style). */
 @Composable
 fun ToolbarItem.painter(filled: Boolean): Painter = when {
-    builtin != null -> painterResource(if (filled) builtin.iconFilled else builtin.icon)
+    builtin != null -> painterResource(builtin.iconRes(filled))
     !iconPath.isNullOrBlank() -> rememberPathPainter(iconPath)
     else -> painterResource(R.drawable.ms_apps)
 }

@@ -26,6 +26,9 @@ const val FlexName = "Google Sans Flex"
 /** The setting for the phone's own font (nothing picked means [FlexName]). */
 const val SystemFontName = "System font"
 
+/** True while text is drawn in [FlexName], which can change weight smoothly. */
+val LocalFlexActive = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 val FlexWidths = 75f..130f
 val FlexWeights = -200f..300f
 

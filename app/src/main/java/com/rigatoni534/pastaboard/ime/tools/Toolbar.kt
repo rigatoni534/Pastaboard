@@ -103,7 +103,10 @@ fun Toolbar(
             } else {
                 Row(Modifier.fillMaxWidth().height(ToolbarHeight), verticalAlignment = Alignment.CenterVertically) {
                     ToolbarButton(
-                        painter = painterResource(if (menuOpen) R.drawable.tb_close_fill else R.drawable.tb_tools),
+                        painter = painterResource(
+                            if (LocalNewIcons.current) (if (menuOpen) R.drawable.tb_close_fill else R.drawable.tb_tools)
+                            else (if (menuOpen) R.drawable.ms_close_fill else R.drawable.ms_apps),
+                        ),
                         description = if (menuOpen) "Close menu" else "Tools",
                         active = menuOpen,
                         modifier = Modifier.weight(1f),
@@ -285,7 +288,7 @@ fun MenuPanel(
     }
 
     Column(Modifier.fillMaxSize()) {
-        PanelHeader(if (editing) "Your toolbar" else "Tools", if (editing) R.drawable.ms_edit else R.drawable.tb_tools) {
+        PanelHeader(if (editing) "Your toolbar" else "Tools", if (editing) R.drawable.ms_edit else if (LocalNewIcons.current) R.drawable.tb_tools else R.drawable.ms_apps) {
             FilledTonalButton(onClick = {
                 editing = !editing
                 choosingRight = false
@@ -324,7 +327,7 @@ fun MenuPanel(
                 when {
                     choosingRight -> "Pick the button that always stays on the right"
                     pinned.size >= MaxToolbarItems -> "Full. Tap a button above to take it off."
-                    else -> "Tap below to add · tap above to remove · hold and drag to reorder"
+                    else -> "Tap to add or remove · hold and drag to move"
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = if (choosingRight) colors.primary else colors.onSurfaceVariant,

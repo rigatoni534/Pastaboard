@@ -98,6 +98,14 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     override fun onCreate() {
         super.onCreate()
+        // Draw behind the gesture bar ourselves. Otherwise the system paints a black strip there,
+        // over the app too while the keyboard is floating.
+        window.window?.let { w ->
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+            @Suppress("DEPRECATION")
+            w.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
+        }
         savedStateController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
         haptics = KeyHaptics(this)

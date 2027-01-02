@@ -427,6 +427,7 @@ fun KeyboardRoot(
             keyHeightFraction = settings.keyHeightFraction,
             layout = LetterLayouts.byId(settings.letterLayout),
             glideTrail = settings.glideTrail,
+            spaceLabel = settings.spaceLabel,
         ),
     ) {
         if (settings.floating) {

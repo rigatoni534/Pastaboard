@@ -57,7 +57,7 @@ fun ExperimentsCard(settings: KeyboardSettings, onOpen: () -> Unit) {
                 Text("Features on their way to stable Pastaboard", style = MaterialTheme.typography.bodyMedium, color = colors.onSecondaryContainer)
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Count(Experiment.entries.size, "available", colors.surfaceContainerLowest, colors.onSurface, Modifier.weight(1f))
+                    Count(Experiment.entries.size, "available", colors.onSecondaryContainer.copy(alpha = 0.12f), colors.onSecondaryContainer, Modifier.weight(1f))
                     Count(on.size, "turned on", colors.primary, colors.onPrimary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(18.dp))

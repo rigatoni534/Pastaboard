@@ -203,7 +203,7 @@ class VoiceSession internal constructor(private val context: Context) {
         handler.removeCallbacksAndMessages(null)
         // Finishes the sentence you were saying; its result still arrives.
         recognizer?.stopListening()
-        status = "Tap the mic to keep talking"
+        status = "Tap to talk"
         if (options.sounds) VoiceChime.stop(context)
     }
 
@@ -237,7 +237,7 @@ class VoiceSession internal constructor(private val context: Context) {
         quietRuns++
         if (quietRuns > 1) {
             wanted = false
-            status = "Paused. Tap the mic to talk."
+            status = "Paused"
             if (options.sounds) VoiceChime.stop(context)
         } else {
             begin(delayMs)
@@ -296,7 +296,7 @@ class VoiceSession internal constructor(private val context: Context) {
                 if (!current()) return
                 listening = true
                 retries = 0
-                status = "Listening… tap to stop"
+                status = "Listening…"
             }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) { if (current()) level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
@@ -315,7 +315,7 @@ class VoiceSession internal constructor(private val context: Context) {
                     error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER
                 val noLanguage = error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                 when {
-                    !wanted -> status = "Tap the mic to keep talking"
+                    !wanted -> status = "Tap to talk"
                     // Silence just means you paused: keep going (for a while).
                     quiet -> quietOrStop(150)
                     // No on-device model for this language: fetch it for next time, use the speech service now.
@@ -342,10 +342,10 @@ class VoiceSession internal constructor(private val context: Context) {
                     else -> {
                         wanted = false
                         status = when (error) {
-                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech service is offline. Tap the mic to retry."
+                            SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Offline. Tap to retry"
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is off."
                             SpeechRecognizer.ERROR_AUDIO -> "Couldn't use the microphone. Tap to retry."
-                            else -> "Voice typing stopped. Tap the mic to try again."
+                            else -> "Stopped. Tap to retry"
                         }
                         if (options.sounds) VoiceChime.stop(context)
                     }
@@ -359,7 +359,7 @@ class VoiceSession internal constructor(private val context: Context) {
                 level = 0f
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (text.isNullOrBlank()) onStop() else deliver(text, final = true)
-                if (!wanted) status = "Tap the mic to keep talking"
+                if (!wanted) status = "Tap to talk"
                 else if (text.isNullOrBlank()) quietOrStop(100) else begin(100)
             }
 
@@ -376,7 +376,7 @@ class VoiceSession internal constructor(private val context: Context) {
                 listening = false
                 level = 0f
                 onStop()
-                if (wanted) quietOrStop(100) else status = "Tap the mic to keep talking"
+                if (wanted) quietOrStop(100) else status = "Tap to talk"
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -555,7 +555,8 @@ private fun VoiceStatus(session: VoiceSession, modifier: Modifier) {
         style = MaterialTheme.typography.labelLarge,
         color = if (session.listening) colors.onSurface else colors.onSurfaceVariant,
         maxLines = 1,
-        overflow = TextOverflow.StartEllipsis,
+        // What you say keeps its newest words; a message keeps its start.
+        overflow = if (session.listening && session.heard.isNotEmpty()) TextOverflow.StartEllipsis else TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }

@@ -11,10 +11,15 @@
 - New: a Grammar toggle, and a list of words it gets wrong that you can teach it.
 
 **Toolbar**
-- New icons, a new Tools menu, and a simpler Customize screen: tap to add or remove, hold and drag to reorder.
+- New icons (the old ones are a toggle away in Settings, Toolbar), a new Tools menu, and a simpler Customize screen: tap to add or remove, hold and drag to reorder.
 
 **Font**
 - **Google Sans Flex**, built in and rounded by default, with sliders for roundness, width and weight (Settings, Font). It replaces the system font unless you had picked another one; "System font" is still in the list.
+- With it on, letters get bolder as you press them.
+
+**Keyboard**
+- The space bar can be blank, say "space" or show a rounded line (Settings, Look & feel).
+- The floating keyboard no longer covers the bottom of the screen with a black strip, and can go all the way down.
 
 **Experimental**
 - **Feedback**: a toolbar button that lists the last few corrections so you can say one was wrong. It can also start a GitHub issue, which you see and edit before posting.

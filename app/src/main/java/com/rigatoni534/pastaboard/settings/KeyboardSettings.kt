@@ -118,6 +118,10 @@ data class KeyboardSettings(
     val screenshotChip: Boolean = false,
     /** Show the long-press character in each key's corner. */
     val keyHints: Boolean = true,
+    /** What's on the space bar: "none", "word" or "line". */
+    val spaceLabel: String = "none",
+    /** Pastaboard's own toolbar icons (off: Material Symbols, as before v33). */
+    val newIcons: Boolean = true,
     /** Always-visible row of numbers above the letters. */
     val numberRow: Boolean = false,
     /** With the number row on, symbol pages get an extra row of symbols so their keys match the letters. */
@@ -315,6 +319,8 @@ object SettingsRepository {
     private val HOME_QUICK = stringPreferencesKey("home_quick")
 
     private val SHOT_CHIP = booleanPreferencesKey("screenshot_chip")
+    private val SPACE_LABEL = stringPreferencesKey("space_label")
+    private val NEW_ICONS = booleanPreferencesKey("new_icons")
     private val KEY_HINTS = booleanPreferencesKey("key_hints")
     private val NUMBER_ROW = booleanPreferencesKey("number_row")
     private val LONG_PRESS = intPreferencesKey("long_press_ms")
@@ -422,6 +428,8 @@ object SettingsRepository {
             screenshotChip = p[SHOT_CHIP] ?: d.screenshotChip,
             keyShape = p[KEY_SHAPE]?.let { runCatching { KeyShape.valueOf(it) }.getOrNull() } ?: d.keyShape,
             keyHints = p[KEY_HINTS] ?: d.keyHints,
+            spaceLabel = p[SPACE_LABEL] ?: d.spaceLabel,
+            newIcons = p[NEW_ICONS] ?: d.newIcons,
             numberRow = p[NUMBER_ROW] ?: d.numberRow,
             symbolRow = p[SYMBOL_ROW] ?: d.symbolRow,
             longPressMs = p[LONG_PRESS] ?: d.longPressMs,
@@ -566,6 +574,8 @@ object SettingsRepository {
 
             p[SHOT_CHIP] = new.screenshotChip
             p[KEY_HINTS] = new.keyHints
+            p[SPACE_LABEL] = new.spaceLabel
+            p[NEW_ICONS] = new.newIcons
             p[NUMBER_ROW] = new.numberRow
             p[SYMBOL_ROW] = new.symbolRow
             p[LONG_PRESS] = new.longPressMs

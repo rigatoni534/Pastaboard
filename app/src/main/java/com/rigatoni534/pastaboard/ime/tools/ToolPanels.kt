@@ -104,7 +104,7 @@ fun ClipboardPanel(
     LaunchedEffect(Unit) { store.prune() }
 
     Column(Modifier.fillMaxSize()) {
-        PanelHeader("Clipboard", R.drawable.tb_clipboard_fill) {
+        PanelHeader("Clipboard", Tool.Clipboard.iconRes(true)) {
             if (store.recent.isNotEmpty()) TextButton(onClick = store::clearRecent) { Text("Clear recent") }
         }
         if (quick.swipe && (store.recent.isNotEmpty() || store.pinned.isNotEmpty())) {
@@ -264,7 +264,7 @@ private fun CenteredMessage(title: String, body: String, action: String, onActio
 fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-        PanelHeader("Themes", R.drawable.tb_theme_fill)
+        PanelHeader("Themes", Tool.Theme.iconRes(true))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 Triple(ThemeMode.System, "Auto", R.drawable.ms_brightness_auto),

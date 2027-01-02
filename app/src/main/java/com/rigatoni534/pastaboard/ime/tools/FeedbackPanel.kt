@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rigatoni534.pastaboard.R
 import com.rigatoni534.pastaboard.feedback.FeedbackIssue
 import com.rigatoni534.pastaboard.feedback.FeedbackKind
 import com.rigatoni534.pastaboard.ime.frosted
@@ -43,7 +42,7 @@ fun FeedbackPanel(changes: List<TextChange>, onWrong: (TextChange) -> Unit, onNe
     var includeWords by remember { mutableStateOf(false) }
     val wrong = changes.filter { it.wrong && !it.punctuation }
     Column(Modifier.fillMaxSize()) {
-        PanelHeader("Feedback", R.drawable.tb_feedback_fill)
+        PanelHeader("Feedback", Tool.Feedback.iconRes(true))
         LazyColumn(Modifier.weight(1f).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (changes.isEmpty()) item {
                 Text(

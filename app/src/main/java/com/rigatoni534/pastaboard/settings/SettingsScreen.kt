@@ -490,6 +490,15 @@ private fun LazyListScope.lookPage(settings: KeyboardSettings, onChange: ((Keybo
         SwitchRow(GroupPosition.Middle, R.drawable.ms_text_fields, "Hint characters", "Show each key's hold-for symbol in its corner",
             settings.keyHints) { v -> onChange { it.copy(keyHints = v) } }
     }
+    item {
+        Group(position = GroupPosition.Middle) {
+            SettingTitle(R.drawable.ms_keyboard, "Space bar")
+            Spacer(Modifier.height(12.dp))
+            ConnectedChoice(listOf("none", "word", "line"), settings.spaceLabel, {
+                when (it) { "word" -> "\"space\""; "line" -> "Line"; else -> "Blank" }
+            }) { v -> onChange { it.copy(spaceLabel = v) } }
+        }
+    }
     item { FontItem(settings, onChange, GroupPosition.Last) }
 }
 
@@ -740,7 +749,12 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
     }
     item { SectionHeader("Tools") }
     item {
-        Group(position = GroupPosition.First) {
+        SwitchRow(GroupPosition.First, R.drawable.ms_palette, "New icons",
+            "Pastaboard's own toolbar icons. Off brings back the old ones",
+            settings.newIcons) { v -> onChange { it.copy(newIcons = v) } }
+    }
+    item {
+        Group(position = GroupPosition.Middle) {
             SettingTitle(R.drawable.ms_apps, "Toolbar tools")
             SettingSubtitle("Up to $MaxToolbarItems. Reorder them by long-pressing in the keyboard's menu.")
             FlowRow(Modifier.padding(start = 34.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1379,7 +1393,7 @@ private fun KeyboardPreview(settings: KeyboardSettings) {
             LocalKeyboardBackdrop provides rememberKeyboardBackdrop(settings),
             LocalKeyAppearance provides KeyAppearance(
                 settings.keyShape, settings.keyHints, settings.numberRow, settings.longPressMs.toLong(),
-                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction, symbolRow = settings.symbolRow,
+                keyGap = settings.keyGap, keyHeightFraction = settings.keyHeightFraction, symbolRow = settings.symbolRow, spaceLabel = settings.spaceLabel,
                 layout = com.rigatoni534.pastaboard.ime.LetterLayouts.byId(settings.letterLayout),
             ),
         ) {

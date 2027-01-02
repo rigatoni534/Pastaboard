@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime
 
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
@@ -153,6 +154,8 @@ data class KeyAppearance(
     val layout: LetterLayout = LetterLayouts.Qwerty,
     /** Draw a line behind your finger while gliding. */
     val glideTrail: Boolean = true,
+    /** What's on the space bar: "none", "word" or "line". */
+    val spaceLabel: String = "none",
 )
 
 internal val LocalKeyAppearance = staticCompositionLocalOf { KeyAppearance() }
@@ -672,10 +675,10 @@ private fun CharacterKey(
         longPressPreview = single,
         alternates = choices.takeIf { it.size > 1 },
         onPick = onType,
-    ) {
+    ) { pressed ->
         val label = LocalKeyLabel.current
         val sheet = LocalStyleSheet.current
-        KeyText(label.text ?: text, 24.sp, MaterialTheme.typography.titleLarge)
+        KeyText(label.text ?: text, 24.sp, MaterialTheme.typography.titleLarge, pressed)
         val showHint = sheet.key(key.char, style, "hint.visible")?.toBooleanStrictOrNull() ?: LocalKeyAppearance.current.hints
         if (key.hint != null && showHint) {
             Text(
@@ -692,25 +695,43 @@ private fun CharacterKey(
 
 @Composable
 internal fun SpaceKey(width: Dp, id: String? = null, onSwipe: ((Int) -> Unit)? = null, onTap: () -> Unit) {
-    KeyBase(width, KeyStyle.Normal, id = id, onSwipe = onSwipe, onTap = onTap) {}
+    KeyBase(width, KeyStyle.Normal, id = id, onSwipe = onSwipe, onTap = onTap) { pressed ->
+        when (LocalKeyAppearance.current.spaceLabel) {
+            "word" -> KeyText(LocalKeyLabel.current.text ?: "space", 14.sp, MaterialTheme.typography.labelLarge, pressed)
+            "line" -> {
+                // Stretches a little while it's held.
+                val length by animateFloatAsState(if (pressed) 0.7f else 0.5f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "spaceLine")
+                Box(
+                    Modifier.fillMaxWidth(length.coerceIn(0f, 1f)).height(4.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(LocalContentColor.current.copy(alpha = 0.55f)),
+                )
+            }
+        }
+    }
 }
 
 @Composable
 internal fun LabelKey(label: String, width: Dp, pill: Boolean = false, id: String? = null, onTap: () -> Unit) {
-    KeyBase(width, KeyStyle.Secondary, pill = pill, id = id, onTap = onTap) {
-        KeyText(LocalKeyLabel.current.text ?: label, 16.sp, MaterialTheme.typography.labelLarge)
+    KeyBase(width, KeyStyle.Secondary, pill = pill, id = id, onTap = onTap) { pressed ->
+        KeyText(LocalKeyLabel.current.text ?: label, 16.sp, MaterialTheme.typography.labelLarge, pressed)
     }
 }
 
 /** A key label using the style sheet's font, size and weight when set. */
 @Composable
-private fun KeyText(text: String, defaultSize: TextUnit, style: TextStyle) {
+private fun KeyText(text: String, defaultSize: TextUnit, style: TextStyle, pressed: Boolean = false) {
     val label = LocalKeyLabel.current
+    // Google Sans Flex can be any weight, so letters get bolder under your finger.
+    val bolder = com.rigatoni534.pastaboard.ui.theme.LocalFlexActive.current && label.family == null && label.weight == null
+    val rest = (style.fontWeight?.weight ?: 400).toFloat()
+    val weight by animateFloatAsState(if (pressed && bolder) 900f else rest, MaterialTheme.motionScheme.fastEffectsSpec(), label = "keyWeight")
     Text(
         text,
         fontSize = label.size ?: defaultSize,
         fontFamily = label.family,
-        fontWeight = label.weight,
+        // In steps the font family has a cut for.
+        fontWeight = if (bolder) androidx.compose.ui.text.font.FontWeight((weight / 100f).roundToInt().coerceIn(4, 9) * 100) else label.weight,
         style = style,
         maxLines = 1,
     )

@@ -96,7 +96,12 @@ fun PastaboardTheme(
     } else {
         com.rigatoni534.pastaboard.ui.GlassStyle(settings.glassClarity, settings.glassBlur, settings.glassBend, settings.glassRainbow, shapes = settings.glassShapes, popups = settings.glassPopups)
     }
-    CompositionLocalProvider(LocalUltraExpressive provides ultra, LocalUltraMax provides ultraMax) {
+    CompositionLocalProvider(
+        LocalUltraExpressive provides ultra,
+        LocalUltraMax provides ultraMax,
+        LocalFlexActive provides (settings.fontName == null && !settings.faithfulExpressive),
+        com.rigatoni534.pastaboard.ime.tools.LocalNewIcons provides settings.newIcons,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = when {
