@@ -35,10 +35,7 @@ internal fun PanelHeader(title: String, @DrawableRes icon: Int, actions: @Compos
         Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val cookie = MaterialShapes.Cookie9Sided.toShape()
-        Box(Modifier.size(34.dp).clip(cookie).frosted(colors.primaryContainer, cookie), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(20.dp))
-        }
+        ToolCookie(icon)
         Spacer(Modifier.width(10.dp))
         Text(
             title,
@@ -49,5 +46,15 @@ internal fun PanelHeader(title: String, @DrawableRes icon: Int, actions: @Compos
             modifier = Modifier.weight(1f),
         )
         actions()
+    }
+}
+
+/** A tool's icon on a cookie, at the top of its panel or the start of its bar. */
+@Composable
+internal fun ToolCookie(@DrawableRes icon: Int) {
+    val colors = MaterialTheme.colorScheme
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
+    Box(Modifier.size(34.dp).clip(cookie).frosted(colors.primaryContainer, cookie), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), null, tint = colors.onPrimaryContainer, modifier = Modifier.size(20.dp))
     }
 }

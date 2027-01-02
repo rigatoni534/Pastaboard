@@ -1,5 +1,11 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.rigatoni534.pastaboard.ime.tools
 
+import com.rigatoni534.pastaboard.ime.frosted
+import androidx.compose.material3.toShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,9 +44,10 @@ fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
     CoolIntegrations.version
     val song = CoolIntegrations.nowPlaying?.takeIf { CoolIntegrations.canShareSong(context) }
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxSize()) {
+        PanelHeader("Share song", Tool.ShareSong.iconRes(true))
         if (song == null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().padding(16.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 Text("Nothing playing", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
                 Text(
                     "Play something in an app that works with Better Together, and you've allowed in Pastaboard.",
@@ -50,12 +57,13 @@ fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            return@Box
+            return@Column
         }
-        Column(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp), Arrangement.Center) {
+            val card = RoundedCornerShape(28.dp)
+            Row(Modifier.fillMaxWidth().clip(card).frosted(colors.surfaceContainerHighest, card).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.size(64.dp).clip(MaterialShapes.Cookie9Sided.toShape())
                         .background(song.seed?.let(::Color) ?: colors.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -63,7 +71,7 @@ fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(song.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.title, style = MaterialTheme.typography.titleMediumEmphasized, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     listOfNotNull(song.artist, song.album).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -76,15 +84,15 @@ fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onShare(false) }) {
+                Button(onClick = { onShare(false) }, modifier = Modifier.weight(1f).height(48.dp)) {
                     Icon(painterResource(R.drawable.ms_share), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Share Song")
+                    Text("Share")
                 }
                 if (song.audioUri != null) {
-                    FilledTonalButton(onClick = { onShare(true) }) {
+                    FilledTonalButton(onClick = { onShare(true) }, modifier = Modifier.weight(1f).height(48.dp)) {
                         Icon(painterResource(R.drawable.ms_music_note), null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("With audio file")

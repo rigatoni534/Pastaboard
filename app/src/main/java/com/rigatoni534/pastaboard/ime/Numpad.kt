@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaboard.ime
 
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,14 @@ fun numpadModeFor(info: EditorInfo?): NumpadMode? {
             }
         }
         else -> null
+    }
+}
+
+/** Every digit turns into its own shape while it's pressed, 0 to 9. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private val DigitShapes by lazy {
+    with(MaterialShapes) {
+        listOf(Cookie12Sided, Cookie4Sided, Triangle, Cookie6Sided, Clover4Leaf, Sunny, Cookie7Sided, Gem, SoftBurst, Cookie9Sided)
     }
 }
 
@@ -120,9 +130,10 @@ private fun DigitKey(digit: String, width: Dp, onKey: (Key) -> Unit, plusOnLongP
         onLongPress = if (plusOnLongPress) ({ onKey(Key.Char("+")) }) else null,
         pressPreview = null,
         longPressPreview = if (plusOnLongPress) "+" else null,
-    ) {
+        pressShape = DigitShapes[digit.toInt()],
+    ) { pressed ->
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(digit, fontSize = 26.sp, lineHeight = 28.sp, style = MaterialTheme.typography.headlineSmall)
+            KeyText(digit, 26.sp, MaterialTheme.typography.headlineSmall.copy(lineHeight = 28.sp), pressed)
             val letters = DialerLetters[digit]
             if (letters != null && (digit != "0" || plusOnLongPress)) {
                 Text(
@@ -139,8 +150,8 @@ private fun DigitKey(digit: String, width: Dp, onKey: (Key) -> Unit, plusOnLongP
 
 @Composable
 private fun SymbolKey(symbol: String, width: Dp, onKey: (Key) -> Unit) {
-    KeyBase(width = width, style = KeyStyle.Secondary, pill = true, onTap = { onKey(Key.Char(symbol)) }) {
-        Text(symbol, fontSize = 24.sp, style = MaterialTheme.typography.headlineSmall)
+    KeyBase(width = width, style = KeyStyle.Secondary, pill = true, onTap = { onKey(Key.Char(symbol)) }) { pressed ->
+        KeyText(symbol, 24.sp, MaterialTheme.typography.headlineSmall, pressed)
     }
 }
 

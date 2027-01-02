@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime
 
+import androidx.graphics.shapes.TransformResult
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -172,6 +173,12 @@ private val UltraMaxMorphs by lazy {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private val UltraKeyMorph by lazy {
     Morph(RoundedPolygon.rectangle(width = 2f, height = 2f, rounding = CornerRounding(0.45f)).normalized(), MaterialShapes.Cookie4Sided)
+}
+
+/** A pill twice as wide as it's tall, squeezed into the square that shapes are stretched from. */
+private val WidePill by lazy {
+    RoundedPolygon.rectangle(width = 4f, height = 2f, rounding = CornerRounding(1f))
+        .transformed { x, y -> TransformResult(x / 2f, y) }.normalized()
 }
 
 private enum class Page { Letters, Symbols, MoreSymbols, Emoji }
@@ -720,7 +727,7 @@ internal fun LabelKey(label: String, width: Dp, pill: Boolean = false, id: Strin
 
 /** A key label using the style sheet's font, size and weight when set. */
 @Composable
-private fun KeyText(text: String, defaultSize: TextUnit, style: TextStyle, pressed: Boolean = false) {
+internal fun KeyText(text: String, defaultSize: TextUnit, style: TextStyle, pressed: Boolean = false) {
     val label = LocalKeyLabel.current
     // Google Sans Flex can be any weight, so letters get bolder under your finger.
     val bolder = com.rigatoni534.pastaboard.ui.theme.LocalFlexActive.current && label.family == null && label.weight == null
@@ -779,6 +786,8 @@ internal fun KeyBase(
     onSwipe: ((Int) -> Unit)? = null,
     alternates: List<String>? = null,
     onPick: ((String) -> Unit)? = null,
+    /** What the key turns into while pressed, whatever the theme. */
+    pressShape: RoundedPolygon? = null,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
 ) {
     val registry = LocalKeyRegistry.current
@@ -806,6 +815,7 @@ internal fun KeyBase(
         pill = pill,
         pressed = pressed,
         id = styleId(id),
+        pressShape = pressShape,
         modifier = Modifier
             .onPlaced { coords[0] = it }
             .pointerInput(repeat) {
@@ -865,6 +875,7 @@ private fun KeyVisual(
     style: KeyStyle,
     pill: Boolean,
     pressed: Boolean,
+    pressShape: RoundedPolygon? = null,
     modifier: Modifier,
     id: String? = null,
     content: @Composable BoxScope.(pressed: Boolean) -> Unit,
@@ -908,9 +919,11 @@ private fun KeyVisual(
     val scale by animateFloatAsState(if (pressed) pressScale else 1f, floatSpec, label = "keyScale")
     val pressTilt = sheet.float("press.rotation") ?: if (ultraMax) maxTilt else 0f
     val tilt by animateFloatAsState(if (pressed) pressTilt else 0f, floatSpec, label = "keyTilt")
-    val morph by animateFloatAsState(if (pressed && ultra) 1f else 0f, motion.fastSpatialSpec(), label = "keyMorph")
+    val morph by animateFloatAsState(if (pressed && (ultra || pressShape != null)) 1f else 0f, motion.fastSpatialSpec(), label = "keyMorph")
+    val ownMorph = remember(pressShape) { pressShape?.let { Morph(WidePill, it) } }
     val shape = when {
         ultraMax && morph > 0.001f -> MorphShape(maxMorph, morph)
+        ownMorph != null && morph > 0.001f -> MorphShape(ownMorph, morph)
         ultra && !isPill && morph > 0.001f -> MorphShape(UltraKeyMorph, morph)
         else -> RoundedCornerShape(corner.coerceAtLeast(0.dp))
     }

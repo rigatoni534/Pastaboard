@@ -1,5 +1,7 @@
 package com.rigatoni534.pastaboard.ime
 
+import com.rigatoni534.pastaboard.ime.tools.iconRes
+import androidx.compose.animation.core.animateDpAsState
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -517,7 +519,9 @@ private fun ResizeBar(
     val baseAreaPx = with(density) { (51.dp * 4 + 11.dp * 3).toPx() }
     var start by remember { mutableFloatStateOf(scale) }
     var dragged by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val handle by animateDpAsState(if (dragging) 84.dp else 48.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "resizeHandle")
     // The drag handler outlives recompositions, so read the latest values through these.
     val currentScale by rememberUpdatedState(scale)
     val currentOnScale by rememberUpdatedState(onScale)
@@ -532,6 +536,7 @@ private fun ResizeBar(
                     onDragStart = {
                         start = currentScale
                         dragged = 0f
+                        dragging = true
                     },
                     onVerticalDrag = { change, dy ->
                         change.consume()
@@ -539,24 +544,26 @@ private fun ResizeBar(
                         // Dragging up (negative dy) makes the keyboard taller.
                         currentOnScale((start - dragged / baseAreaPx).coerceIn(MinHeightScale, MaxHeightScale))
                     },
-                    onDragEnd = { currentOnCommit() },
-                    onDragCancel = { currentOnCommit() },
+                    onDragEnd = { dragging = false; currentOnCommit() },
+                    onDragCancel = { dragging = false; currentOnCommit() },
                 )
             }
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextButton(onClick = onReset) { Text("Reset") }
+        com.rigatoni534.pastaboard.ime.tools.ToolCookie(Tool.Resize.iconRes(true))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.width(48.dp).height(5.dp).clip(CircleShape).background(colors.primary))
+            Box(Modifier.width(handle).height(6.dp).clip(CircleShape).background(colors.primary))
             Text(
-                "Drag to resize · ${(scale * 100).roundToInt()}%",
+                "Drag up or down · ${(scale * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant,
+                maxLines = 1,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        TextButton(onClick = onDone) { Text("Done") }
+        TextButton(onClick = onReset, enabled = (scale * 100).roundToInt() != 100) { Text("Reset") }
+        androidx.compose.material3.Button(onClick = onDone, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp)) { Text("Done") }
     }
 }
 

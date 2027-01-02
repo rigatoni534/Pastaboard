@@ -2,6 +2,8 @@
 
 package com.rigatoni534.pastaboard.ime.tools
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.core.animateFloatAsState
 import com.rigatoni534.pastaboard.ime.frosted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +62,8 @@ fun TranslateBar(
     val to = if (reversed) Translation.Home else other
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // The arrows flip over when the languages swap.
+    val turn by animateFloatAsState(if (reversed) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "swap")
     val latestResult by rememberUpdatedState(onResult)
 
     LaunchedEffect(source, from, to, settings.translateEnabled) {
@@ -97,14 +101,14 @@ fun TranslateBar(
             Row(
                 Modifier
                     .clip(CircleShape)
-                    .frosted(colors.secondaryContainer, CircleShape)
+                    .frosted(colors.primaryContainer, CircleShape)
                     .clickable { reversed = !reversed }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(Translation.shortName(from), style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
-                Icon(painterResource(R.drawable.ms_swap_horiz), "Swap languages", Modifier.padding(horizontal = 4.dp).size(16.dp), tint = colors.onSecondaryContainer)
-                Text(Translation.shortName(to), style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
+                Text(Translation.shortName(from), style = MaterialTheme.typography.labelLarge, color = colors.onPrimaryContainer)
+                Icon(painterResource(R.drawable.ms_swap_horiz), "Swap languages", Modifier.padding(horizontal = 4.dp).size(18.dp).rotate(turn), tint = colors.onPrimaryContainer)
+                Text(Translation.shortName(to), style = MaterialTheme.typography.labelLarge, color = colors.onPrimaryContainer)
             }
             Spacer(Modifier.width(6.dp))
             // The translation box: what you type on the keys lands here.
@@ -113,7 +117,7 @@ fun TranslateBar(
                     .weight(1f)
                     .height(36.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceContainerHighest)
+                    .frosted(colors.surfaceContainerHighest, CircleShape)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -128,13 +132,13 @@ fun TranslateBar(
                     },
                     maxLines = 1,
                     overflow = TextOverflow.StartEllipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(8f, fill = false),
                 )
                 if (problem == null) Box(Modifier.padding(start = 1.dp).width(2.dp).height(18.dp).background(colors.primary))
+                Spacer(Modifier.weight(1f))
+                if (busy) LoadingIndicator(Modifier.size(24.dp))
             }
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                if (busy) LoadingIndicator(Modifier.size(26.dp))
-            }
+            Spacer(Modifier.width(4.dp))
         } else {
             Text(
                 "Turn on Translation in Settings → Extras",

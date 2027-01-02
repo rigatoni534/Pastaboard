@@ -1,5 +1,6 @@
 package com.rigatoni534.pastaboard.ime
 
+import com.rigatoni534.pastaboard.ime.tools.iconRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -228,7 +229,6 @@ private fun DrawScope.drawPatty(p: Patty, radius: Float, ring: Color?) {
 internal fun GrillBar(onType: (String) -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val heat = LocalKeyboardHeat.current
-    val colors = MaterialTheme.colorScheme
     val served = Grill.served
     LaunchedEffect(served) {
         if (served != null) {
@@ -239,6 +239,7 @@ internal fun GrillBar(onType: (String) -> Unit, onDone: () -> Unit) {
     val status by remember(heat) { derivedStateOf { grillStatus(heat.temp.value) } }
     Row(Modifier.fillMaxWidth().height(ToolbarHeight), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onDone, modifier = Modifier.size(38.dp)) { Icon(painterResource(R.drawable.ms_close), "Close grill", Modifier.size(20.dp)) }
+        com.rigatoni534.pastaboard.ime.tools.ToolCookie(com.rigatoni534.pastaboard.ime.tools.Tool.Grill.iconRes(true))
         if (served != null) {
             Column(Modifier.weight(1f).clickable(onClickLabel = "Type the result") { onType(served.message); Grill.served = null }) {
                 BarLine("${served.verdict} ${served.score}/100", main = true)
@@ -254,9 +255,7 @@ internal fun GrillBar(onType: (String) -> Unit, onDone: () -> Unit) {
         IconButton(onClick = { Grill.selected?.addCheese() }, enabled = any, modifier = Modifier.size(38.dp).semantics { contentDescription = "Add cheese" }) {
             Text("🧀")
         }
-        IconButton(onClick = { Grill.serve(context) }, enabled = any, modifier = Modifier.size(38.dp)) {
-            Icon(painterResource(R.drawable.ms_lunch_dining_fill), "Serve", Modifier.size(22.dp), tint = if (any) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.4f))
-        }
+        androidx.compose.material3.Button(onClick = { Grill.serve(context) }, enabled = any, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("Serve") }
     }
 }
 
