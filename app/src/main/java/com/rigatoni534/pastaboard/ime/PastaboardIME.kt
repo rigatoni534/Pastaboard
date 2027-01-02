@@ -53,6 +53,7 @@ import com.rigatoni534.pastaboard.settings.SettingsRepository
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.touch.TypingLearner
 import com.rigatoni534.pastaboard.ui.theme.PastaboardTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -61,6 +62,8 @@ import kotlinx.coroutines.runBlocking
  * lifecycle / ViewModel / saved-state owners that Compose expects ourselves.
  */
 private const val TranslatePackage = "com.google.android.apps.translate"
+/** Apps that only notice the keyboard's new height when it opens (see reopenForStuckApps). */
+private val StuckHeightApps = setOf("com.discord")
 private const val WordEndingPunctuation = ".,!?;:"
 /** After a space swipe answers autocomplete, the rest of that swipe is ignored until it pauses this long. */
 private const val SwipeAnswerMs = 600L
@@ -177,7 +180,10 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                 assist.settings = it
                 screenshots.setEnabled(it.screenshotChip)
                 clipboard.configure(it.clipboardEnabled, it.clipRecentCount, it.clipRecentMinutes)
-                if (floatingChanged) refreshInsets()
+                if (floatingChanged) {
+                    refreshInsets()
+                    if (it.floating) reopenForStuckApps()
+                }
             }
         }
         // Warm the emoji list in the background so the picker opens instantly.
@@ -548,6 +554,25 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             }
             androidx.core.content.FileProvider.getUriForFile(this@PastaboardIME, "$packageName.transfer", file)
         }
+
+    /**
+     * Discord keeps the docked keyboard's space when an open keyboard starts floating, even though
+     * Android tells it the height is now 0. It only looks again when the keyboard opens, so close
+     * and reopen it. Only for apps known to need it: others may close a search box or a sheet when
+     * the keyboard hides.
+     */
+    private fun reopenForStuckApps() {
+        if (android.os.Build.VERSION.SDK_INT < 28 || !isInputViewShown) return
+        val app = currentInputEditorInfo?.packageName?.takeIf { it in StuckHeightApps } ?: return
+        lifecycleScope.launch {
+            delay(150) // the new height reaches the app first
+            if (!isInputViewShown || !settings.floating) return@launch
+            requestHideSelf(0)
+            delay(350) // the app finishes its own hide animation
+            // Still in the same app's text field, and nothing else opened the keyboard.
+            if (!isInputViewShown && currentInputStarted && currentInputEditorInfo?.packageName == app) requestShowSelf(0)
+        }
+    }
 
     /** Ask the window to recompute [onComputeInsets] (touch region, app resize). */
     private fun refreshInsets() {

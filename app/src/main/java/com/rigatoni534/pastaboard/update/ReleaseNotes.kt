@@ -5,6 +5,13 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v34",
+        "Floating keyboard fix for Discord",
+        listOf(
+            "Switching to the floating keyboard in Discord no longer leaves a big gap under the message box",
+        ),
+    ),
+    ReleaseNote(
         "v33",
         "Autocomplete, new tools and a home screen widget",
         listOf(
