@@ -1,12 +1,12 @@
 {
-  "version": "v33",
-  "versionCode": 33,
-  "name": "Pastaboard Experimental v33",
-  "notes": "- Autocomplete (optional): swipe right on the space bar to take it, left to dismiss it.\n- Emoji suggestions while you type, and emoji search stays in the emoji menu.\n- Voice typing lives in the toolbar, stops restarting when you go quiet, and learns words it gets wrong.\n- New icons, a new Tools menu, and a simpler Customize screen.\n- Google Sans Flex, with sliders for roundness, width and weight.\n- The floating keyboard no longer blocks the bottom of the screen.\n- New: Feedback button, typo and dictionary stats, and a Better Widget for homescreens that support it.",
-  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v33/Pastaboard-Experimental-v33.apk",
-  "file": "Pastaboard-Experimental-v33.apk",
+  "version": "v34",
+  "versionCode": 34,
+  "name": "Pastaboard Experimental v34",
+  "notes": "- Switching to the floating keyboard in Discord no longer leaves a big gap under the message box.",
+  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v34/Pastaboard-Experimental-v34.apk",
+  "file": "Pastaboard-Experimental-v34.apk",
   "size": 48406067,
-  "sha256": "2e40f9dfa914a73fc0a9bf53423907efca65cb86976d3c12f59a72249b2d26c8",
-  "published": "2027-01-02T07:23:36Z",
+  "sha256": "eed68384b36572a084a984322cab0a8fa522fe8fc7f32d45177014eac9bf2877",
+  "published": "2027-01-02T07:39:17Z",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
