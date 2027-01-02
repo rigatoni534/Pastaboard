@@ -29,5 +29,6 @@
 **Stats**
 - See how many typos you make, and what's in your dictionary. Only numbers are stored.
 
-**Hearth widget**
-- Hearth, the homescreen app, can show a Pastaboard widget with your typing stats and switch your theme. It gets counts and theme colors, never anything you typed.
+**Better Widget**
+- A widget with your typing stats and a theme picker, drawn by your homescreen in its own style. It uses the open [Better Widgets](https://github.com/rigatoni534/Hearth/tree/betterwidgets) protocol, which Hearth supports from version 1.1.0.
+- Your homescreen asks you first. It gets counts and theme colors, never anything you typed.

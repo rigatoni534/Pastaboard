@@ -643,7 +643,7 @@ object SettingsRepository {
             p[SHOW_HITBOXES] = new.alwaysShowHitboxes
             p[ONBOARDED] = new.onboarded
         }
-        if (widgetChanged) com.rigatoni534.pastaboard.hearth.HearthProvider.notifyChanged(context)
+        if (widgetChanged) com.rigatoni534.pastaboard.widget.PastaboardWidgets.changed(context)
     }
 }
 

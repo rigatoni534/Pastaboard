@@ -1,4 +1,4 @@
-package com.rigatoni534.pastaboard.hearth
+package com.rigatoni534.pastaboard.widget
 
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.ThemeMode
@@ -6,8 +6,8 @@ import com.rigatoni534.pastaboard.settings.ThemePreset
 import com.rigatoni534.pastaboard.settings.ThemePresets
 import java.time.LocalDate
 
-/** The parts of what Hearth's widget sees that don't need Android, so they can be unit tested. */
-object HearthData {
+/** The parts of the homescreen widget that don't need Android, so they can be unit tested. */
+object WidgetData {
     /** Material You colors from the wallpaper. */
     const val WallpaperTheme = "wallpaper"
 

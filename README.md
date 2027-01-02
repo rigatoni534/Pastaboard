@@ -42,10 +42,10 @@ Each one has a card with how stable it is and how close it is to stable Pastaboa
 - **Voice typing in the toolbar**, with the keys still there, a mini mode, a Grammar toggle and words you teach it.
 - **Typo and dictionary stats.** Counts only, and only with typing stats on.
 
-### Hearth widget
+### Better Widget
 
-- [Hearth](https://github.com/rigatoni534/Hearth) can show your typing stats and switch themes from the home screen.
-  Only Hearth can read it. Details: [docs/hearth-widget.md](docs/hearth-widget.md).
+- Typing stats and a theme picker on homescreens that support [Better Widgets](https://github.com/rigatoni534/Hearth/tree/betterwidgets), like [Hearth](https://github.com/rigatoni534/Hearth) 1.1.0 and newer.
+  The homescreen asks you first, and only the one you use gets an answer. Details: [docs/better-widget.md](docs/better-widget.md).
 
 ### Backups, emoji and the toolbar
 

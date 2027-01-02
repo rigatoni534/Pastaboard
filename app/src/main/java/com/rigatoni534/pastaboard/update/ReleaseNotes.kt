@@ -21,8 +21,8 @@ val ReleaseNotes = listOf(
             "New experiment: Feedback, to tell autocorrect it got something wrong or start a GitHub issue",
             "Stats now count your typos, and what's in your dictionary",
             "Better Together is at 90%, almost ready to ship",
-            "Hearth can show your typing stats and switch themes in a widget on your home screen",
-            "Only Hearth can read it: counts and theme colors, never what you typed",
+            "A widget with your typing stats and a theme picker, drawn by your home screen (Hearth 1.1.0 or newer)",
+            "Your home screen asks you first, and only gets counts and theme colors, never what you typed",
         ),
     ),
     ReleaseNote(

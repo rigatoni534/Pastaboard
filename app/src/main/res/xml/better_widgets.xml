@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widgets that homescreens like Hearth draw themselves. See docs/better-widget.md. -->
+<better-widgets xmlns:android="http://schemas.android.com/apk/res/android">
+    <better-widget
+        id="stats_theme"
+        android:label="Typing stats and themes"
+        android:description="Your words today and this week, and a theme picker for the keyboard"
+        android:icon="@drawable/ms_keyboard"
+        size="4x2"
+        min_size="3x1" />
+</better-widgets>

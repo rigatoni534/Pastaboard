@@ -16,8 +16,11 @@
         <!-- Stable Pastaboard and Pastaboard Experimental find each other to copy data across. -->
         <package android:name="com.rigatoni534.pastaboard" />
         <package android:name="com.rigatoni534.pastaboard.experimental" />
-        <!-- Hearth, to check its signature before answering its widget. -->
-        <package android:name="com.rigatoni534.hearth" />
+        <!-- The homescreen, to check that it's the one asking for the widget. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- Voice typing uses the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -82,11 +85,18 @@
             </intent-filter>
         </provider>
 
-        <!-- Stats and themes for the widget Hearth draws. Answers only Hearth (package and signature). -->
+        <!-- Stats and themes for homescreens that draw Better Widgets. Answers only the user's homescreen. -->
         <provider
-            android:name=".hearth.HearthProvider"
-            android:authorities="${applicationId}.together"
-            android:exported="true" />
+            android:name=".widget.PastaboardWidgets"
+            android:authorities="${applicationId}.betterwidgets"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.rigatoni534.betterwidgets.PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="com.rigatoni534.betterwidgets"
+                android:resource="@xml/better_widgets" />
+        </provider>
 
         <!-- Hands the data zip to the other app, read-only and only for that one request. -->
         <provider
