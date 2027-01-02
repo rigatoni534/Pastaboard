@@ -555,7 +555,7 @@ private fun ResizeBar(
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.width(handle).height(6.dp).clip(CircleShape).background(colors.primary))
             Text(
-                "Drag up or down · ${(scale * 100).roundToInt()}%",
+                "Drag · ${(scale * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
