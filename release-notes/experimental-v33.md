@@ -19,6 +19,7 @@
 
 **Keyboard**
 - Number pad keys turn into different shapes as you press them.
+- Fixed liquid glass keys not changing shape when pressed.
 - The space bar can be blank, say "space" or show a rounded line (Settings, Look & feel).
 - The floating keyboard no longer covers the bottom of the screen with a black strip, and can go all the way down.
 

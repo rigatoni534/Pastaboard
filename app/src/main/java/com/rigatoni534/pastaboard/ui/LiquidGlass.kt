@@ -302,6 +302,7 @@ fun clarityScale(clarity: Float): Float = 1.35f - 0.7f * clarity
  * Glass over [backdrop] in [shape], following the user's [GlassLook]: blurred, bent at the
  * edges and tinted with [tint]. No outline unless [highlight] is given.
  */
+@Composable
 fun Modifier.glassOver(
     backdrop: Backdrop,
     shape: Shape,
@@ -316,16 +317,18 @@ fun Modifier.glassOver(
 ): Modifier {
     val look = GlassLook.style
     // The lens only knows rounded rectangles; other shapes (a cookie key, say) skip the bend.
-    val bends = shape is CornerBasedShape && look.bend > 0.01f
+    // Read live: Backdrop only redraws its cutout when a state it read changes, so a plain value
+    // would freeze a morphing key on its first frame.
+    val liveShape by androidx.compose.runtime.rememberUpdatedState(shape)
     val alpha = (tintAlpha * (if (respectClarity) clarityScale(look.clarity) else 1f)).coerceIn(0f, 1f)
     return drawBackdrop(
         backdrop = backdrop,
-        shape = { shape },
+        shape = { liveShape },
         effects = {
             vibrancy()
             val b = blur.toPx() * look.blur
             if (b > 0.1f) blur(b)
-            if (bends) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
+            if (liveShape is CornerBasedShape && look.bend > 0.01f) lens(refraction.toPx() * look.bend, refraction.toPx() * 2f * look.bend, chromaticAberration = look.rainbow)
         },
         highlight = (highlight ?: if (sheen || look.faithful) PaneHighlight else null)?.let { h -> { h } },
         shadow = null,
