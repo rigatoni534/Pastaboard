@@ -63,6 +63,7 @@ class StyleSheet(private val props: Map<String, String>) {
 
         fun fontFamily(name: String): FontFamily =
             if (name.equals("system", ignoreCase = true) || name.isBlank()) FontFamily.Default
+            else if (name.equals(com.rigatoni534.pastaboard.ui.theme.FlexName, ignoreCase = true)) com.rigatoni534.pastaboard.ui.theme.FlexFamily
             else synchronized(fonts) { fonts.getOrPut(name) { googleFontFamily(name) } }
 
         /** "#RRGGBB" or "#AARRGGBB". */

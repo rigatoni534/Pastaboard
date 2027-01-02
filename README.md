@@ -195,7 +195,7 @@ Each one has a card with how stable it is and how close it is to stable Pastaboa
   key blur**, and optional frosted glass everywhere.
 - **Key size settings** with a live preview, plus key shapes.
 - **Pure black** mode for AMOLED screens; light, dark or follow the system.
-- **Any Google Font**, or the system font.
+- **Google Sans Flex** built in, with sliders for roundness, width and weight; or any Google Font, or the system font.
 
 ### App
 
@@ -373,6 +373,8 @@ Found a bug or have an idea? [Open an issue](https://github.com/rigatoni534/Past
 
 - Icons: [Material Symbols](https://fonts.google.com/icons) (Rounded)
 - Emoji data: [androidx.emoji2](https://developer.android.com/jetpack/androidx/releases/emoji2)
+- Font: [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex) (SIL Open Font License,
+  [licence](app/src/main/assets/fonts/GoogleSansFlex-OFL.txt))
 - Emoji font: [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) (SIL Open Font License 1.1)
 - Nature backgrounds: public-domain photos from the U.S. National Park Service and others, via
   [Wikimedia Commons](https://commons.wikimedia.org) (see [CREDITS.md](app/src/main/assets/backgrounds/CREDITS.md))

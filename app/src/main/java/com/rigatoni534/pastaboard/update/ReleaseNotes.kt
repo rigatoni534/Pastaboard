@@ -13,6 +13,7 @@ val ReleaseNotes = listOf(
             "Voice typing lives in the toolbar, so the keys stay put, and the arrow shrinks the keyboard to just the voice controls",
             "Voice typing no longer keeps restarting when you go quiet, can tidy up grammar, and learns words it gets wrong",
             "New toolbar icons, a new Tools menu, and a much simpler way to customize your toolbar",
+            "Google Sans Flex is the font now, with sliders for roundness, width and weight. Your phone's font is still in the list",
             "Searching emoji stays in the emoji menu",
             "New experiment: Feedback, to tell autocorrect it got something wrong or start a GitHub issue",
             "Stats now count your typos, and what's in your dictionary",

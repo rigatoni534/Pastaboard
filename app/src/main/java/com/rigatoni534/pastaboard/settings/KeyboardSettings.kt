@@ -66,8 +66,12 @@ data class KeyboardSettings(
     val dynamicColor: Boolean = true,
     val seedColor: Int = SeedColors.first(),
     val colorStyle: ColorStyle = ColorStyle.Expressive,
-    /** Google Fonts family name, or null for the system font. */
+    /** Google Fonts family name, "System font", or null for Google Sans Flex. */
     val fontName: String? = null,
+    /** Google Sans Flex: how rounded, how wide (percent) and how much bolder or lighter. */
+    val flexRound: Float = 100f,
+    val flexWidth: Float = 100f,
+    val flexWeight: Float = 0f,
     /** Vibration strength: 0f = off, 1f = strongest. */
     val vibration: Float = 0.5f,
     /** Vibration length per key press, in milliseconds. */
@@ -278,6 +282,9 @@ object SettingsRepository {
     private val DYNAMIC = booleanPreferencesKey("dynamic_color")
     private val SEED = intPreferencesKey("seed_color")
     private val STYLE = stringPreferencesKey("color_style")
+    private val FLEX_ROUND = floatPreferencesKey("flex_round")
+    private val FLEX_WIDTH = floatPreferencesKey("flex_width")
+    private val FLEX_WEIGHT = floatPreferencesKey("flex_weight")
     private val FONT = stringPreferencesKey("font_name")
     private val VIBRATION = floatPreferencesKey("vibration")
     private val KEY_POPUP = booleanPreferencesKey("key_popup")
@@ -382,6 +389,9 @@ object SettingsRepository {
             dynamicColor = p[DYNAMIC] ?: d.dynamicColor,
             seedColor = p[SEED] ?: d.seedColor,
             colorStyle = p[STYLE]?.let { runCatching { ColorStyle.valueOf(it) }.getOrNull() } ?: d.colorStyle,
+            flexRound = (p[FLEX_ROUND] ?: d.flexRound).coerceIn(0f, 100f),
+            flexWidth = (p[FLEX_WIDTH] ?: d.flexWidth).coerceIn(75f, 130f),
+            flexWeight = (p[FLEX_WEIGHT] ?: d.flexWeight).coerceIn(-200f, 300f),
             fontName = p[FONT]?.takeIf { it.isNotBlank() },
             vibration = p[VIBRATION] ?: d.vibration,
             keyPopup = p[KEY_POPUP] ?: d.keyPopup,
@@ -523,6 +533,9 @@ object SettingsRepository {
             p[DYNAMIC] = new.dynamicColor
             p[SEED] = new.seedColor
             p[STYLE] = new.colorStyle.name
+            p[FLEX_ROUND] = new.flexRound
+            p[FLEX_WIDTH] = new.flexWidth
+            p[FLEX_WEIGHT] = new.flexWeight
             if (new.fontName == null) p.remove(FONT) else p[FONT] = new.fontName
             p[VIBRATION] = new.vibration
             p[KEY_POPUP] = new.keyPopup

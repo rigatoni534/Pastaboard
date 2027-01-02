@@ -1429,15 +1429,17 @@ private fun FontItem(settings: KeyboardSettings, onChange: ((KeyboardSettings) -
     var showFonts by rememberSaveable { mutableStateOf(false) }
     Group(position = position, onClick = { showFonts = true }) {
         SettingTitle(R.drawable.ms_text_fields, "Font")
-        SettingSubtitle(settings.fontName ?: "System font")
+        SettingSubtitle(settings.fontName ?: com.rigatoni534.pastaboard.ui.theme.FlexName)
     }
     if (showFonts) {
         FontSheet(
-            current = settings.fontName,
+            settings = settings,
+            onChange = onChange,
             onDismiss = { showFonts = false },
             onPick = { name ->
                 onChange { it.copy(fontName = name) }
-                showFonts = false
+                // Google Sans Flex has sliders to play with, so stay open for those.
+                if (name != null) showFonts = false
             },
         )
     }

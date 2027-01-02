@@ -13,6 +13,9 @@
 **Toolbar**
 - New icons, a new Tools menu, and a simpler Customize screen: tap to add or remove, hold and drag to reorder.
 
+**Font**
+- **Google Sans Flex**, built in and rounded by default, with sliders for roundness, width and weight (Settings, Font). It replaces the system font unless you had picked another one; "System font" is still in the list.
+
 **Experimental**
 - **Feedback**: a toolbar button that lists the last few corrections so you can say one was wrong. It can also start a GitHub issue, which you see and edit before posting.
 - Better Together is at 90%, almost ready to ship.

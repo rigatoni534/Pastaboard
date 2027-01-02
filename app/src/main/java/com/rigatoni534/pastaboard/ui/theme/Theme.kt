@@ -75,8 +75,14 @@ fun PastaboardTheme(
         }
         if (amoled) base.pureBlack() else base
     }
-    val typography = remember(settings.fontName) {
-        settings.fontName?.let { Typography(fontFamily = googleFontFamily(it)) } ?: Typography()
+    val flex = FlexLook(settings.flexRound, settings.flexWidth, settings.flexWeight)
+    val typography = remember(settings.fontName, flex, settings.faithfulExpressive) {
+        when (val name = settings.fontName) {
+            SystemFontName -> Typography()
+            // By the book means the stock type too, unless you picked a font.
+            null -> if (settings.faithfulExpressive) Typography() else flexTypography(flex)
+            else -> Typography(fontFamily = googleFontFamily(name))
+        }
     }
 
     // Faithful Expressive: Material 3 Expressive by the book, none of Pastaboard's own extras.

@@ -93,12 +93,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.extras.SnowSlider
 import com.rigatoni534.pastaboard.extras.TranslationExtra
 import com.rigatoni534.pastaboard.ime.KeyHaptics
 import com.rigatoni534.pastaboard.text.UserWords
 import com.rigatoni534.pastaboard.touch.TouchModel
 import com.rigatoni534.pastaboard.ui.MorphShape
 import com.rigatoni534.pastaboard.ui.ThemePresetRow
+import com.rigatoni534.pastaboard.ui.theme.FlexFamily
+import com.rigatoni534.pastaboard.ui.theme.FlexName
+import com.rigatoni534.pastaboard.ui.theme.FlexWeights
+import com.rigatoni534.pastaboard.ui.theme.FlexWidths
+import com.rigatoni534.pastaboard.ui.theme.SystemFontName
 import com.rigatoni534.pastaboard.ui.theme.googleFontFamily
 import kotlin.math.roundToInt
 
@@ -281,7 +287,13 @@ internal fun ColorSwatches(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-internal fun FontSheet(current: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
+internal fun FontSheet(
+    settings: KeyboardSettings,
+    onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit,
+    onDismiss: () -> Unit,
+    onPick: (String?) -> Unit,
+) {
+    val current = settings.fontName
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(Modifier.fillMaxWidth().navigationBarsPadding()) {
             item {
@@ -291,7 +303,21 @@ internal fun FontSheet(current: String?, onDismiss: () -> Unit, onPick: (String?
                     modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
                 )
             }
-            item { FontRow("System font", FontFamily.Default, current == null) { onPick(null) } }
+            item { FontRow(FlexName, FlexFamily, current == null) { onPick(null) } }
+            if (current == null) item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SnowSlider(GroupPosition.First, true, R.drawable.ms_text_fields, "Roundness", settings.flexRound, 0f..100f,
+                        { "${it.roundToInt()}%" }) { v -> onChange { it.copy(flexRound = v) } }
+                    SnowSlider(GroupPosition.Middle, true, R.drawable.ms_swap_horiz, "Width", settings.flexWidth, FlexWidths,
+                        { "${it.roundToInt()}%" }) { v -> onChange { it.copy(flexWidth = v) } }
+                    SnowSlider(GroupPosition.Last, true, R.drawable.ms_height, "Weight", settings.flexWeight, FlexWeights,
+                        { w -> w.roundToInt().let { if (it > 0) "+$it" else "$it" } }) { v -> onChange { it.copy(flexWeight = v) } }
+                    if (settings.flexRound != 100f || settings.flexWidth != 100f || settings.flexWeight != 0f) {
+                        TextButton(onClick = { onChange { it.copy(flexRound = 100f, flexWidth = 100f, flexWeight = 0f) } }) { Text("Reset font") }
+                    }
+                }
+            }
+            item { FontRow(SystemFontName, FontFamily.Default, current == SystemFontName) { onPick(SystemFontName) } }
             items(SuggestedFonts) { name ->
                 val family = remember(name) { googleFontFamily(name) }
                 FontRow(name, family, current == name) { onPick(name) }
