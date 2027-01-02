@@ -1,12 +1,12 @@
 {
-  "version": "v32",
-  "versionCode": 16,
-  "name": "Pastaboard Experimental v32",
-  "notes": "- Fixed v31 crashing the moment the keyboard or app opened.\n- Everything from v31 is still here: Better Together, song colors in the app, the Stats widget.",
-  "apk": "experimental.apk",
-  "file": "experimental.apk",
-  "size": 46532315,
-  "sha256": "f1e7abbb32827e5c1c43415359de6021f35159ff54b72b2565e779fa4f614df5",
-  "published": "2026-12-30T00:30:00Z",
+  "version": "v33",
+  "versionCode": 33,
+  "name": "Pastaboard Experimental v33",
+  "notes": "- Autocomplete (optional): swipe right on the space bar to take it, left to dismiss it.\n- Emoji suggestions while you type, and emoji search stays in the emoji menu.\n- Voice typing lives in the toolbar, stops restarting when you go quiet, and learns words it gets wrong.\n- New icons, a new Tools menu, and a simpler Customize screen.\n- Google Sans Flex, with sliders for roundness, width and weight.\n- The floating keyboard no longer blocks the bottom of the screen.\n- New: Feedback button, typo and dictionary stats, and a Better Widget for homescreens that support it.",
+  "apk": "https://github.com/rigatoni534/Pastaboard/releases/download/experimental-v33/Pastaboard-Experimental-v33.apk",
+  "file": "Pastaboard-Experimental-v33.apk",
+  "size": 48406067,
+  "sha256": "2e40f9dfa914a73fc0a9bf53423907efca65cb86976d3c12f59a72249b2d26c8",
+  "published": "2027-01-02T07:23:36Z",
   "page": "https://rigatoni534.github.io/Pastaboard/"
 }
