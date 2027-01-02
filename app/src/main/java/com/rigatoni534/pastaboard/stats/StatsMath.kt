@@ -17,6 +17,12 @@ enum class StatsRange(val label: String) { AllTime("All time"), Year("Year"), Mo
 
 /** Totals over a span of days, plus the days themselves (only days with typing). */
 data class Totals(val words: Long, val letters: Long, val millis: Long, val days: List<DayStats>) {
+    val autocorrected get() = days.sumOf { it.autocorrected }
+    val undone get() = days.sumOf { it.undone }
+    val fixed get() = days.sumOf { it.fixed }
+    val backspaces get() = days.sumOf { it.backspaces }
+    /** Typos as a share of words, 0 to 1: what autocorrect had to fix (and got right) plus what you fixed. */
+    val typoRate: Double get() = if (words == 0L) 0.0 else ((autocorrected - undone).coerceAtLeast(0) + fixed).toDouble().div(words).coerceAtMost(1.0)
     val activeDays get() = days.count { it.words > 0 || it.letters > 0 || it.millis() > 0 }
     val best: DayStats? get() = days.maxByOrNull { it.words }
     /** Words per minute while actually typing (gaps over a few seconds don't count). */

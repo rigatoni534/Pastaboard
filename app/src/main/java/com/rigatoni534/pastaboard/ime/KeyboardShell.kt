@@ -64,13 +64,17 @@ import com.rigatoni534.pastaboard.ime.tools.ToolbarItem
 import com.rigatoni534.pastaboard.ime.tools.asItem
 import com.rigatoni534.pastaboard.ime.tools.Toolbar
 import com.rigatoni534.pastaboard.ime.tools.ToolbarHeight
-import com.rigatoni534.pastaboard.ime.tools.VoicePanel
+import com.rigatoni534.pastaboard.ime.tools.VoiceMini
+import com.rigatoni534.pastaboard.ime.tools.hasMicPermission
+import com.rigatoni534.pastaboard.ime.tools.rememberVoiceSession
+import android.speech.SpeechRecognizer
 import com.rigatoni534.pastaboard.ime.tools.VoiceBar
 import com.rigatoni534.pastaboard.ime.tools.VoiceOptions
 import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import com.rigatoni534.pastaboard.settings.MaxHeightScale
 import com.rigatoni534.pastaboard.settings.MinHeightScale
 import com.rigatoni534.pastaboard.text.Suggestions
+import com.rigatoni534.pastaboard.text.VoiceWords
 import kotlin.math.roundToInt
 
 /** What the keyboard asks its host (the IME service) to do. */
@@ -98,6 +102,10 @@ interface KeyboardActions {
     fun dismissScreenshot()
     /** Runs a toolbar action added by a module. */
     fun runModuleAction(id: String)
+    /** What autocorrect and autopunctuation changed lately, oldest first. */
+    val recentChanges: List<com.rigatoni534.pastaboard.text.TextChange>
+    /** Feedback: that change was wrong. [neverUse] also stops autocorrect using the word at all. */
+    fun markWrong(change: com.rigatoni534.pastaboard.text.TextChange, neverUse: Boolean)
     /** Better Together: type the playing song's info, and send its audio file too if [withAudio]. */
     fun shareSong(withAudio: Boolean)
     /** Window-space bounds of the floating keyboard, or null when docked. */
@@ -130,6 +138,7 @@ fun KeyboardRoot(
     /** Suggestions for the word being typed (shown in the toolbar), or null. */
     suggestions: Suggestions?,
     onPickSuggestion: (String) -> Unit,
+    onPickEmoji: (String) -> Unit,
     /** Sentence start: shift turns on by itself. */
     autoCaps: Boolean,
     /** Toolbar actions added by enabled modules. */
@@ -210,13 +219,36 @@ fun KeyboardRoot(
         val translating = panel == Panel.Open(Tool.Translate)
         val grillOn = settings.heatOn && settings.heatGrill
         val grilling = grillOn && panel == Panel.Open(Tool.Grill)
-        val voiceInBar = panel == Panel.Open(Tool.Voice) && settings.voiceCompact
+        val voiceOpen = panel == Panel.Open(Tool.Voice)
+        var voiceMini by remember { mutableStateOf(false) }
+        LaunchedEffect(voiceOpen) { if (!voiceOpen) voiceMini = false }
+        // Made here, not in the toolbar, so shrinking the keyboard or redrawing it never restarts it.
+        val voice = if (voiceOpen && hasMicPermission(context) && SpeechRecognizer.isRecognitionAvailable(context)) {
+            rememberVoiceSession(
+                onPartial = { actions.dictate(it, final = false) },
+                onFinal = { actions.dictate(it, final = true) },
+                onStop = actions::finishDictation,
+                sentenceStart = { currentAutoCaps },
+                options = VoiceOptions(
+                    settings.voiceOnDevice, settings.voiceCensor, settings.voiceSounds, settings.voiceGrammar,
+                    remember { VoiceWords.get(context).all() },
+                ),
+                onHidden = { panel = Panel.None },
+            )
+        } else {
+            null
+        }
         fun closeTranslate() {
             actions.finishDictation()
             translateSource = ""
             panel = Panel.None
         }
         KeyboardLayout(
+            mini = if (voiceMini && voice != null) {
+                ({ VoiceMini(voice, onExpand = { voiceMini = false }, onBackspace = { actions.onKey(Key.Backspace) }, onDone = { panel = Panel.None }) })
+            } else {
+                null
+            },
             enterAction = enterAction,
             useLetterModel = useLetterModel,
             wordSoFar = wordSoFar,
@@ -242,16 +274,8 @@ fun KeyboardRoot(
                                 onClose = ::closeTranslate,
                             )
                         })
-                        voiceInBar -> ({
-                            VoiceBar(
-                                onPartial = { actions.dictate(it, final = false) },
-                                onFinal = { actions.dictate(it, final = true) },
-                                onStop = actions::finishDictation,
-                                onDone = { panel = Panel.None },
-                                onRequestPermission = actions::requestMicPermission,
-                                sentenceStart = { currentAutoCaps },
-                                options = VoiceOptions(settings.voiceOnDevice, settings.voiceCensor, settings.voiceSounds),
-                            )
+                        voiceOpen -> ({
+                            VoiceBar(voice, onShrink = { voiceMini = true }, onDone = { panel = Panel.None }, onRequestPermission = actions::requestMicPermission)
                         })
                         resizing -> ({
                             ResizeBar(
@@ -268,7 +292,7 @@ fun KeyboardRoot(
                         grilling -> ({ GrillBar(onType = actions::commitText, onDone = { panel = Panel.None }) })
                         panel == Panel.None && emojiTabs != null -> emojiTabs
                         panel == Panel.None && suggestions != null && numpad == null -> ({
-                            SuggestionStrip(suggestions, onPickSuggestion)
+                            SuggestionStrip(suggestions, onPickSuggestion, onPickEmoji)
                         })
                         panel == Panel.None && (freshClip != null || screenshot != null) -> ({
                             ToolbarChips(
@@ -340,17 +364,6 @@ fun KeyboardRoot(
                             onOpenSettings = actions::openSettings,
                         )
                     }
-                    Tool.Voice -> if (settings.voiceCompact) null else { _ ->
-                        VoicePanel(
-                            sentenceStart = { currentAutoCaps },
-                            onPartial = { actions.dictate(it, final = false) },
-                            onFinal = { actions.dictate(it, final = true) },
-                            onStop = actions::finishDictation,
-                            onDone = { panel = Panel.None },
-                            onRequestPermission = actions::requestMicPermission,
-                            options = VoiceOptions(settings.voiceOnDevice, settings.voiceCensor, settings.voiceSounds),
-                        )
-                    }
                     Tool.Theme -> { _ -> ThemePanel(settings, actions::updateSettings) }
                     Tool.ShareSong -> { _ ->
                         ShareSongPanel(onShare = { withAudio ->
@@ -358,9 +371,17 @@ fun KeyboardRoot(
                             actions.shareSong(withAudio)
                         })
                     }
+                    Tool.Feedback -> { _ ->
+                        com.rigatoni534.pastaboard.ime.tools.FeedbackPanel(
+                            changes = actions.recentChanges,
+                            onWrong = { actions.markWrong(it, neverUse = false) },
+                            onNeverUse = { actions.markWrong(it, neverUse = true) },
+                            onLeave = { panel = Panel.None },
+                        )
+                    }
                     // The number pad on demand: only digits, a point and a minus, like a calculator's.
                     Tool.Numpad -> { _ -> Numpad(NumpadMode.SignedDecimal, enterAction, actions::onKey) }
-                    else -> null // Resize, Translate and Grill keep the keys visible
+                    else -> null // Voice, Resize, Translate and Grill keep the keys visible
                 }
             },
             overKeys = if (grillOn) ({ GrillOverlay(grilling, it) }) else null,

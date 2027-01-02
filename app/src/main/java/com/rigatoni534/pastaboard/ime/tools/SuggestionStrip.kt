@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rigatoni534.pastaboard.ime.LocalKeyHaptics
 import com.rigatoni534.pastaboard.text.Suggestions
 
@@ -42,12 +45,15 @@ import com.rigatoni534.pastaboard.text.Suggestions
  * automatically on space it's highlighted, and the left one keeps exactly what you typed.
  */
 @Composable
-fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit) {
+fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit, onEmoji: (String) -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalKeyHaptics.current
     val motion = MaterialTheme.motionScheme
     Row(Modifier.fillMaxWidth().height(ToolbarHeight), verticalAlignment = Alignment.CenterVertically) {
-        suggestions.words.forEachIndexed { i, word ->
+        // Only emoji to offer (between words): they get the whole strip.
+        val words = if (suggestions.words.all { it.isEmpty() }) emptyList() else suggestions.words
+        if (words.isEmpty()) Spacer(Modifier.weight(1f))
+        words.forEachIndexed { i, word ->
             if (i > 0) {
                 Box(Modifier.width(1.dp).height(20.dp).background(colors.outlineVariant))
             }
@@ -99,5 +105,15 @@ fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit) {
                 }
             }
         }
+        suggestions.emoji.forEach { e ->
+            Box(
+                Modifier.width(40.dp).fillMaxHeight().clip(CircleShape).clickable {
+                    haptics?.tap()
+                    onEmoji(e)
+                },
+                contentAlignment = Alignment.Center,
+            ) { Text(e, fontSize = 22.sp) }
+        }
+        if (words.isEmpty()) Spacer(Modifier.weight(1f))
     }
 }

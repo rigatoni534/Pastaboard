@@ -12,6 +12,8 @@ data class Suggestions(
     val words: List<String>,
     /** Applied automatically when the word is finished (space / punctuation), or null. */
     val autocorrect: String?,
+    /** Emoji that go with the word. */
+    val emoji: List<String> = emptyList(),
 )
 
 /**

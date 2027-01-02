@@ -95,6 +95,11 @@ data class KeyboardSettings(
     val translateEnabled: Boolean = false,
     val translateLanguage: String = "es",
     val autocorrect: Boolean = true,
+    /** Offer the rest of a word or phrase in gray; swipe the space bar right to take it. */
+    val autocomplete: Boolean = false,
+    val emojiSuggestions: Boolean = true,
+    /** Voice typing tidies capitals, apostrophes and end punctuation. */
+    val voiceGrammar: Boolean = true,
     val suggestions: Boolean = true,
     val autoCapitalize: Boolean = true,
     val doubleSpacePeriod: Boolean = true,
@@ -177,6 +182,8 @@ data class KeyboardSettings(
     val letterLayout: String = "qwerty",
     /** Experimental: one-handed mode exists, with its own toolbar button. */
     val oneHandedMode: Boolean = false,
+    /** Experimental: a Feedback button in the toolbar, to say autocorrect got something wrong. */
+    val feedbackTool: Boolean = false,
     /** One-handed mode is on right now. */
     val oneHandedOn: Boolean = false,
     /** Which side the one-handed keyboard sits on. */
@@ -197,8 +204,6 @@ data class KeyboardSettings(
     val fireworksKeyboard: Boolean = true,
     /** How often fireworks go off (multiplier). */
     val fireworksRate: Float = 1f,
-    /** Voice typing stays in the toolbar instead of covering the keys. */
-    val voiceCompact: Boolean = false,
     /** Use the phone's on-device speech engine when it has one (continuous, no restarts). */
     val voiceOnDevice: Boolean = true,
     /** Mask swear words in voice typing ("f***"). Off: you get the real word. */
@@ -291,6 +296,9 @@ object SettingsRepository {
     private val TRANSLATE = booleanPreferencesKey("translate_enabled")
     private val TRANSLATE_LANG = stringPreferencesKey("translate_language")
     private val AUTOCORRECT = booleanPreferencesKey("autocorrect")
+    private val AUTOCOMPLETE = booleanPreferencesKey("autocomplete")
+    private val EMOJI_SUGGEST = booleanPreferencesKey("emoji_suggestions")
+    private val VOICE_GRAMMAR = booleanPreferencesKey("voice_grammar")
     private val SUGGESTIONS = booleanPreferencesKey("suggestions")
     private val AUTO_CAPS = booleanPreferencesKey("auto_capitalize")
     private val DOUBLE_SPACE = booleanPreferencesKey("double_space_period")
@@ -335,6 +343,7 @@ object SettingsRepository {
     private val GLIDE = booleanPreferencesKey("glide_typing")
     private val GLIDE_TRAIL = booleanPreferencesKey("glide_trail")
     private val LAYOUT = stringPreferencesKey("letter_layout")
+    private val FEEDBACK_TOOL = booleanPreferencesKey("feedback_tool")
     private val ONE_HANDED = booleanPreferencesKey("one_handed_mode")
     private val ONE_HANDED_ON = booleanPreferencesKey("one_handed_on")
     private val ONE_HANDED_LEFT = booleanPreferencesKey("one_handed_left")
@@ -346,7 +355,6 @@ object SettingsRepository {
     private val FIREWORKS = booleanPreferencesKey("fireworks")
     private val FIREWORKS_KEYBOARD = booleanPreferencesKey("fireworks_keyboard")
     private val FIREWORKS_RATE = floatPreferencesKey("fireworks_rate")
-    private val VOICE_COMPACT = booleanPreferencesKey("voice_compact")
     private val VOICE_ON_DEVICE = booleanPreferencesKey("voice_on_device")
     private val VOICE_CENSOR = booleanPreferencesKey("voice_censor")
     private val VOICE_SOUNDS = booleanPreferencesKey("voice_sounds")
@@ -391,6 +399,9 @@ object SettingsRepository {
             translateEnabled = p[TRANSLATE] ?: d.translateEnabled,
             translateLanguage = p[TRANSLATE_LANG] ?: d.translateLanguage,
             autocorrect = p[AUTOCORRECT] ?: d.autocorrect,
+            autocomplete = p[AUTOCOMPLETE] ?: d.autocomplete,
+            emojiSuggestions = p[EMOJI_SUGGEST] ?: d.emojiSuggestions,
+            voiceGrammar = p[VOICE_GRAMMAR] ?: d.voiceGrammar,
             suggestions = p[SUGGESTIONS] ?: d.suggestions,
             autoCapitalize = p[AUTO_CAPS] ?: d.autoCapitalize,
             doubleSpacePeriod = p[DOUBLE_SPACE] ?: d.doubleSpacePeriod,
@@ -436,6 +447,7 @@ object SettingsRepository {
             glideTrail = p[GLIDE_TRAIL] ?: d.glideTrail,
             letterLayout = p[LAYOUT] ?: d.letterLayout,
             oneHandedMode = p[ONE_HANDED] ?: d.oneHandedMode,
+            feedbackTool = p[FEEDBACK_TOOL] ?: d.feedbackTool,
             oneHandedOn = p[ONE_HANDED_ON] ?: d.oneHandedOn,
             oneHandedLeft = p[ONE_HANDED_LEFT] ?: d.oneHandedLeft,
             oneHandedWidth = (p[ONE_HANDED_WIDTH] ?: d.oneHandedWidth).coerceIn(MinOneHandedWidth, MaxOneHandedWidth),
@@ -446,7 +458,6 @@ object SettingsRepository {
             fireworks = p[FIREWORKS] ?: d.fireworks,
             fireworksKeyboard = p[FIREWORKS_KEYBOARD] ?: d.fireworksKeyboard,
             fireworksRate = p[FIREWORKS_RATE] ?: d.fireworksRate,
-            voiceCompact = p[VOICE_COMPACT] ?: d.voiceCompact,
             voiceOnDevice = p[VOICE_ON_DEVICE] ?: d.voiceOnDevice,
             voiceCensor = p[VOICE_CENSOR] ?: d.voiceCensor,
             voiceSounds = p[VOICE_SOUNDS] ?: d.voiceSounds,
@@ -529,6 +540,9 @@ object SettingsRepository {
             p[TRANSLATE] = new.translateEnabled
             p[TRANSLATE_LANG] = new.translateLanguage
             p[AUTOCORRECT] = new.autocorrect
+            p[AUTOCOMPLETE] = new.autocomplete
+            p[EMOJI_SUGGEST] = new.emojiSuggestions
+            p[VOICE_GRAMMAR] = new.voiceGrammar
             p[SUGGESTIONS] = new.suggestions
             p[AUTO_CAPS] = new.autoCapitalize
             p[DOUBLE_SPACE] = new.doubleSpacePeriod
@@ -574,6 +588,7 @@ object SettingsRepository {
             p[GLIDE_TRAIL] = new.glideTrail
             p[LAYOUT] = new.letterLayout
             p[ONE_HANDED] = new.oneHandedMode
+            p[FEEDBACK_TOOL] = new.feedbackTool
             p[ONE_HANDED_ON] = new.oneHandedOn
             p[ONE_HANDED_LEFT] = new.oneHandedLeft
             p[ONE_HANDED_WIDTH] = new.oneHandedWidth
@@ -584,7 +599,6 @@ object SettingsRepository {
             p[FIREWORKS] = new.fireworks
             p[FIREWORKS_KEYBOARD] = new.fireworksKeyboard
             p[FIREWORKS_RATE] = new.fireworksRate
-            p[VOICE_COMPACT] = new.voiceCompact
             p[VOICE_ON_DEVICE] = new.voiceOnDevice
             p[VOICE_CENSOR] = new.voiceCensor
             p[VOICE_SOUNDS] = new.voiceSounds

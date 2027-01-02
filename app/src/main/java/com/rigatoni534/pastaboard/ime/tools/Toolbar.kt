@@ -12,7 +12,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,13 +32,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -106,7 +103,7 @@ fun Toolbar(
             } else {
                 Row(Modifier.fillMaxWidth().height(ToolbarHeight), verticalAlignment = Alignment.CenterVertically) {
                     ToolbarButton(
-                        painter = painterResource(if (menuOpen) R.drawable.ms_close_fill else R.drawable.ms_apps),
+                        painter = painterResource(if (menuOpen) R.drawable.tb_close_fill else R.drawable.tb_tools),
                         description = if (menuOpen) "Close menu" else "Tools",
                         active = menuOpen,
                         modifier = Modifier.weight(1f),
@@ -263,8 +260,8 @@ private fun ScallopButton(
 }
 
 /**
- * Opened by the menu button: every tool as a tile, plus "Customize" to add, remove and
- * drag-reorder the toolbar.
+ * Opened by the menu button: every tool as a tile. "Customize" shows the toolbar as it will look,
+ * with the other tools underneath to add.
  */
 @Composable
 fun MenuPanel(
@@ -277,63 +274,79 @@ fun MenuPanel(
     onOmniChange: (String) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
-    val pinnedTools = pinned.mapNotNull { id -> all.firstOrNull { it.id == id } }
+    // Picking the button for the right-hand slot.
+    var choosingRight by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val onBar = pinned.mapNotNull { id -> all.firstOrNull { it.id == id && it.id != omni } }
+    val right = all.firstOrNull { it.id == omni }
+    val shown = when {
+        !editing || choosingRight -> all
+        else -> all.filter { it.id !in pinned && it.id != omni }
+    }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (editing) "Customize toolbar" else "Tools",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { editing = !editing }) {
+        PanelHeader(if (editing) "Your toolbar" else "Tools", if (editing) R.drawable.ms_edit else R.drawable.tb_tools) {
+            FilledTonalButton(onClick = {
+                editing = !editing
+                choosingRight = false
+            }) {
                 Icon(painterResource(if (editing) R.drawable.ms_check else R.drawable.ms_edit), null, Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
                 Text(if (editing) "Done" else "Customize")
             }
         }
         if (editing) {
-            Text(
-                "Long-press and drag to reorder · tap a tile to add or remove",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-            )
-            ReorderStrip(pinnedTools) { onToolbarChange(it.map(ToolbarItem::id)) }
-            Text(
-                "Right slot (always visible)",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
-                items(all) { tool ->
-                    FilterChip(
-                        selected = tool.id == omni,
-                        onClick = { onOmniChange(tool.id) },
-                        label = { Text(tool.label) },
-                        leadingIcon = { Icon(tool.painter(false), null, Modifier.size(18.dp)) },
-                    )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    ReorderStrip(onBar, onRemove = { onToolbarChange(pinned - it.id) }) { onToolbarChange(it.map(ToolbarItem::id)) }
+                }
+                Spacer(Modifier.size(8.dp))
+                // The right-hand slot, drawn like the real one.
+                val cookie = MaterialShapes.Cookie12Sided.toShape()
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .clip(cookie)
+                        .frosted(if (choosingRight) colors.primary else colors.primaryContainer, cookie)
+                        .combinedClickable(onClick = { choosingRight = !choosingRight }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (right != null) {
+                        Icon(
+                            right.painter(true), "Right button: ${right.label}. Tap to change",
+                            tint = if (choosingRight) colors.onPrimary else colors.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Text(
+                when {
+                    choosingRight -> "Pick the button that always stays on the right"
+                    pinned.size >= MaxToolbarItems -> "Full. Tap a button above to take it off."
+                    else -> "Tap below to add · tap above to remove · hold and drag to reorder"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = if (choosingRight) colors.primary else colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            )
         }
-        LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f)) {
-            items(all) { tool ->
-                val isPinned = tool.id in pinned || tool.id == omni
+        LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f).padding(horizontal = 2.dp)) {
+            items(shown, key = { it.id }) { tool ->
                 ToolTile(
                     tool = tool,
-                    badge = if (!editing) null else if (isPinned) R.drawable.ms_check else R.drawable.ms_add,
-                    highlighted = editing && isPinned,
+                    badge = if (editing && !choosingRight) R.drawable.ms_add else null,
+                    highlighted = choosingRight && tool.id == omni,
                 ) {
-                    if (!editing) {
-                        onRun(tool)
-                    } else if (tool.id == omni) {
-                        // The right slot is changed with the chips above.
-                    } else if (isPinned) {
-                        onToolbarChange(pinned - tool.id)
-                    } else if (pinned.size < MaxToolbarItems) {
-                        onToolbarChange(pinned + tool.id)
+                    when {
+                        !editing -> onRun(tool)
+                        choosingRight -> {
+                            onOmniChange(tool.id)
+                            choosingRight = false
+                        }
+                        pinned.size < MaxToolbarItems -> onToolbarChange(pinned + tool.id)
                     }
                 }
             }
@@ -344,35 +357,31 @@ fun MenuPanel(
 @Composable
 private fun ToolTile(tool: ToolbarItem, badge: Int?, highlighted: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier
-            .padding(4.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    // Pill at rest, squarer while held.
+    val corner by animateDpAsState(if (pressed) 12.dp else 26.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "tileCorner")
+    val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
+    Column(Modifier.padding(horizontal = 4.dp, vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(52.dp)) {
             Box(
                 Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .frosted(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest, RoundedCornerShape(16.dp)),
+                    .fillMaxSize()
+                    .clip(shape)
+                    .frosted(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest, shape)
+                    .combinedClickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     tool.painter(highlighted),
                     null,
-                    tint = if (highlighted) colors.onPrimaryContainer else colors.onSurface,
+                    tint = if (highlighted) colors.onPrimaryContainer else colors.primary,
+                    modifier = Modifier.size(28.dp),
                 )
             }
             if (badge != null) {
                 Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .size(18.dp)
-                        .clip(CircleShape)
-                        .background(if (highlighted) colors.primary else colors.secondary),
+                    Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(colors.primary),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(painterResource(badge), null, tint = colors.onPrimary, modifier = Modifier.size(14.dp))
@@ -385,14 +394,14 @@ private fun ToolTile(tool: ToolbarItem, badge: Int?, highlighted: Boolean, onCli
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 3.dp),
         )
     }
 }
 
-/** The pinned tools in order; long-press one and drag sideways to move it. */
+/** The pinned tools in order; tap one to remove it, or long-press and drag sideways to move it. */
 @Composable
-private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>) -> Unit) {
+private fun ReorderStrip(tools: List<ToolbarItem>, onRemove: (ToolbarItem) -> Unit, onReorder: (List<ToolbarItem>) -> Unit) {
     var order by remember(tools) { mutableStateOf(tools) }
     var dragging by remember { mutableStateOf<ToolbarItem?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
@@ -401,7 +410,7 @@ private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>
 
     if (order.isEmpty()) {
         Text(
-            "Your toolbar is empty. Tap tools below to add them.",
+            "Empty. Tap tools below to add them.",
             style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -431,7 +440,9 @@ private fun ReorderStrip(tools: List<ToolbarItem>, onReorder: (List<ToolbarItem>
                             scaleX = s
                             scaleY = s
                         }
-                        .pointerInput(tool) {
+                        // Keyed on the whole row too: these must never act on an old copy of it.
+                        .pointerInput(tool, tools) { detectTapGestures { onRemove(tool) } }
+                        .pointerInput(tool, tools) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
                                     dragging = tool

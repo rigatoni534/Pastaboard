@@ -103,6 +103,7 @@ import kotlin.math.roundToInt
 
 private const val RecentName = "Recently used"
 private val TabsHeight = 44.dp
+private val SearchResultsHeight = 108.dp
 /** Roomy cells: about 8 across on a phone, more on wider screens. */
 private val MinCell = 46.dp
 // Getters, so the picker redraws in Noto as soon as the font has loaded.
@@ -579,25 +580,12 @@ private fun VariantsBubble(req: VariantRequest, onPick: (String) -> Unit) {
 }
 
 /**
- * Emoji search, shown in the toolbar while the letters type into it: back arrow, the query, and
- * matching emojis to tap.
+ * Emoji search's field, in the toolbar while the letters type into it: back arrow and the query.
+ * The matches are in [EmojiSearchResults], between this and the keys.
  */
 @Composable
-internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
+internal fun EmojiSearchBar(query: String, onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val recents = remember { EmojiRecents(context) }
-    val noto = EmojiFont.ready
-    val all by produceState(EmojiData.peek(), noto) { value = EmojiData.load(context) }
-    val names by produceState<Map<String, EmojiInfo>?>(null) { value = EmojiSearch.load(context) }
-    val flat = remember(all) { all?.flatMap { it.emojis }.orEmpty() }
-    val results = remember(query, flat, names) {
-        // The same emoji can sit in two categories (or twice in recents); duplicate keys crash the row.
-        runCatching {
-            if (query.isBlank() || names == null) recents.get().map { Emoji(it, emptyList()) } else EmojiSearch.search(query, flat)
-        }.getOrDefault(emptyList()).distinctBy { it.base }
-    }
-    val haptics = LocalKeyHaptics.current
     Row(Modifier.fillMaxWidth().height(TabsHeight), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
@@ -608,7 +596,7 @@ internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: ()
         ) { Icon(painterResource(R.drawable.ms_arrow_back), "Back to emoji", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
         Row(
             Modifier
-                .widthIn(min = 96.dp, max = 150.dp)
+                .weight(1f)
                 .height(34.dp)
                 .clip(CircleShape)
                 .frosted(colors.secondaryContainer, CircleShape)
@@ -636,16 +624,46 @@ internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: ()
             )
             Box(Modifier.width(1.5.dp).height(16.dp).graphicsLayer { alpha = blink.value }.background(colors.primary))
         }
-        Spacer(Modifier.width(4.dp))
-        if (query.isNotBlank() && results.isEmpty()) {
-            Text("No emoji found", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
+/** The emoji page's search matches (recents before you type), so searching never leaves the emoji menu. */
+@Composable
+internal fun EmojiSearchResults(query: String, onPick: (String) -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val recents = remember { EmojiRecents(context) }
+    val noto = EmojiFont.ready
+    val all by produceState(EmojiData.peek(), noto) { value = EmojiData.load(context) }
+    val names by produceState<Map<String, EmojiInfo>?>(null) { value = EmojiSearch.load(context) }
+    val flat = remember(all) { all?.flatMap { it.emojis }.orEmpty() }
+    val results = remember(query, flat, names) {
+        // The same emoji can sit in two categories (or twice in recents); duplicate keys crash the grid.
+        runCatching {
+            if (query.isBlank() || names == null) recents.get().map { Emoji(it, emptyList()) } else EmojiSearch.search(query, flat)
+        }.getOrDefault(emptyList()).distinctBy { it.base }
+    }
+    val haptics = LocalKeyHaptics.current
+    Box(Modifier.fillMaxWidth().height(SearchResultsHeight), contentAlignment = Alignment.Center) {
+        if (results.isEmpty()) {
+            Text(
+                if (query.isBlank()) "Type to search emoji" else "No emoji found",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
+            )
+            return@Box
         }
-        androidx.compose.foundation.lazy.LazyRow(Modifier.weight(1f).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(MinCell),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
             items(results.size, key = { "$it:${results[it].base}" }) { i ->
                 val e = results[i].base
                 Box(
                     Modifier
-                        .size(40.dp)
+                        .aspectRatio(1f)
                         .clip(MaterialShapes.Cookie6Sided.toShape())
                         .combinedClickable(onClick = {
                             haptics?.tap()
@@ -653,7 +671,7 @@ internal fun EmojiSearchBar(query: String, onPick: (String) -> Unit, onClose: ()
                             recents.add(e)
                         }),
                     contentAlignment = Alignment.Center,
-                ) { BasicText(e, style = EmojiFont.style(24.sp), maxLines = 1) }
+                ) { BasicText(e, style = EmojiTextStyle, maxLines = 1) }
             }
         }
     }

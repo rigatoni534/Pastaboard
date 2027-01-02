@@ -98,6 +98,7 @@ import com.rigatoni534.pastaboard.ime.emoji.EmojiPanel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.rigatoni534.pastaboard.ui.liquidGlass
 import com.rigatoni534.pastaboard.ime.emoji.EmojiSearchBar
+import com.rigatoni534.pastaboard.ime.emoji.EmojiSearchResults
 import com.rigatoni534.pastaboard.ime.emoji.rememberEmojiPanelState
 
 sealed interface Key {
@@ -313,6 +314,8 @@ internal fun KeyboardLayout(
     overKeys: (@Composable (Modifier) -> Unit)? = null,
     /** Glide typing: a finger swiped across the letters. Null turns gliding off. */
     onGlide: ((path: GlidePath, caps: GlideCaps) -> Unit)? = null,
+    /** Shown instead of the toolbar and keys: a much shorter keyboard (voice typing). */
+    mini: (@Composable () -> Unit)? = null,
     onKey: (Key) -> Unit,
 ) {
     var page by remember { mutableStateOf(Page.Letters) }
@@ -389,7 +392,6 @@ internal fun KeyboardLayout(
         searching -> ({
             EmojiSearchBar(
                 query = emojiQuery.orEmpty(),
-                onPick = { sendKey(Key.Char(it)) },
                 onClose = {
                     emojiQuery = null
                     page = Page.Emoji
@@ -428,7 +430,10 @@ internal fun KeyboardLayout(
                     .backgroundHeat(LocalKeyboardHeat.current)
                     .then(if (bottomInsets) Modifier.navigationBarsPadding() else Modifier),
             ) {
+            if (mini != null) mini() else {
             topBar?.invoke(emojiTabs)
+            // Searching makes the keyboard taller: the emoji page's results stay above the letters.
+            if (searching) EmojiSearchResults(emojiQuery.orEmpty()) { sendKey(Key.Char(it)) }
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
@@ -615,6 +620,7 @@ internal fun KeyboardLayout(
                         else -> Box(Modifier.fillMaxWidth().height(KeyAreaHeight)) { panels[t]?.invoke(sideWidth) }
                     }
                 }
+            }
             }
             }
             }

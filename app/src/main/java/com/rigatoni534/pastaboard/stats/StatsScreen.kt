@@ -196,6 +196,11 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: (Int) -> Unit) {
                 }
             } }
 
+            item { Box(Modifier.springIn(entrance, 6)) { SectionHeader("Your typos") } }
+            item { Box(Modifier.springIn(entrance, 6)) { TypoCard(totals) } }
+            item { Box(Modifier.springIn(entrance, 7)) { SectionHeader("Your dictionary") } }
+            item { Box(Modifier.springIn(entrance, 7)) { DictionaryCard() } }
+
             // Wrapped for this year (from Christmas on) and any year before.
             val wrappedYear = if (range == StatsRange.Year) anchor.year else today.year
             val canWrap = wrappedYear < today.year || wrappedOpen(today)
@@ -403,6 +408,61 @@ private fun Details(range: StatsRange, from: LocalDate, to: LocalDate, t: Totals
         if (!t.isEmpty && range != StatsRange.Day) {
             Text(timeFact(t.millis), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
+    }
+}
+
+/** How badly you type, in numbers and one honest sentence. */
+@Composable
+private fun TypoCard(t: Totals) {
+    val colors = MaterialTheme.colorScheme
+    val counted = t.autocorrected + t.fixed + t.backspaces > 0
+    Group(position = GroupPosition.Single) {
+        if (!counted || t.words == 0L) {
+            Text("Nothing counted here yet. Typos are counted from v33 on.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            return@Group
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(84.dp).clip(MaterialShapes.Cookie12Sided.toShape()).background(colors.tertiaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Text("${fmt1(t.typoRate * 100)}%", style = MaterialTheme.typography.titleLargeEmphasized, color = colors.onTertiaryContainer) }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(typoVerdict(t.typoRate), style = MaterialTheme.typography.titleMedium)
+                Text("of your words had a typo", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        LabeledValue("Words autocorrect changed", fmt(t.autocorrected))
+        LabeledValue("Times you undid it", fmt(t.undone))
+        LabeledValue("Words you went back and fixed", fmt(t.fixed))
+        LabeledValue("Backspaces", fmt(t.backspaces))
+        LabeledValue("Backspaces per 100 letters", if (t.letters > 0) fmt1(t.backspaces * 100.0 / t.letters) else "–")
+    }
+}
+
+private fun typoVerdict(rate: Double) = when {
+    rate < 0.01 -> "Suspiciously clean"
+    rate < 0.04 -> "Pretty tidy"
+    rate < 0.08 -> "Perfectly human"
+    rate < 0.15 -> "Autocorrect is earning its keep"
+    else -> "Were you typing with your elbows?"
+}
+
+/** What the keyboard has learned from you, as counts. The words themselves are in Settings, Dictionary. */
+@Composable
+private fun DictionaryCard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val words = remember { com.rigatoni534.pastaboard.text.UserWords.get(context) }
+    val fixes = remember { com.rigatoni534.pastaboard.text.UserCorrections.get(context) }
+    val voice = remember { com.rigatoni534.pastaboard.text.VoiceWords.get(context).all().size }
+    Group(position = GroupPosition.Single) {
+        LabeledValue("Words you've taught it", fmt(words.size.toLong()))
+        words.all().maxByOrNull { it.length }?.let { LabeledValue("Your longest word", "${it.length} letters") }
+        LabeledValue("Typos it knows how to fix", fmt(fixes.size.toLong()))
+        LabeledValue("Corrections you've ruled out", fmt(fixes.rejectedPairs().size.toLong()))
+        LabeledValue("Words it may never use", fmt(fixes.blockedWords().size.toLong()))
+        LabeledValue("Words taught to voice typing", fmt(voice.toLong()))
     }
 }
 

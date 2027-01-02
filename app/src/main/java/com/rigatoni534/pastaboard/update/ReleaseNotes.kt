@@ -6,8 +6,17 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 val ReleaseNotes = listOf(
     ReleaseNote(
         "v33",
-        "Hearth widget",
+        "Autocomplete, new tools and a home screen widget",
         listOf(
+            "Autocomplete: gray text finishes your word or phrase. Swipe right on space to take it, left to dismiss it. Off by default, in Settings",
+            "Emoji suggestions while you type",
+            "Voice typing lives in the toolbar, so the keys stay put, and the arrow shrinks the keyboard to just the voice controls",
+            "Voice typing no longer keeps restarting when you go quiet, can tidy up grammar, and learns words it gets wrong",
+            "New toolbar icons, a new Tools menu, and a much simpler way to customize your toolbar",
+            "Searching emoji stays in the emoji menu",
+            "New experiment: Feedback, to tell autocorrect it got something wrong or start a GitHub issue",
+            "Stats now count your typos, and what's in your dictionary",
+            "Better Together is at 90%, almost ready to ship",
             "Hearth can show your typing stats and switch themes in a widget on your home screen",
             "Only Hearth can read it: counts and theme colors, never what you typed",
         ),

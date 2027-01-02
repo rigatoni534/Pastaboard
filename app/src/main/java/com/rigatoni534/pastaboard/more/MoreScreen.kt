@@ -18,7 +18,6 @@ import com.rigatoni534.pastaboard.transfer.DataTransfer
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -222,27 +221,9 @@ fun MoreScreen(
                 }
             } }
 
-            // Experimental features: a full-width button just under the card, with how many there are.
+            // Experimental features: a tall card with how many there are and how many you have on.
             item { Box(Modifier.springIn(entrance, 1).fillMaxWidth().padding(top = 6.dp)) {
-                FilledTonalButton(onClick = onOpenExperimental, modifier = Modifier.fillMaxWidth()) {
-                    Icon(painterResource(R.drawable.ms_science_fill), null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Experimental")
-                    Spacer(Modifier.weight(1f))
-                    // Sized to fit inside the button, so it stays the usual height.
-                    Box(
-                        Modifier.size(24.dp)
-                            .clip(MaterialShapes.Cookie9Sided.toShape())
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            com.rigatoni534.pastaboard.extras.Experiment.entries.size.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-                }
+                com.rigatoni534.pastaboard.extras.ExperimentsCard(settings, onOpenExperimental)
             } }
             if (!AppChannel.experimental) {
                 item { Box(Modifier.springIn(entrance, 1)) { Spacer(Modifier.height(6.dp)) } }
@@ -284,7 +265,7 @@ fun MoreScreen(
             } }
             item { Box(Modifier.springIn(entrance, 9)) { Spacer(Modifier.height(8.dp)) } }
             item { Box(Modifier.springIn(entrance, 10)) {
-                Group(position = GroupPosition.First, onClick = { openUrl(context, feedbackUrl(version)) }) {
+                Group(position = GroupPosition.First, onClick = { com.rigatoni534.pastaboard.feedback.FeedbackIssue.open(context, com.rigatoni534.pastaboard.feedback.FeedbackKind.Issue) }) {
                     SettingTitle(R.drawable.ms_feedback, "Send feedback")
                     SettingSubtitle("Report a bug or suggest an idea on GitHub")
                 }
@@ -324,21 +305,6 @@ fun MoreScreen(
 
 private fun appVersion(context: Context): String =
     runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
-
-/** New GitHub issue with device details pre-filled (the user sees and can edit them before sending). */
-private fun feedbackUrl(version: String): String {
-    val body = """
-        **What happened?**
-
-
-        **What did you expect?**
-
-
-        ---
-        Pastaboard $version · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}
-    """.trimIndent()
-    return "$RepoUrl/issues/new?body=" + Uri.encode(body)
-}
 
 private fun openUrl(context: Context, url: String) {
     runCatching {

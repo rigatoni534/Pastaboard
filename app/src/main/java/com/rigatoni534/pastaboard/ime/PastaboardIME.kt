@@ -62,6 +62,8 @@ import kotlinx.coroutines.runBlocking
  */
 private const val TranslatePackage = "com.google.android.apps.translate"
 private const val WordEndingPunctuation = ".,!?;:"
+/** After a space swipe answers autocomplete, the rest of that swipe is ignored until it pauses this long. */
+private const val SwipeAnswerMs = 600L
 
 class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
 
@@ -140,6 +142,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
             }
         })
         assist.wordHook = modules::transformWord
+        assist.onMistake = { stats.onMistake(it) }
         assist.onRelabel = { sample, key, weight -> learner.relabel(sample, key, weight) }
         // "Automatically copy screenshots": each new one goes straight onto the clipboard.
         screenshots = ScreenshotWatcher(this) { shot -> clipboard.setImage(shot.uri, "Screenshot") }
@@ -202,7 +205,8 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
                                 textVersion = textVersion,
                                 numpad = numpad,
                                 suggestions = assist.suggestions,
-                                onPickSuggestion = assist::pick,
+                                onPickSuggestion = { assist.clearGhost(); assist.pick(it) },
+                                onPickEmoji = { assist.clearGhost(); assist.pickEmoji(it) },
                                 autoCaps = assist.capsRequested,
                                 moduleItems = modules.items,
                                 style = style,
@@ -292,11 +296,13 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         selEnd = newSelEnd
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         textVersion++
+        assist.onSelectionMoved(newSelStart, candidatesStart)
         assist.refresh()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        assist.clearGhost()
         // Anything a module was repeating (like Spammer) stops when the keyboard closes.
         modules.cancelTimers()
         learner.clear()
@@ -344,11 +350,14 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         }
     }
 
+    private var swipeTakenUntil = 0L
+
     private val actions = object : KeyboardActions {
         override fun onKey(key: Key) = handleKey(key)
 
         override fun commitText(text: String) {
             val ic = currentInputConnection ?: return
+            assist.clearGhost()
             // Voice results and pastes join the text with a space where needed.
             val before = ic.getTextBeforeCursor(1, 0)
             val needsSpace = text.firstOrNull()?.isLetterOrDigit() == true &&
@@ -358,6 +367,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
         override fun dictate(text: String, final: Boolean) {
             val ic = currentInputConnection ?: return
+            assist.clearGhost()
             val prefix = dictationPrefix ?: run {
                 val before = ic.getTextBeforeCursor(1, 0)
                 (if (!before.isNullOrEmpty() && !before.last().isWhitespace()) " " else "").also { dictationPrefix = it }
@@ -377,6 +387,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
         override fun undo() {
             val ic = currentInputConnection ?: return
+            assist.clearGhost()
             val now = SystemClock.uptimeMillis()
             val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
             ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, 0, meta))
@@ -446,7 +457,15 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
         }
 
         override fun runModuleAction(id: String) {
+            assist.clearGhost()
             modules.run(id)
+        }
+
+        override val recentChanges get() = assist.changes
+
+        override fun markWrong(change: com.rigatoni534.pastaboard.text.TextChange, neverUse: Boolean) {
+            assist.clearGhost()
+            assist.markWrong(change, neverUse)
         }
 
         override fun shareSong(withAudio: Boolean) {
@@ -603,6 +622,7 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
     }
 
     private fun handleGlide(path: com.rigatoni534.pastaboard.text.GlidePath, caps: GlideCaps) {
+        assist.clearGhost()
         val word = assist.onGlide(path, caps) ?: return
         learner.onSpecial("space")
         stats.onWordGlided(word.count { it.isLetter() })
@@ -610,6 +630,21 @@ class PastaboardIME : InputMethodService(), LifecycleOwner, ViewModelStoreOwner,
 
     private fun handleKey(key: Key) {
         val ic = currentInputConnection ?: return
+        if (key is Key.MoveCursor) {
+            // With gray text showing, a space swipe answers it instead of moving the caret. The rest
+            // of that same swipe is swallowed too.
+            val now = SystemClock.uptimeMillis()
+            if (now < swipeTakenUntil) {
+                swipeTakenUntil = now + SwipeAnswerMs
+                return
+            }
+            if (assist.ghost.isNotEmpty()) {
+                if (key.steps > 0) assist.acceptGhost() else assist.declineGhost()
+                swipeTakenUntil = now + SwipeAnswerMs
+                return
+            }
+        }
+        assist.clearGhost()
         when (key) {
             is Key.Char -> {
                 assist.onOtherKey()

@@ -32,6 +32,15 @@ Each one has a card with how stable it is and how close it is to stable Pastaboa
   and ABC.
 - **One-handed mode.** A narrower keyboard on the left or right, with its own toolbar button.
 - **Better Together.** Apps you allow can tell the keyboard what's playing, for song colors and Share Song.
+- **Feedback.** A toolbar button to say autocorrect got something wrong, or to start a GitHub issue.
+
+### Typing and voice
+
+- **Autocomplete** (off by default). Gray text finishes your word or phrase when Pastaboard is confident. Swipe right
+  on the space bar to take it, left to dismiss it.
+- **Emoji suggestions** while you type.
+- **Voice typing in the toolbar**, with the keys still there, a mini mode, a Grammar toggle and words you teach it.
+- **Typo and dictionary stats.** Counts only, and only with typing stats on.
 
 ### Hearth widget
 

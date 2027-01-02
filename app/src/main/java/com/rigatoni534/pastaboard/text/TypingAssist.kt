@@ -2,9 +2,13 @@ package com.rigatoni534.pastaboard.text
 
 import android.content.Context
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rigatoni534.pastaboard.ime.GlideCaps
@@ -14,8 +18,24 @@ import com.rigatoni534.pastaboard.settings.KeyboardSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Something autocorrect or autopunctuation did, kept in memory only so you can say it was wrong. */
+data class TextChange(
+    val id: Long,
+    val typed: String,
+    val became: String,
+    /** Autopunctuation added [became]; otherwise autocorrect changed [typed]. */
+    val punctuation: Boolean = false,
+    val wrong: Boolean = false,
+    /** What to teach autopunctuation. */
+    internal val markKey: String = "",
+)
+
+/** A slip, for the typing stats. Only ever counted. */
+enum class Mistake { Autocorrected, Undone, Fixed }
 
 /**
  * Everything that edits text around the word you're typing: suggestions, autocorrect (with
@@ -47,6 +67,45 @@ class TypingAssist(
      * suggestion, or kept an autocorrection). Hooked up to the hitbox learner.
      */
     var onRelabel: ((TouchSample, String, Float) -> Unit)? = null
+
+    /** Counts slips for the stats. */
+    var onMistake: ((Mistake) -> Unit)? = null
+
+    /** The last few changes, oldest first, for the Feedback tool. Never saved, never from private fields. */
+    val changes = mutableStateListOf<TextChange>()
+    private var nextChange = 0L
+
+    private fun noteChange(typed: String, became: String, markKey: String = "") {
+        if (!settings.feedbackTool || !learningAllowed) return
+        changes += TextChange(nextChange++, typed, became, punctuation = markKey.isNotEmpty(), markKey = markKey)
+        while (changes.size > MaxChanges) changes.removeAt(0)
+    }
+
+    /** You said [change] was wrong: put back what you typed if it's still there, and don't do it again. */
+    fun markWrong(change: TextChange, neverUse: Boolean) {
+        val i = changes.indexOfFirst { it.id == change.id }
+        if (i < 0 || changes[i].wrong) return
+        changes[i] = change.copy(wrong = true)
+        if (change.punctuation) {
+            punctLearning.edit().putInt(change.markKey, punctLearning.getInt(change.markKey, 0) + 1).apply()
+            return
+        }
+        userWords.add(change.typed)
+        userFixes.reject(change.typed, change.became)
+        if (neverUse) userFixes.block(change.became)
+        onMistake?.invoke(Mistake.Undone)
+        recent.removeAll { it.typed == change.typed && it.shown == change.became }
+        lastCorrection = null
+        val ic = connection() ?: return
+        if (!ic.getSelectedText(0).isNullOrEmpty()) return
+        val before = ic.getTextBeforeCursor(400, 0)?.toString() ?: return
+        val at = Regex("(?<![\\p{L}'])" + Regex.escape(change.became) + "(?![\\p{L}'])").findAll(before).lastOrNull()?.range?.first ?: return
+        val tail = before.substring(at)
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(tail.length, 0)
+        ic.commitText(change.typed + tail.substring(change.became.length), 1)
+        ic.endBatchEdit()
+    }
 
     /** Shown in the toolbar while a word is being typed (null = show the tools). */
     var suggestions by mutableStateOf<Suggestions?>(null)
@@ -122,6 +181,90 @@ class TypingAssist(
 
     val learnedWordCount: Int get() = userWords.size
 
+    // ---- Autocomplete ---------------------------------------------------------------------------
+
+    private val phrases = PhraseStore(context.applicationContext.getSharedPreferences("user_phrases", Context.MODE_PRIVATE))
+    /** The gray text shown after the cursor ("" = none). It's composing text in the field. */
+    var ghost = ""
+        private set
+    private var ghostJob: Job? = null
+    /** Text you swiped a suggestion away at: don't offer it there again. */
+    private var declinedAt: String? = null
+
+    /** Offers the rest of the word or phrase once you pause. */
+    private fun scheduleGhost(before: String) {
+        ghostJob?.cancel()
+        if (!settings.autocomplete || !correctionAllowed || !learningAllowed || before.isEmpty() || before == declinedAt) return
+        ghostJob = scope.launch {
+            delay(GhostDelayMs)
+            val ic = connection() ?: return@launch
+            if (!ic.getSelectedText(0).isNullOrEmpty() || !ic.getTextAfterCursor(1, 0).isNullOrEmpty()) return@launch
+            if (ic.getTextBeforeCursor(200, 0)?.toString() != before) return@launch
+            val text = Predictor(dictionary, phrases).complete(before, userWords.all()) ?: return@launch
+            val gray = SpannableString(text).apply { setSpan(ForegroundColorSpan(GhostColor), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            ghost = text
+            ic.setComposingText(gray, 0) // 0: the cursor stays in front of it
+            // Taken away again after a while, so it can't be sent by accident.
+            delay(GhostStaysMs)
+            clearGhost()
+        }
+    }
+
+    /** Removes the gray text. Call before anything else edits the field. */
+    fun clearGhost() {
+        ghostJob?.cancel()
+        if (ghost.isEmpty()) return
+        ghost = ""
+        connection()?.setComposingText("", 1)
+        connection()?.finishComposingText()
+    }
+
+    fun acceptGhost() {
+        val text = ghost
+        if (text.isEmpty()) return
+        ghostJob?.cancel()
+        ghost = ""
+        connection()?.commitText(text, 1)
+    }
+
+    fun declineGhost() {
+        declinedAt = connection()?.getTextBeforeCursor(200, 0)?.toString()
+        clearGhost()
+    }
+
+    /** The cursor or composing region changed while gray text was showing. */
+    fun onSelectionMoved(cursor: Int, composingStart: Int) {
+        if (ghost.isEmpty() || cursor == composingStart) return
+        val ic = connection() ?: return
+        if (composingStart < 0) {
+            // The app turned it into real text: take it back out.
+            if (ic.getTextAfterCursor(ghost.length, 0)?.toString() == ghost) ic.deleteSurroundingText(0, ghost.length)
+            ghost = ""
+            ghostJob?.cancel()
+        } else {
+            // You tapped somewhere else: remove it and leave the cursor where you put it.
+            val length = ghost.length
+            val target = if (cursor > composingStart) maxOf(composingStart, cursor - length) else cursor
+            clearGhost()
+            ic.setSelection(target, target)
+        }
+    }
+
+    /** Emoji picked from the suggestions, after the word. */
+    fun pickEmoji(emoji: String) {
+        val ic = connection() ?: return
+        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+        ic.commitText(if (before.isEmpty() || before == " ") "$emoji " else " $emoji", 1)
+        finish()
+    }
+
+    private fun learnPhrase(before: String, word: String) {
+        if (!settings.autocomplete || !learningAllowed) return
+        val sentence = before.dropLast(before.takeLastWhile { it.isWordChar() }.length).takeLastWhile { it !in ".!?\n" }
+        phrases.learn(Predictor.words(sentence) + word.lowercase())
+        phrases.save()
+    }
+
     init {
         scope.launch {
             val dict = Dictionary.load(context)
@@ -188,6 +331,7 @@ class TypingAssist(
     fun clearLearnedWords() {
         userWords.clear()
         userFixes.clear()
+        phrases.clear()
         forgetPunctuationLearning()
     }
 
@@ -205,6 +349,8 @@ class TypingAssist(
     }
 
     fun reset() {
+        clearGhost()
+        declinedAt = null
         autoSpace = false
         glided = null
         settleRecent()
@@ -229,10 +375,15 @@ class TypingAssist(
             if (word.isEmpty()) taps.clear() else while (taps.size > word.length) taps.removeAt(taps.lastIndex)
         }
         glided = currentGlided(ic)
+        val before = ic.getTextBeforeCursor(200, 0)?.toString().orEmpty()
+        // With gray text already showing at this spot, leave it be.
+        if (ghost.isEmpty()) scheduleGhost(before)
+        val emoji = if (settings.emojiSuggestions && correctionAllowed) EmojiSuggest.forWord(EmojiSuggest.lastWord(before)) else emptyList()
         if (word.isEmpty() || !settings.suggestions || !correctionAllowed) {
             job?.cancel()
             // Right after a glide, offer the other words it could have been.
             suggestions = glided?.choices?.takeIf { settings.suggestions }
+                ?: emoji.takeIf { it.isNotEmpty() }?.let { Suggestions(listOf("", "", ""), autocorrect = null, emoji = it) }
             suggestionsFor = ""
             return
         }
@@ -241,7 +392,7 @@ class TypingAssist(
         job?.cancel()
         job = scope.launch {
             val s = withContext(Dispatchers.Default) { c.suggest(word, tapsCopy) }
-            suggestions = s
+            suggestions = s.copy(emoji = emoji)
             suggestionsFor = word
         }
     }
@@ -318,13 +469,17 @@ class TypingAssist(
         val text = extracted(ic)
 
         var replacement = word
+        var corrected: String? = null
         val hooked = wordHook?.invoke(word)
         if (hooked != null) {
             replacement = hooked
         } else if (settings.autocorrect) {
             val tapsCopy = taps.takeIf { it.size == word.length }?.toList()
             val s = if (suggestionsFor == word) suggestions else corrector?.suggest(word, tapsCopy)
-            s?.autocorrect?.let { replacement = it }
+            s?.autocorrect?.let {
+                replacement = it
+                corrected = it
+            }
         }
 
         var extraBefore = "" // text to put before the word (", " before "but")
@@ -356,6 +511,14 @@ class TypingAssist(
                 sep = questionEnd("$sentenceBefore$replacement", separator)
             }
         }
+
+        corrected?.takeIf { it != word }?.let {
+            onMistake?.invoke(Mistake.Autocorrected)
+            noteChange(word, it)
+        }
+        lastAuto?.let { noteChange("", it.mark, it.key) }
+
+        learnPhrase(before, replacement.trimEnd(',', '!', '.'))
 
         // Watch this word for a while in case you come back and fix it.
         if (text != null && tapsForWord != null && learningAllowed) {
@@ -416,6 +579,7 @@ class TypingAssist(
         ic.deleteSurroundingText(tail.length, 0)
         ic.commitText(original, 1)
         ic.endBatchEdit()
+        onMistake?.invoke(Mistake.Undone)
         if (learningAllowed) {
             userWords.add(original)
             userFixes.reject(original, inserted.trim(',', ' '))
@@ -536,9 +700,11 @@ class TypingAssist(
             // You put back what you typed: autocorrect got this one wrong.
             userWords.add(w.typed)
             userFixes.reject(w.typed, w.shown)
+            onMistake?.invoke(Mistake.Undone)
             return
         }
         if (w.autocorrected) userFixes.reject(w.typed, w.shown)
+        onMistake?.invoke(Mistake.Fixed)
         userFixes.learn(w.typed, now)
         relabel(w.typed, now, w.taps, 2f)
     }
@@ -606,8 +772,13 @@ class TypingAssist(
         private val QuestionMarks = listOf("?", "?!", "!")
 
         const val DoubleSpaceMs = 1500L
+        const val GhostDelayMs = 350L
+        const val GhostStaysMs = 6000L
+        const val GhostColor = 0x99808080.toInt()
         /** How many finished words we keep watching. */
         const val MaxRecent = 8
+        /** How many changes the Feedback tool lists. */
+        const val MaxChanges = 8
         const val MaxText = 10_000
     }
 }

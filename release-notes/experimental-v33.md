@@ -1,4 +1,25 @@
-## What's new in v33: Hearth widget
+## What's new in v33: autocomplete, new tools and a home screen widget
 
-- **New:** Hearth, the homescreen app, can show a Pastaboard widget with your typing stats and switch your theme from your home screen.
-- **Private:** only Hearth, signed with its release key, can read it. It gets counts and theme colors, never anything you typed.
+**Typing**
+- **Autocomplete** (off by default): when Pastaboard is confident, it shows the rest of your word or phrase in gray. Swipe right on the space bar to take it, or left to dismiss it. The gray text is really in the text field until you answer, so pressing an app's Send button while it's showing sends it too.
+- **Emoji suggestions** while you type.
+- Searching emoji stays in the emoji menu and makes the keyboard taller.
+
+**Voice typing**
+- It lives in the toolbar now, so the keys stay where they are. Tap the arrow to shrink the keyboard to just the voice controls.
+- It no longer keeps restarting when you go quiet.
+- New: a Grammar toggle, and a list of words it gets wrong that you can teach it.
+
+**Toolbar**
+- New icons, a new Tools menu, and a simpler Customize screen: tap to add or remove, hold and drag to reorder.
+
+**Experimental**
+- **Feedback**: a toolbar button that lists the last few corrections so you can say one was wrong. It can also start a GitHub issue, which you see and edit before posting.
+- Better Together is at 90%, almost ready to ship.
+- The Experimental card shows how many experiments there are and how many you have on.
+
+**Stats**
+- See how many typos you make, and what's in your dictionary. Only numbers are stored.
+
+**Hearth widget**
+- Hearth, the homescreen app, can show a Pastaboard widget with your typing stats and switch your theme. It gets counts and theme colors, never anything you typed.

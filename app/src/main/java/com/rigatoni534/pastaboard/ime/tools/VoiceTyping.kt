@@ -15,19 +15,19 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,12 +50,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import com.rigatoni534.pastaboard.R
+import com.rigatoni534.pastaboard.text.Autopunct
+import com.rigatoni534.pastaboard.text.VoiceWords
 import com.rigatoni534.pastaboard.ime.frosted
 import com.rigatoni534.pastaboard.ui.MorphShape
 import java.util.Locale
@@ -67,7 +68,7 @@ fun hasMicPermission(context: Context) =
  * Spoken punctuation and tidying: "period" → ".", "comma" → ",", "new line", and a capital
  * after the end of a sentence.
  */
-internal fun tidySpeech(raw: String, sentenceStart: Boolean): String {
+internal fun tidySpeech(raw: String, sentenceStart: Boolean, grammar: Boolean = true): String {
     var t = " $raw "
     val spoken = listOf(
         " question mark" to "?", " exclamation mark" to "!", " exclamation point" to "!",
@@ -78,6 +79,7 @@ internal fun tidySpeech(raw: String, sentenceStart: Boolean): String {
     t = t.trim().replace(Regex(" +([.,!?:;])"), "$1").replace(Regex("\n +"), "\n")
     // Capitals at the start of each sentence.
     val sb = StringBuilder(t)
+    if (!grammar) return t
     var cap = sentenceStart
     for (i in sb.indices) {
         val c = sb[i]
@@ -94,7 +96,22 @@ internal fun tidySpeech(raw: String, sentenceStart: Boolean): String {
 }
 
 /** What the voice settings say, handed to each session. */
-data class VoiceOptions(val onDevice: Boolean = true, val censor: Boolean = false, val sounds: Boolean = true)
+data class VoiceOptions(
+    val onDevice: Boolean = true,
+    val censor: Boolean = false,
+    val sounds: Boolean = true,
+    val grammar: Boolean = true,
+    /** Your taught words: what it hears to what you meant. */
+    val words: List<Pair<String, String>> = emptyList(),
+)
+
+/** Apostrophes and a closing period, for a finished sentence. */
+internal fun tidyGrammar(text: String): String {
+    val fixed = Regex("[A-Za-z']+").replace(text) { Autopunct.fixWord(it.value) ?: it.value }
+    val last = fixed.lastOrNull() ?: return fixed
+    // Only real sentences get a period: a word or two is often a name or a search.
+    return if (last.isLetterOrDigit() && fixed.trim().count { it == ' ' } >= 3) "$fixed." else fixed
+}
 
 private val SwearStems = listOf(
     "motherfuck", "fuck", "shit", "bitch", "asshole", "bastard", "cunt", "dick", "pussy", "cock", "whore",
@@ -215,10 +232,12 @@ class VoiceSession internal constructor(private val context: Context) {
     }
 
     private fun quietOrStop(delayMs: Long) {
+        // One quiet retry covers a slow start. More than that is the engine restarting over and over
+        // (with its beeps) while nobody is talking.
         quietRuns++
-        if (quietRuns > 12) {
+        if (quietRuns > 1) {
             wanted = false
-            status = "Stopped after a long quiet. Tap the mic to talk."
+            status = "Paused. Tap the mic to talk."
             if (options.sounds) VoiceChime.stop(context)
         } else {
             begin(delayMs)
@@ -228,7 +247,9 @@ class VoiceSession internal constructor(private val context: Context) {
     private fun deliver(text: String?, final: Boolean) {
         if (text.isNullOrBlank()) return
         quietRuns = 0
-        val tidy = filterSwears(tidySpeech(text, sentenceStart()), options.censor)
+        var tidy = tidySpeech(VoiceWords.fix(text, options.words), sentenceStart(), options.grammar)
+        tidy = filterSwears(tidy, options.censor)
+        if (final && options.grammar) tidy = tidyGrammar(tidy)
         heard = tidy
         if (final) onFinal(tidy) else onPartial(tidy)
     }
@@ -257,7 +278,11 @@ class VoiceSession internal constructor(private val context: Context) {
         if (withLanguage) intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
         if (Build.VERSION.SDK_INT >= 33) {
             // Let the service add punctuation and capitals itself where it can.
-            intent.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+            if (options.grammar) intent.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+            // Your words, so the engine is more likely to hear them.
+            if (options.words.isNotEmpty()) {
+                intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(options.words.map { it.second }.distinct()))
+            }
             intent.putExtra(RecognizerIntent.EXTRA_MASK_OFFENSIVE_WORDS, options.censor)
             if (onDevice) {
                 // One long session cut into sentences at each pause, instead of a restart per sentence.
@@ -501,104 +526,81 @@ private fun MicButton(session: VoiceSession, size: Dp) {
     }
 }
 
-/**
- * Speech-to-text inside the keyboard, using the phone's speech recognition service. Words appear
- * in the text field as you say them, get finalized at each pause, and it keeps listening until you
- * tap the mic again. Say "period", "comma", "question mark" or "new line" for punctuation.
- */
+/** Why voice typing can't run here, or null when it can. */
+private fun voiceProblem(context: Context): String? = when {
+    !hasMicPermission(context) -> "Voice typing needs the microphone"
+    !SpeechRecognizer.isRecognitionAvailable(context) -> "No speech recognition on this phone"
+    else -> null
+}
+
+/** Bouncing pills that follow your voice. */
 @Composable
-fun VoicePanel(
-    onPartial: (String) -> Unit,
-    onFinal: (String) -> Unit,
-    onStop: () -> Unit,
-    onDone: () -> Unit,
-    onRequestPermission: () -> Unit,
-    sentenceStart: () -> Boolean = { true },
-    options: VoiceOptions = VoiceOptions(),
-) {
-    val context = LocalContext.current
-    if (!hasMicPermission(context)) {
-        VoiceMessage("Voice typing needs the microphone", "Pastaboard only listens while voice typing is open.", "Allow microphone", onRequestPermission)
-        return
-    }
-    if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-        VoiceMessage("No speech recognition on this phone", "Install or enable a voice typing service (like Google's) and try again.", "Close", onDone)
-        return
-    }
-    val session = rememberVoiceSession(onPartial, onFinal, onStop, sentenceStart, options, onHidden = onDone)
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(
-            session.status,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        MicButton(session, 88.dp)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Say \"period\", \"comma\" or \"new line\" for punctuation",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onClick = onDone) { Text("Back to keyboard") }
+private fun VoiceWave(session: VoiceSession, modifier: Modifier, tall: Dp) {
+    val color = MaterialTheme.colorScheme.primary
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    Row(modifier.height(tall), horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        for (weight in listOf(0.45f, 0.75f, 1f, 0.6f, 0.9f, 0.5f)) {
+            val h by animateFloatAsState(if (session.listening) 0.2f + session.level * weight * 0.8f else 0.12f, spec, label = "wave")
+            Box(Modifier.width(5.dp).height(tall * h.coerceIn(0.08f, 1f)).clip(CircleShape).background(color))
+        }
     }
 }
 
-/** Voice typing in just the toolbar: the keys stay where they are. */
+/** What's being heard, or what the mic is doing. */
 @Composable
-fun VoiceBar(
-    onPartial: (String) -> Unit,
-    onFinal: (String) -> Unit,
-    onStop: () -> Unit,
-    onDone: () -> Unit,
-    onRequestPermission: () -> Unit,
-    sentenceStart: () -> Boolean = { true },
-    options: VoiceOptions = VoiceOptions(),
-) {
-    val context = LocalContext.current
+private fun VoiceStatus(session: VoiceSession, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(
+        if (session.listening && session.heard.isNotEmpty()) session.heard else session.status,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (session.listening) colors.onSurface else colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.StartEllipsis,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Voice typing in the toolbar: the keys stay where they are. Words appear in the text field as you
+ * say them. The down arrow swaps the keys for [VoiceMini]. [session] is null when it can't run.
+ */
+@Composable
+fun VoiceBar(session: VoiceSession?, onShrink: () -> Unit, onDone: () -> Unit, onRequestPermission: () -> Unit) {
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onDone, modifier = Modifier.size(36.dp)) {
             Icon(painterResource(R.drawable.ms_close), "Close voice typing", Modifier.size(20.dp))
         }
-        when {
-            !hasMicPermission(context) -> {
-                Text("Voice typing needs the microphone", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onRequestPermission) { Text("Allow") }
-            }
-            !SpeechRecognizer.isRecognitionAvailable(context) -> {
-                Text("No speech recognition on this phone", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            }
-            else -> {
-                val session = rememberVoiceSession(onPartial, onFinal, onStop, sentenceStart, options, onHidden = onDone)
-                MicButton(session, 36.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    if (session.listening && session.heard.isNotEmpty()) session.heard else session.status,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (session.listening) colors.onSurface else colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.StartEllipsis,
-                    modifier = Modifier.weight(1f),
-                )
+        if (session == null) {
+            Text(voiceProblem(context).orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (!hasMicPermission(context)) TextButton(onClick = onRequestPermission) { Text("Allow") }
+        } else {
+            MicButton(session, 38.dp)
+            Spacer(Modifier.width(8.dp))
+            VoiceWave(session, Modifier.width(45.dp), 24.dp)
+            Spacer(Modifier.width(8.dp))
+            VoiceStatus(session, Modifier.weight(1f))
+            IconButton(onClick = onShrink, modifier = Modifier.size(36.dp)) {
+                Icon(painterResource(R.drawable.ms_keyboard_arrow_down), "Hide the keys", Modifier.size(22.dp))
             }
         }
     }
 }
 
+/** The whole keyboard shrunk down to voice typing. */
 @Composable
-private fun VoiceMessage(title: String, body: String, action: String, onAction: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+fun VoiceMini(session: VoiceSession, onExpand: () -> Unit, onBackspace: () -> Unit, onDone: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        VoiceStatus(session, Modifier.padding(horizontal = 8.dp))
         Spacer(Modifier.height(6.dp))
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onAction) { Text(action) }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDone) { Icon(painterResource(R.drawable.ms_close), "Close voice typing") }
+            IconButton(onClick = onExpand) { Icon(painterResource(R.drawable.ms_keyboard), "Show the keys") }
+            VoiceWave(session, Modifier.weight(1f), 40.dp)
+            MicButton(session, 64.dp)
+            VoiceWave(session, Modifier.weight(1f), 40.dp)
+            Spacer(Modifier.width(48.dp))
+            IconButton(onClick = onBackspace) { Icon(painterResource(R.drawable.ms_backspace), "Backspace") }
+        }
     }
 }

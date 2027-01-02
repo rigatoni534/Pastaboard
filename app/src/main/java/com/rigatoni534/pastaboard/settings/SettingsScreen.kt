@@ -587,6 +587,16 @@ private fun LazyListScope.textPage(settings: KeyboardSettings, onChange: ((Keybo
             settings.autocorrect) { v -> onChange { it.copy(autocorrect = v) } }
     }
     item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_auto_awesome, "Autocomplete",
+            "Pause to see the rest of a word or phrase in gray. Swipe right on the space bar to take it, left to dismiss. " +
+                "It's temporary text in the field, so sending while it shows sends it too.",
+            settings.autocomplete) { v -> onChange { it.copy(autocomplete = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_sentiment_satisfied, "Emoji suggestions", "Offer emoji that match what you type",
+            settings.emojiSuggestions) { v -> onChange { it.copy(emojiSuggestions = v) } }
+    }
+    item {
         SwitchRow(GroupPosition.Middle, R.drawable.ms_notes, "Suggestions", "Show word suggestions above the keys",
             settings.suggestions) { v -> onChange { it.copy(suggestions = v) } }
     }
@@ -701,12 +711,7 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
     }
     item { SectionHeader("Voice typing") }
     item {
-        SwitchRow(GroupPosition.First, R.drawable.ms_mic, "Voice in the toolbar",
-            "Voice typing stays up in the toolbar so you can still see and use the keys",
-            settings.voiceCompact) { v -> onChange { it.copy(voiceCompact = v) } }
-    }
-    item {
-        SwitchRow(GroupPosition.Middle, R.drawable.ms_auto_awesome, "On-device speech engine",
+        SwitchRow(GroupPosition.First, R.drawable.ms_auto_awesome, "On-device speech engine",
             "Uses your phone's built-in speech model when it has one: faster, works offline and keeps listening without restarting",
             settings.voiceOnDevice) { v -> onChange { it.copy(voiceOnDevice = v) } }
     }
@@ -716,9 +721,22 @@ private fun LazyListScope.toolbarPage(settings: KeyboardSettings, onChange: ((Ke
             settings.voiceCensor) { v -> onChange { it.copy(voiceCensor = v) } }
     }
     item {
-        SwitchRow(GroupPosition.Last, R.drawable.ms_volume_up, "Voice sounds",
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_volume_up, "Voice sounds",
             "A soft chime when voice typing starts and stops",
             settings.voiceSounds) { v -> onChange { it.copy(voiceSounds = v) } }
+    }
+    item {
+        SwitchRow(GroupPosition.Middle, R.drawable.ms_spellcheck, "Grammar",
+            "Tidies capitals, apostrophes and end punctuation in what you say",
+            settings.voiceGrammar) { v -> onChange { it.copy(voiceGrammar = v) } }
+    }
+    item {
+        var open by rememberSaveable { mutableStateOf(false) }
+        Group(position = GroupPosition.Last, onClick = { open = true }) {
+            SettingTitle(R.drawable.ms_mic, "Words it gets wrong")
+            SettingSubtitle("Teach voice typing names and words you use a lot")
+        }
+        if (open) VoiceWordsDialog { open = false }
     }
     item { SectionHeader("Tools") }
     item {

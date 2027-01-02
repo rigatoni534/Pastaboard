@@ -104,18 +104,16 @@ fun ClipboardPanel(
     LaunchedEffect(Unit) { store.prune() }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Clipboard", style = MaterialTheme.typography.titleMedium)
-                if (quick.swipe && (store.recent.isNotEmpty() || store.pinned.isNotEmpty())) {
-                    Text(
-                        if (quick.canSend) "Swipe right to paste and send" else "Swipe right to paste",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
+        PanelHeader("Clipboard", R.drawable.tb_clipboard_fill) {
             if (store.recent.isNotEmpty()) TextButton(onClick = store::clearRecent) { Text("Clear recent") }
+        }
+        if (quick.swipe && (store.recent.isNotEmpty() || store.pinned.isNotEmpty())) {
+            Text(
+                if (quick.canSend) "Swipe right to paste and send" else "Swipe right to paste",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 10.dp, bottom = 2.dp),
+            )
         }
         if (!store.enabled && store.pinned.isEmpty()) {
             CenteredMessage(
@@ -266,7 +264,7 @@ private fun CenteredMessage(title: String, body: String, action: String, onActio
 fun ThemePanel(settings: KeyboardSettings, onChange: ((KeyboardSettings) -> KeyboardSettings) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-        Text("Themes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 8.dp))
+        PanelHeader("Themes", R.drawable.tb_theme_fill)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 Triple(ThemeMode.System, "Auto", R.drawable.ms_brightness_auto),

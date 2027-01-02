@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
 enum class Stability(val label: String) {
     Early("Early: expect bugs"),
     Testing("Testing: mostly works"),
-    Stable("Stable: ready to move"),
+    Stable("Almost ready to ship"),
 }
 
 /** A feature on the Experimental page. Update [stability], [progress] and [next] as it gets closer to stable. */
@@ -86,8 +86,22 @@ enum class Experiment(
     CoolIntegrations(
         "Better Together", R.drawable.ms_music_note,
         "Pastaboard and apps you allow, like PastaPlayer, working as a pair",
-        Stability.Testing, 40, "More apps that support it",
+        Stability.Stable, 90, "Almost ready to ship: one last round of testing",
     ),
+    Feedback(
+        "Feedback", R.drawable.tb_feedback_fill,
+        "A toolbar button to tell autocorrect it got something wrong, or send an idea to GitHub",
+        Stability.Early, 25, "Hearing whether it makes autocorrect better for you",
+    );
+
+    /** Whether you're using it right now. */
+    fun isOn(context: android.content.Context, s: KeyboardSettings): Boolean = when (this) {
+        Glide -> s.glideTyping
+        Layouts -> s.letterLayout != KeyboardSettings().letterLayout
+        OneHanded -> s.oneHandedMode
+        CoolIntegrations -> s.songColors || com.rigatoni534.pastaboard.integrations.CoolIntegrations.shareSongEnabled(context)
+        Feedback -> s.feedbackTool
+    }
 }
 
 /** More → Experimental: a card for each feature still being tried out, with its settings under it. */
@@ -103,6 +117,14 @@ fun ExperimentalScreen(settings: KeyboardSettings, onChange: ((KeyboardSettings)
                             Experiment.Glide -> GlideSettings(settings, onChange)
                             Experiment.Layouts -> LayoutSettings(settings, onChange)
                             Experiment.OneHanded -> OneHandedSettings(settings, onChange)
+                            Experiment.Feedback -> SnowToggle(GroupPosition.Last, true, R.drawable.tb_feedback_fill, "Feedback button",
+                                "Adds Feedback to the toolbar. It lists the last few corrections, in memory only, and never from private fields",
+                                settings.feedbackTool) { v ->
+                                onChange { s ->
+                                    val add = v && "feedback" !in s.toolbar && s.omniTool != "feedback" && s.toolbar.size < MaxToolbarItems
+                                    s.copy(feedbackTool = v, toolbar = if (add) s.toolbar + "feedback" else s.toolbar)
+                                }
+                            }
                             Experiment.CoolIntegrations -> {
                                 SnowToggle(GroupPosition.Last, true, R.drawable.ms_palette, "Song colors",
                                     "While an app you allow below is playing a song, the keyboard and the app take on the song's colors",
