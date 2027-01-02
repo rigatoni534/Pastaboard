@@ -502,8 +502,12 @@ object SettingsRepository {
     }
 
     suspend fun update(context: Context, transform: (KeyboardSettings) -> KeyboardSettings) {
+        var widgetChanged = false
         context.applicationContext.dataStore.edit { p ->
-            val new = transform(read(p))
+            val old = read(p)
+            val new = transform(old)
+            widgetChanged = old.dynamicColor != new.dynamicColor || old.seedColor != new.seedColor ||
+                old.colorStyle != new.colorStyle || old.amoled != new.amoled || old.statsEnabled != new.statsEnabled
             p[THEME] = new.themeMode.name
             p[DYNAMIC] = new.dynamicColor
             p[SEED] = new.seedColor
@@ -602,6 +606,7 @@ object SettingsRepository {
             p[SHOW_HITBOXES] = new.alwaysShowHitboxes
             p[ONBOARDED] = new.onboarded
         }
+        if (widgetChanged) com.rigatoni534.pastaboard.hearth.HearthProvider.notifyChanged(context)
     }
 }
 

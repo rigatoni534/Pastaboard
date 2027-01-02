@@ -3,6 +3,7 @@ package com.rigatoni534.pastaboard.stats
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
+import com.rigatoni534.pastaboard.hearth.HearthProvider
 import java.time.LocalDate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -104,6 +105,7 @@ class TypingStats(context: Context) : TouchObserver {
         words = 0; letters = 0; millis = 0; unsaved = 0
         lastKeyAt = 0L
         StatsWidget.refresh(appContext)
+        HearthProvider.notifyChanged(appContext)
     }
 
     companion object {
@@ -140,6 +142,7 @@ class TypingStats(context: Context) : TouchObserver {
 
         fun reset(context: Context) {
             prefs(context).edit().clear().apply()
+            HearthProvider.notifyChanged(context)
         }
     }
 }

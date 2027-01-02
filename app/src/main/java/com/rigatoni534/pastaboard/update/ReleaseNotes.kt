@@ -5,6 +5,14 @@ data class ReleaseNote(val version: String, val title: String, val highlights: L
 
 val ReleaseNotes = listOf(
     ReleaseNote(
+        "v33",
+        "Hearth widget",
+        listOf(
+            "Hearth can show your typing stats and switch themes in a widget on your home screen",
+            "Only Hearth can read it: counts and theme colors, never what you typed",
+        ),
+    ),
+    ReleaseNote(
         "v32",
         "Crash fix",
         listOf(

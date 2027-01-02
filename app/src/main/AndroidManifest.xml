@@ -16,6 +16,8 @@
         <!-- Stable Pastaboard and Pastaboard Experimental find each other to copy data across. -->
         <package android:name="com.rigatoni534.pastaboard" />
         <package android:name="com.rigatoni534.pastaboard.experimental" />
+        <!-- Hearth, to check its signature before answering its widget. -->
+        <package android:name="com.rigatoni534.hearth" />
         <!-- Voice typing uses the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -79,6 +81,12 @@
                 <action android:name="com.rigatoni534.coolintegration.HOST" />
             </intent-filter>
         </provider>
+
+        <!-- Stats and themes for the widget Hearth draws. Answers only Hearth (package and signature). -->
+        <provider
+            android:name=".hearth.HearthProvider"
+            android:authorities="${applicationId}.together"
+            android:exported="true" />
 
         <!-- Hands the data zip to the other app, read-only and only for that one request. -->
         <provider

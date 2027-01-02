@@ -12,7 +12,7 @@ A Material 3 Expressive keyboard for Android, built with Kotlin, Jetpack Compose
 (`com.rigatoni534.pastaboard.experimental`) that installs next to stable Pastaboard instead of
 replacing it.
 
-**Current version: Experimental v32**, based on stable 1.0.1.
+**Current version: Experimental v33**, based on stable 1.0.1.
 **Download:** [the website](https://rigatoni534.github.io/Pastaboard/stuff/apks/experimental.apk), or the
 [experimental pre-releases](https://github.com/rigatoni534/Pastaboard/releases) (tagged `experimental-vN`)
 · **Website:** https://rigatoni534.github.io/Pastaboard
@@ -32,6 +32,11 @@ Each one has a card with how stable it is and how close it is to stable Pastaboa
   and ABC.
 - **One-handed mode.** A narrower keyboard on the left or right, with its own toolbar button.
 - **Better Together.** Apps you allow can tell the keyboard what's playing, for song colors and Share Song.
+
+### Hearth widget
+
+- [Hearth](https://github.com/rigatoni534/Hearth) can show your typing stats and switch themes from the home screen.
+  Only Hearth can read it. Details: [docs/hearth-widget.md](docs/hearth-widget.md).
 
 ### Backups, emoji and the toolbar
 
