@@ -210,6 +210,10 @@ class TypingAssist(
         }
     }
 
+    /** With autocomplete on, autocorrect agrees with it. */
+    private fun finishing(s: Suggestions, before: String, word: String) =
+        if (settings.autocomplete && learningAllowed) Predictor(dictionary, phrases).finishing(s, before, word, userWords.all()) else s
+
     /** Removes the gray text. Call before anything else edits the field. */
     fun clearGhost() {
         ghostJob?.cancel()
@@ -391,7 +395,7 @@ class TypingAssist(
         val tapsCopy = taps.takeIf { it.size == word.length }?.toList()
         job?.cancel()
         job = scope.launch {
-            val s = withContext(Dispatchers.Default) { c.suggest(word, tapsCopy) }
+            val s = withContext(Dispatchers.Default) { finishing(c.suggest(word, tapsCopy), before, word) }
             suggestions = s.copy(emoji = emoji)
             suggestionsFor = word
         }
@@ -475,7 +479,7 @@ class TypingAssist(
             replacement = hooked
         } else if (settings.autocorrect) {
             val tapsCopy = taps.takeIf { it.size == word.length }?.toList()
-            val s = if (suggestionsFor == word) suggestions else corrector?.suggest(word, tapsCopy)
+            val s = if (suggestionsFor == word) suggestions else corrector?.suggest(word, tapsCopy)?.let { finishing(it, before, word) }
             s?.autocorrect?.let {
                 replacement = it
                 corrected = it

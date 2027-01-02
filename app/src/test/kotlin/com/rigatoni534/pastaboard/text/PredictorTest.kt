@@ -18,6 +18,21 @@ class PredictorTest {
     }
 
     @Test
+    fun autocorrectFinishesWordsInsteadOfSwappingThem() {
+        val p = Predictor(dict, PhraseStore(null))
+        val timor = Suggestions(listOf("tomorr", "Timor", "tomorrow"), autocorrect = "Timor")
+        val fixed = p.finishing(timor, "see you tomorr", "tomorr")
+        assertEquals("tomorrow", fixed.autocorrect)
+        assertEquals(listOf("tomorr", "tomorrow", "Timor"), fixed.words)
+        assertEquals("you", p.finishing(Suggestions(listOf("yo", "to", "you"), "to"), "how are yo", "yo").autocorrect)
+        // Short typos and words that are fine are left alone.
+        val tom = Suggestions(listOf("tom", "the", ""), "the")
+        assertEquals(tom, p.finishing(tom, "tom", "tom"))
+        val fine = Suggestions(listOf("", "tomorr", ""), null)
+        assertEquals(fine, p.finishing(fine, "tomorr", "tomorr"))
+    }
+
+    @Test
     fun stockAndLearnedPhrases() {
         val store = PhraseStore(null)
         val p = Predictor(dict, store)

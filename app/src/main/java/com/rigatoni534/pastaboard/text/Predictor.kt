@@ -35,6 +35,21 @@ class Predictor(private val dict: Dictionary?, private val phrases: PhraseStore)
         return out.toString().ifEmpty { null }
     }
 
+    /**
+     * [s] for the unfinished [word] at the end of [before], with autocorrect finishing it instead of
+     * turning it into another word ("tomorr" is "tomorrow", not "Timor"). Words that are fine stay.
+     */
+    fun finishing(s: Suggestions, before: String, word: String, userWords: List<String> = emptyList()): Suggestions {
+        if (s.autocorrect == null) return s
+        val done = words(before.takeLastWhile { it !in ".!?\n" }.dropLast(word.length))
+        // Short ones are more often typos than beginnings: "teh" is "the", not "Tehran".
+        val full = phrases.next(done, word) ?: (if (word.length >= 5) wordFor(word, userWords) else null) ?: return s
+        if (full.length <= word.length) return s
+        val finished = word + full.substring(word.length)
+        val others = s.words.filter { it.isNotEmpty() && it != word && !it.equals(finished, ignoreCase = true) }
+        return s.copy(words = listOf(word, finished, others.firstOrNull().orEmpty()), autocorrect = finished)
+    }
+
     private fun wordFor(partial: String, userWords: List<String>): String? {
         if (partial.length < 3) return null
         val mine = userWords.filter { it.length >= partial.length + 2 && it.startsWith(partial, ignoreCase = true) }

@@ -3,4 +3,6 @@
     <string name="app_name">Pastaboard Experimental</string>
     <string name="stats_widget_description">How much you type today and this week</string>
     <string name="subtype_en_us">English (US)</string>
+    <string name="better_widget_label">Typing stats and themes</string>
+    <string name="better_widget_description">Your words today and this week, and a theme picker for the keyboard</string>
 </resources>

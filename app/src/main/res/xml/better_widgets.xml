@@ -3,8 +3,8 @@
 <better-widgets xmlns:android="http://schemas.android.com/apk/res/android">
     <better-widget
         id="stats_theme"
-        android:label="Typing stats and themes"
-        android:description="Your words today and this week, and a theme picker for the keyboard"
+        android:label="@string/better_widget_label"
+        android:description="@string/better_widget_description"
         android:icon="@drawable/ms_keyboard"
         size="4x2"
         min_size="3x1" />
