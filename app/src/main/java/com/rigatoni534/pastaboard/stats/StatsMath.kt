@@ -22,7 +22,11 @@ data class Totals(val words: Long, val letters: Long, val millis: Long, val days
     val fixed get() = days.sumOf { it.fixed }
     val backspaces get() = days.sumOf { it.backspaces }
     /** Typos as a share of words, 0 to 1: what autocorrect had to fix (and got right) plus what you fixed. */
-    val typoRate: Double get() = if (words == 0L) 0.0 else ((autocorrected - undone).coerceAtLeast(0) + fixed).toDouble().div(words).coerceAtMost(1.0)
+    val typoRate: Double get() = if (typoWords == 0L) 0.0 else ((autocorrected - undone).coerceAtLeast(0) + fixed).toDouble().div(typoWords).coerceAtMost(1.0)
+    /** Typos are only counted from v33 on, so days from before that don't count as clean ones. */
+    private val typoDays get() = days.dropWhile { it.autocorrected + it.undone + it.fixed + it.backspaces == 0L }
+    val typoWords: Long get() = typoDays.sumOf { it.words }
+    val typoLetters: Long get() = typoDays.sumOf { it.letters }
     val activeDays get() = days.count { it.words > 0 || it.letters > 0 || it.millis() > 0 }
     val best: DayStats? get() = days.maxByOrNull { it.words }
     /** Words per minute while actually typing (gaps over a few seconds don't count). */

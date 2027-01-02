@@ -417,7 +417,7 @@ private fun TypoCard(t: Totals) {
     val colors = MaterialTheme.colorScheme
     val counted = t.autocorrected + t.fixed + t.backspaces > 0
     Group(position = GroupPosition.Single) {
-        if (!counted || t.words == 0L) {
+        if (!counted || t.typoWords == 0L) {
             Text("Nothing counted here yet. Typos are counted from v33 on.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             return@Group
         }
@@ -428,7 +428,7 @@ private fun TypoCard(t: Totals) {
             ) { Text("${fmt1(t.typoRate * 100)}%", style = MaterialTheme.typography.titleLargeEmphasized, color = colors.onTertiaryContainer) }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(typoVerdict(t.typoRate), style = MaterialTheme.typography.titleMedium)
+                Text(if (t.typoWords < 100) "Too early to judge" else typoVerdict(t.typoRate), style = MaterialTheme.typography.titleMedium)
                 Text("of your words had a typo", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         }
@@ -437,7 +437,7 @@ private fun TypoCard(t: Totals) {
         LabeledValue("Times you undid it", fmt(t.undone))
         LabeledValue("Words you went back and fixed", fmt(t.fixed))
         LabeledValue("Backspaces", fmt(t.backspaces))
-        LabeledValue("Backspaces per 100 letters", if (t.letters > 0) fmt1(t.backspaces * 100.0 / t.letters) else "–")
+        LabeledValue("Backspaces per 100 letters", if (t.typoLetters > 0) fmt1(t.backspaces * 100.0 / t.typoLetters) else "–")
     }
 }
 
