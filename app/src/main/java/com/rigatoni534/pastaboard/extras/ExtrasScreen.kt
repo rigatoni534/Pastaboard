@@ -291,13 +291,13 @@ internal fun CoolIntegrationApps() {
     }
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         apps.forEachIndexed { i, (pkg, access) ->
-            val name = androidx.compose.runtime.remember(pkg) {
-                runCatching { context.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() } }.getOrDefault(pkg)
-            }
+            val appName = androidx.compose.runtime.remember(pkg, version) { ci.appName(context, pkg) }
+            val name = appName ?: pkg
             val allowed = access == com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Allowed
             val first = i == 0
             SnowToggle(if (first) GroupPosition.First else GroupPosition.Middle, true, R.drawable.ms_apps, name,
-                when (access) {
+                // The package too: any app can call itself anything, but not take another's package.
+                (if (appName != null) "$pkg\n" else "") + when (access) {
                     com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Allowed -> "Allowed: can tell Pastaboard what's playing"
                     com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Pending -> "Wants to connect. Turn on to allow it"
                     com.rigatoni534.pastaboard.integrations.CoolIntegrations.Access.Blocked -> "Not allowed"

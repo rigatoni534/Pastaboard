@@ -103,7 +103,5 @@ fun ShareSongPanel(onShare: (withAudio: Boolean) -> Unit) {
     }
 }
 
-private fun appLabel(context: android.content.Context, pkg: String): String = runCatching {
-    val pm = context.packageManager
-    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-}.getOrDefault(pkg)
+private fun appLabel(context: android.content.Context, pkg: String): String =
+    com.rigatoni534.pastaboard.integrations.CoolIntegrations.appName(context, pkg) ?: pkg

@@ -136,10 +136,22 @@ object CoolIntegrations {
     }
 
     fun forget(context: Context, pkg: String) {
-        prefs(context).edit { remove("app:$pkg"); remove("share:$pkg") }
+        prefs(context).edit { remove("app:$pkg"); remove("share:$pkg"); remove("name:$pkg") }
         if (nowPlaying?.app == pkg) post { nowPlaying = null }
         post { version++ }
     }
+
+    /**
+     * The app's own name, or null if Android won't say. Android can hide other apps from us, but
+     * not while they're calling, so the name is remembered from then (see [hello]).
+     */
+    fun appName(context: Context, pkg: String): String? =
+        installedName(context, pkg) ?: prefs(context).getString("name:$pkg", null)
+
+    private fun installedName(context: Context, pkg: String): String? = runCatching {
+        val pm = context.packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().trim().take(60)
+    }.getOrNull()?.takeIf { it.isNotEmpty() && it != pkg }
 
     /** Every app that has said hello, with what you decided. */
     fun apps(context: Context): List<Pair<String, Access>> =
@@ -159,6 +171,12 @@ object CoolIntegrations {
 
     /** An app said hello: remember it (as waiting for you) if it's new. */
     internal fun hello(context: Context, pkg: String): Access {
+        installedName(context, pkg)?.let { name ->
+            if (prefs(context).getString("name:$pkg", null) != name) {
+                prefs(context).edit { putString("name:$pkg", name) }
+                post { version++ }
+            }
+        }
         val current = access(context, pkg)
         if (current != null) return current
         prefs(context).edit { putString("app:$pkg", Access.Pending.id) }

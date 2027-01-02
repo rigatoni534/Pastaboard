@@ -21,6 +21,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
+        <!-- Better Together apps, to show their names. -->
+        <intent>
+            <action android:name="com.rigatoni534.coolintegration.PLAYER" />
+        </intent>
         <!-- Voice typing uses the phone's speech recognition service. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />

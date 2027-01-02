@@ -25,6 +25,7 @@
 **Experimental**
 - **Feedback**: a toolbar button that lists the last few corrections so you can say one was wrong. It can also start a GitHub issue, which you see and edit before posting.
 - Better Together is at 90%, almost ready to ship.
+- Better Together shows each app's name, with its package name underneath.
 - The Experimental card shows how many experiments there are and how many you have on.
 
 **Stats**
