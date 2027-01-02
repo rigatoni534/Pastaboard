@@ -112,7 +112,7 @@ fun SuggestionStrip(suggestions: Suggestions, onPick: (String) -> Unit, onEmoji:
                     onEmoji(e)
                 },
                 contentAlignment = Alignment.Center,
-            ) { Text(e, fontSize = 22.sp) }
+            ) { Text(e, style = com.rigatoni534.pastaboard.ime.emoji.EmojiFont.style(22.sp)) }
         }
         if (words.isEmpty()) Spacer(Modifier.weight(1f))
     }

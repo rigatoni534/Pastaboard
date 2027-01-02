@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.rigatoni534.pastaboard.R
@@ -253,7 +254,7 @@ internal fun GrillBar(onType: (String) -> Unit, onDone: () -> Unit) {
         }
         val any = Grill.patties.isNotEmpty()
         IconButton(onClick = { Grill.selected?.addCheese() }, enabled = any, modifier = Modifier.size(38.dp).semantics { contentDescription = "Add cheese" }) {
-            Text("🧀")
+            Text("🧀", style = com.rigatoni534.pastaboard.ime.emoji.EmojiFont.style(18.sp))
         }
         androidx.compose.material3.Button(onClick = { Grill.serve(context) }, enabled = any, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp)) { Text("Serve") }
     }
